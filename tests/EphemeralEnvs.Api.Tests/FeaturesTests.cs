@@ -35,36 +35,6 @@ public sealed class FeaturesTests
     }
 
     [Fact]
-    public async Task Features_FollowFlagsFileChanges_WithoutRestart()
-    {
-        // deploy/local mounts a flags file into the container; editing it switches flags in the running process.
-        var dir = Directory.CreateTempSubdirectory("ee-flags-");
-        var file = Path.Combine(dir.FullName, "flags.json");
-        await File.WriteAllTextAsync(file, """{ "FeatureManagement": { "ProductStats": false } }""");
-        try
-        {
-            await using var factory = new ApiFactory(NoDb, new Dictionary<string, string?> { ["FlagsFile"] = file });
-            using var client = factory.CreateClient();
-            var before = await client.GetFromJsonAsync<Dictionary<string, bool>>("/features");
-
-            await File.WriteAllTextAsync(file, """{ "FeatureManagement": { "ProductStats": true } }""");
-            var after = before;
-            for (var attempt = 0; attempt < 50 && after?["productStats"] != true; attempt++)
-            {
-                await Task.Delay(200);
-                after = await client.GetFromJsonAsync<Dictionary<string, bool>>("/features");
-            }
-
-            Assert.False(before?["productStats"]);
-            Assert.True(after?["productStats"], "flags file change was not picked up within 10 s");
-        }
-        finally
-        {
-            dir.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task Features_IsNotCached()
     {
         await using var factory = new ApiFactory(NoDb);

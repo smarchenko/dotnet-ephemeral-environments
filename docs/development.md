@@ -1,26 +1,34 @@
 # Development
 
-How to change the code and see the change running: workflow, database (model, migrations, demo data), running the apps from the IDE, tests and code quality. The local environment itself (scripts, demo data, checks): [local-environment.md](local-environment.md). Design: [architecture.md](architecture.md).
+How to change the code and see the change running: workflow, database (model, migrations, demo data), running the apps from the IDE, tests and code quality. The envs and their scripts (deploy, demo data, `db-*`, checks): [environments.md](environments.md). Design: [architecture.md](architecture.md).
 
 ## Development workflow
 
-There is nothing to publish: no registry, no `dotnet publish` by hand. Every image is built by Docker **from the
-source files in the repo** (`docker compose up --build`, which `up.ps1` runs). `dotnet build` on the host does not
-change the containers: they never use your `bin/` folders. A code change reaches the containers only when you run
-`up.ps1` (or `db-update.ps1` for the `migrator` image) again.
-
-Two ways to work, pick one per session:
-
-**A. Everything in Docker** (closest to a preview environment; no debugger):
+Your environment is an ordinary env named `dev` ([environments.md](environments.md#the-dev-env)): the same
+scripts, containers and database as QA's and CI's envs. You write and debug the code in the IDE against its
+database, and run it in its containers before a commit.
 
 ```powershell
-./deploy/local/up.ps1                  # first time: builds everything (a few minutes)
-# ... change code ...
-./deploy/local/up.ps1                  # compiles only what changed (layer cache), restarts the containers
+./deploy/deploy.ps1 -Env dev           # once (and after a branch switch): database ee_dev, migrations, demo data, containers
+# F5 on EphemeralEnvs.Api and EphemeralEnvs.Web (profile http), or:
+dotnet run --project src/EphemeralEnvs.Api        # terminal 1 -> http://localhost:5136
+dotnet watch --project src/EphemeralEnvs.Web      # terminal 2 -> http://localhost:5080 (watch: code changes without a restart)
+# ... change code, debug ...
+./deploy/deploy.ps1 -Env dev           # before a commit: the same code in containers -> http://dev.localhost:8080
 ```
 
-Each Dockerfile copies only the projects its app builds from, so Docker compiles only the images whose sources
-changed (everything else comes from the layer cache in seconds):
+Both apps from the IDE talk to the platform Postgres (`localhost:5442`, database `ee_dev`, see [Database](#database)),
+so the IDE and `http://dev.localhost:8080` show the same data. Run only one of the apps to see how the other copes
+without it (e.g. the Web with the API down).
+
+Why the containers too: they run a Release build on Linux with `Production` settings behind Traefik, as on a server.
+There is no debugger in them, and every change means an image rebuild (20-60 s against 2-3 s with `dotnet watch`),
+so the IDE stays the place to write and debug code.
+
+There is nothing to publish: no registry, no `dotnet publish` by hand. Images are built by Docker **from the source
+files in the repo**; `dotnet build` on the host does not change the containers. Each Dockerfile copies only the
+projects its app builds from, so a deploy compiles only the images whose sources changed (the rest comes from the
+layer cache in seconds):
 
 | Changed project | Rebuilt images |
 |---|---|
@@ -31,33 +39,16 @@ changed (everything else comes from the layer cache in seconds):
 | DbTool (seed sets) | `migrator` |
 | ServiceDefaults, `Directory.*.props` | all |
 
-Compose still recreates every container on each `up` (the image ids change on every build even when nothing was
-compiled), so the apps restart for a few seconds. The database volume survives; only new migrations and new seed sets
-are applied.
-
-**B. Apps from the IDE, database in Docker** (debugger, `dotnet watch` hot reload):
-
-```powershell
-./deploy/local/down.ps1                # if A was running: frees 5080/5081 (the Web's dev port is 5080 too)
-./deploy/local/db-update.ps1           # starts only postgres (localhost:5432), applies migrations and seed
-dotnet run --project src/EphemeralEnvs.Api        # terminal 1 → http://localhost:5136  (or F5 in VS / Rider)
-dotnet run --project src/EphemeralEnvs.Web        # terminal 2 → http://localhost:5080
-# dotnet watch --project src/EphemeralEnvs.Web    # instead of run: applies code changes without a restart
-```
-
-The `Development` settings point the API at `localhost:5432`. If Postgres runs on another port
-(`db-update.ps1 -DbPort 5433`), set `$env:ConnectionStrings__Default` before `dotnet run` (see
-[Run the API locally](#run-the-api-locally)).
-
 What to run after a change:
 
-| You changed | A (Docker) | B (IDE) |
+| You changed | IDE | Containers (`dev.localhost`) |
 |---|---|---|
-| Web / API / Application code | `up.ps1` | restart the app (or nothing with `dotnet watch`) |
-| Domain model → new migration (see [Change the model](#change-the-model-new-entity-column-index)) | `up.ps1` | `db-update.ps1`, then restart the API |
-| New seed set (see [Add demo data](#add-demo-data)) | `up.ps1` | `db-update.ps1` |
-| Data messed up while testing | `db-reset.ps1` (or `db-update.ps1 -Restore`) | same |
-| Anything | `dotnet test` before you commit | same |
+| Web / API / Application code | restart the app (or nothing with `dotnet watch`) | `deploy.ps1 -Env dev` |
+| Domain model -> new migration (see [Change the model](#change-the-model-new-entity-column-index)) | `dotnet ef database update`, restart the API | `deploy.ps1 -Env dev` |
+| New seed set (see [Add demo data](#add-demo-data)) | `deploy.ps1 -Env dev` | same |
+| Switched branch | `deploy.ps1 -Env dev`; other migrations in `ee_dev`: then `db-reset.ps1 -Env dev` ([why](environments.md#the-dev-env)) | same |
+| Data messed up while testing | `db-reset.ps1 -Env dev` (or `db-update.ps1 -Env dev -Restore`) | same |
+| Anything | `dotnet test` before you commit | |
 
 ## Build
 
@@ -82,6 +73,25 @@ separate steps from the `migrator` image, the same locally (compose) and later i
 The compose connection string has `GSS Encryption Mode=Disable`: there is no Kerberos here, and without it Npgsql in the
 Linux images logs `Cannot load library libgssapi_krb5.so.2`.
 
+### Connection from the IDE
+
+The API in `Development` (`appsettings.Development.json`), `dotnet ef` (`DesignTimeDbContextFactory`) and a host-run
+DbTool use the `dev` env's database:
+
+```
+Host=localhost;Port=5442;Database=ee_dev;Username=postgres;Password=postgres;Options=-c role=ee_dev
+```
+
+- The platform superuser `postgres` never changes its password, so the string is fixed. The env role's own password
+  changes on every deploy and `db-reset`, that is why the IDE does not use it.
+- `Options=-c role=ee_dev` makes every session act as the env role `ee_dev`: tables created by
+  `dotnet ef database update` from the IDE belong to `ee_dev`, so the env's own `migrate` step can still alter them,
+  and the rights are the ones the containers have. The read side adds its read-only option to the same `Options`, so
+  it stays read-only in the IDE too.
+- SQL clients (DBeaver, pgAdmin, Rider): `localhost:5442`, `postgres` / `postgres`, database `ee_dev`; run
+  `SET ROLE ee_dev;` before you change the schema by hand. Without a client: `./deploy/db-connect.ps1 -Env dev -Psql`.
+- Another database: `$env:ConnectionStrings__Default` for the API and DbTool, `$env:EE_DB` for `dotnet ef`.
+
 ### Change the model (new entity, column, index…)
 
 Entities live in `EphemeralEnvs.Domain`, their mapping in `EphemeralEnvs.Data/Configurations`. The database never
@@ -102,11 +112,11 @@ builds itself from the model on startup, but you do not need a migration to see 
 
    ```powershell
    dotnet ef migrations add AddCustomers --project src/EphemeralEnvs.Data
-   ./deploy/local/db-update.ps1          # rebuilds the migrator image and applies the new migration
+   dotnet ef database update --project src/EphemeralEnvs.Data   # applies it to ee_dev, as the role ee_dev
    ```
 
-   Check the tables in the real database (any SQL client on `localhost:<DbPort>`, `ephemeral_envs` / `ephemeral_envs`)
-   and read the generated migration: this is what previews and production will run. To see its SQL:
+   Check the tables in the real database (see [Connection from the IDE](#connection-from-the-ide)) and read the
+   generated migration: this is what previews and production will run. To see its SQL:
    `dotnet ef migrations script --project src/EphemeralEnvs.Data` (all migrations; add `<From> <To>` for a range).
 
 3. **Something is wrong after it was applied: undo it, fix the model, go back to step 2.**
@@ -116,9 +126,9 @@ builds itself from the model on startup, but you do not need a migration to see 
    ```
 
    Rework a migration as often as you like **until it is committed**; after that, a fix is a new migration.
-   `dotnet ef` talks to `Host=localhost;Port=5432;...`; for another port set
-   `$env:EE_DB = 'Host=localhost;Port=5433;Database=ephemeral_envs;Username=ephemeral_envs;Password=ephemeral_envs'`.
-   Instead of `--force` you can also delete the files with a plain `migrations remove` and run `db-reset.ps1`.
+   `dotnet ef` talks to `ee_dev` ([Connection from the IDE](#connection-from-the-ide)); `$env:EE_DB` overrides it.
+   Instead of `--force` you can also delete the files with a plain `migrations remove`, then
+   `deploy.ps1 -Env dev` and `db-reset.ps1 -Env dev`.
 
 Why check the migration and not a database created from the model: the migration is what ships. It can differ from the
 model's intent, e.g. a renamed property may come out as "drop column + add column", which loses the data. Only a
@@ -133,8 +143,8 @@ dotnet ef migrations has-pending-model-changes --project src/EphemeralEnvs.Data
 ```
 
 Migration files are generated code: style rules do not apply to `Migrations/` (see `.editorconfig`).
-`dotnet ef database update --project src/EphemeralEnvs.Data` also works from the host (same `EE_DB` rule), but the
-usual path is `db-update.ps1`.
+`./deploy/deploy.ps1 -Env dev` applies new migrations too (through the `migrator` image, as every env does), so
+the containers see them.
 
 ### Add demo data
 
@@ -158,21 +168,21 @@ internal sealed class Seed0002Customers : ISeedSet
   data goes into a new set.
 - A set is applied in one transaction. An object that is not an entity, or two objects with the same key, fail the
   set before anything is written (exit 1).
-- `./deploy/local/db-update.ps1` applies the new set to your database.
+- `./deploy/deploy.ps1 -Env dev` applies the new set to `ee_dev`.
 
-Run the seed from the host (e.g. under the debugger) against the compose Postgres:
+Run the seed from the host (e.g. under the debugger) against `ee_dev`:
 
 ```powershell
-$env:ConnectionStrings__Default = 'Host=localhost;Port=5432;Database=ephemeral_envs;Username=ephemeral_envs;Password=ephemeral_envs'
-$env:App__EnvironmentName = 'local'
+$env:ConnectionStrings__Default = 'Host=localhost;Port=5442;Database=ee_dev;Username=postgres;Password=postgres;Options=-c role=ee_dev'
+$env:App__EnvironmentName = 'dev'
 dotnet run --project src/EphemeralEnvs.DbTool -- seed            # or: seed --restore
 ```
 
 ## Run the API locally
 
-Needs a PostgreSQL with the migrations applied, e.g. the one from `./deploy/local/up.ps1` (see [Database](#database)). In `Development` the API uses
-`appsettings.Development.json` → `Host=localhost;Port=5432;Database=ephemeral_envs;...`; override it with the
-env var `ConnectionStrings__Default`.
+Needs the `dev` env's database: `./deploy/deploy.ps1 -Env dev` (see [Development workflow](#development-workflow)).
+In `Development` the API uses `appsettings.Development.json` -> `ee_dev` on `localhost:5442`
+([Connection from the IDE](#connection-from-the-ide)); override it with the env var `ConnectionStrings__Default`.
 
 ```powershell
 dotnet run --project src/EphemeralEnvs.Api        # http://localhost:5136
@@ -202,7 +212,7 @@ API configuration (env vars; `__` = section separator):
 
 | Key | Default (`appsettings.json`) | `Development` | Meaning |
 |---|---|---|---|
-| `ConnectionStrings__Default` | — | `Host=localhost;Port=5432;Database=ephemeral_envs;…` | PostgreSQL |
+| `ConnectionStrings__Default` | — | `Host=localhost;Port=5442;Database=ee_dev;…` | PostgreSQL |
 | `Cors__AllowedOrigins` | empty (no cross-origin calls) | `http://localhost:5080` | comma-separated origins of the Web; `*` is rejected at startup |
 | `Swagger__Enabled` | `false` | `true` | a flag, not tied to the ASP.NET Core environment: a preview env runs as `Production` and can still show Swagger |
 | `App__EnvironmentName` | `unknown` | `local` | shown in the OpenAPI description (a preview env will use its branch slug) |
@@ -235,13 +245,13 @@ container id, so with several replicas you see which one rendered the page).
 
 Web configuration (env vars):
 
-| Key | Default (`appsettings.json`) | `Development` | Compose | Meaning |
+| Key | Default (`appsettings.json`) | `Development` | Env `<env>` (`deploy/env/compose.yml`) | Meaning |
 |---|---|---|---|---|
-| `Api__InternalBaseUrl` | — (required) | `http://localhost:5136` | `http://api:8080` | API address for server-side calls (inside the Docker network) |
-| `Api__PublicBaseUrl` | — (required) | `http://localhost:5136` | `http://localhost:5081` | API address for the browser; written at runtime into `<meta name="api-base-url">`, so the image has no build-time config |
+| `Api__InternalBaseUrl` | — (required) | `http://localhost:5136` | `http://<env>-api:8080` | API address for server-side calls (inside the Docker network) |
+| `Api__PublicBaseUrl` | — (required) | `http://localhost:5136` | `http://<env>-api.localhost:8080` | API address for the browser; written at runtime into `<meta name="api-base-url">`, so the image has no build-time config |
 | `Api__TimeoutSeconds` | `5` | `5` | `5` | timeout of a server-side API call; short on purpose (the page waits for it); raise it for a slow environment |
-| `App__EnvironmentName` | `unknown` | `local` | `local` | shown in the footer |
-| `DataProtection__KeysPath` | — | — | — | directory for the Data Protection keys (antiforgery token/cookie). Unset → ASP.NET Core defaults (on Windows the user profile; in a container a folder inside the container, so **each replica has its own keys** and a form rendered by one fails with 400 on another). Branch environments (stage 2) set `/keys`, a volume shared by the env's Web replicas; the image creates `/keys` owned by the app user |
+| `App__EnvironmentName` | `unknown` | `local` | `<env>` | shown in the footer |
+| `DataProtection__KeysPath` | — | — | `/keys` | directory for the Data Protection keys (antiforgery token/cookie). Unset → ASP.NET Core defaults (on Windows the user profile; in a container a folder inside the container, so **each replica has its own keys** and a form rendered by one fails with 400 on another). Branch environments (stage 2) set `/keys`, a volume shared by the env's Web replicas; the image creates `/keys` owned by the app user |
 
 Both `Api__*` URLs must be absolute and the timeout positive; otherwise the Web stops at startup (`ValidateOnStart`),
 not on the first request. Logs are the same JSON format as the API's (both call `builder.AddServiceDefaults()`; an architecture test
@@ -281,8 +291,8 @@ dotnet run --project src/EphemeralEnvs.Api
 ```
 
 Or put the section into `appsettings.Development.json` of that app (do not commit it). Flags are read per request,
-so editing a json file of a running app switches the flag without a restart. In Docker: `deploy/local` with
-`flags.json` ([local-environment.md](local-environment.md#feature-flags-without-a-restart)) or `deploy.ps1 -Flags`.
+so editing a json file of a running app switches the flag without a restart. In containers:
+`./deploy/deploy.ps1 -Env dev -Flags ProductStats` ([environments.md](environments.md#feature-flags)).
 
 ### Retire a flag
 

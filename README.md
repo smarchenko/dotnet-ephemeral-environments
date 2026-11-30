@@ -23,30 +23,27 @@ and the current progress in [`docs/STATUS.md`](docs/STATUS.md).
   ```
 
 - Local .NET tools (`dotnet-ef`): `dotnet tool restore`
-- For the multi-env scripts (`deploy/*.ps1`): **PowerShell 7.2+** (`winget install Microsoft.PowerShell`, run them
-  from `pwsh`)
+- For the scripts (`deploy/*.ps1`): **PowerShell 7.2+** (`winget install Microsoft.PowerShell`, run them from `pwsh`)
 
 ## Quick start
 
-Only Docker is needed to run it (the .NET SDK is for writing code):
+Your environment is the env `dev` ([docs/environments.md](docs/environments.md#the-dev-env)):
 
 ```powershell
-./deploy/local/up.ps1                  # build + start: postgres → migrations → demo data → API → Web
-./deploy/local/up.ps1 -DbPort 5433     # if 5432 is taken by another Postgres
-./deploy/local/db-reset.ps1            # database back to the "just deployed" state (between test rounds)
-./deploy/local/down.ps1                # stop (-RemoveData also drops the database)
+./deploy/deploy.ps1 -Env dev           # platform (Traefik + Postgres), database ee_dev: migrations + demo data, containers
+# then F5 on EphemeralEnvs.Api and EphemeralEnvs.Web in the IDE (both use the database ee_dev)
+./deploy/db-reset.ps1 -Env dev         # database back to the "just deployed" state (between test rounds)
 ```
 
 | URL | What |
 |---|---|
-| <http://localhost:5080> | Web: product list (5 demo products) |
+| <http://localhost:5080> | Web from the IDE: product list (5 demo products) |
 | <http://localhost:5080/Home/Widget> | JS widget calling the API from the browser |
 | <http://localhost:5080/Home/Create> | Server-side form (antiforgery token) adding a product through the Web |
-| <http://localhost:5081/swagger> | API (Swagger UI) |
-| <http://localhost:5081/health/ready> | readiness probe (checks the database) |
+| <http://localhost:5136/swagger> | API from the IDE (Swagger UI) |
+| <http://dev.localhost:8080> | The same Web in containers (`dev-api.localhost:8080` for the API) |
 
-Several environments side by side, one per branch (Traefik + shared Postgres), see
-[docs/environments.md](docs/environments.md):
+Several environments side by side, one per branch:
 
 ```powershell
 ./deploy/deploy.ps1                       # the current branch as on disk -> http://<branch>.localhost:8080
@@ -60,9 +57,8 @@ Several environments side by side, one per branch (Traefik + shared Postgres), s
 
 | Document | What's inside |
 |---|---|
-| [docs/local-environment.md](docs/local-environment.md) | Containers and start order, scripts (`up`, `db-update [-Restore]`, `db-reset`, `down`), demo data, step-by-step checks |
-| [docs/environments.md](docs/environments.md) | Several envs on one machine: platform, `deploy` modes, feature flags (`-Flags`), env names, images, `list`/`destroy`/`db-*`, the Data Protection scale experiment, troubleshooting |
-| [docs/development.md](docs/development.md) | Development workflow (Docker vs IDE, nothing to publish), changing the model and migrations, adding demo data, running API/Web from the IDE and their configuration, feature flags (add, run with a flag, retire), tests, code quality |
+| [docs/environments.md](docs/environments.md) | Envs: the `dev` env and step-by-step checks, platform, `deploy` modes, feature flags (`-Flags`), env names, images, `list`/`destroy`/`db-*`, demo data, the Data Protection scale experiment, troubleshooting |
+| [docs/development.md](docs/development.md) | Development workflow (IDE + `dev` env, nothing to publish), IDE database connection, changing the model and migrations, adding demo data, running API/Web from the IDE and their configuration, feature flags (add, run with a flag, retire), tests, code quality |
 | [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests, feature flag rules |
 | [docs/STATUS.md](docs/STATUS.md) | Current stage, decisions, next step |
 | [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (overall + per stage) |

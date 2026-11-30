@@ -2,7 +2,7 @@
 # PostgreSQL (a database per env). Use ./deploy/platform.ps1 up|down; deploy.ps1 starts it when it is not running.
 # Env projects (ee-<env>) join the network ee-platform; Traefik routes <env>.localhost / <env>-api.localhost to them.
 # Host ports: EE_PROXY_PORT (8080, all envs), EE_DASHBOARD_PORT (8090, Traefik dashboard, local only),
-# EE_PLATFORM_DB_PORT (5442, SQL clients, local only; 5432 belongs to deploy/local).
+# EE_PLATFORM_DB_PORT (5442, SQL clients and the IDE, local only).
 name: ee-platform
 
 services:

@@ -513,6 +513,28 @@ function Set-EnvComposeVariables {
     $env:EE_WEB_FLAGS_FILE = $flagFiles.Web
 }
 
+# The developer's env: it follows whatever is checked out, so it has no owner branch (see Assert-EnvOwner).
+$script:CheckoutEnvName = 'dev'
+
+function Assert-EnvOwner {
+    <#
+    .SYNOPSIS
+        An env belongs to the branch that deployed it: another branch needs -Force to take it over. Env 'dev' is
+        the exception, it follows the checkout (any branch, a detached HEAD).
+    #>
+    param(
+        [Parameter(Mandatory)] [string] $EnvName,
+        [AllowNull()] [AllowEmptyString()] [string] $Owner,
+        [Parameter(Mandatory)] [string] $Branch,
+        [switch] $Force
+    )
+    if ($EnvName -eq $script:CheckoutEnvName -or -not $Owner -or $Owner -eq $Branch) { return }
+    if (-not $Force) {
+        throw "Env '$EnvName' was deployed from branch '$Owner' (you are deploying '$Branch'). Use -Force to replace it."
+    }
+    Write-Host "Env '$EnvName' was deployed from branch '$Owner'; replacing it with '$Branch' (-Force)." -ForegroundColor Yellow
+}
+
 # Who deploys an env: the branch of its containers (label ee.branch). $null when nothing is deployed.
 function Get-EnvOwner([object[]] $Containers) {
     $Containers | Where-Object { $_.Labels -and $_.Labels['ee.branch'] } |
@@ -616,11 +638,7 @@ function Invoke-EnvDeploy {
     $envName = if ($Env) { Get-EnvName -Env $Env } else { Get-EnvName -Branch $branchName }
     $db = ConvertTo-DbName -EnvName $envName
 
-    $owner = Get-EnvOwner @(Get-EnvContainers -EnvName $envName)
-    if ($owner -and $owner -ne $branchName) {
-        if (-not $Force) { throw "Env '$envName' runs branch '$owner'. Use -Force to take it over." }
-        Write-Host "Env '$envName' runs branch '$owner'; taking it over (-Force)." -ForegroundColor Yellow
-    }
+    Assert-EnvOwner -EnvName $envName -Owner (Get-EnvOwner @(Get-EnvContainers -EnvName $envName)) -Branch $branchName -Force:$Force
 
     # 2. Code: the local checkout as it is, or a worktree at the commit. A worktree deploy checks the commit itself
     #    (git show) first, so a bad commit or a typo in -Flags fails before the env's worktree moves.
@@ -1025,4 +1043,4 @@ Invoke-Native, Use-DockerEnv, Invoke-PlatformCompose, Start-Platform, Invoke-Pla
 Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVariables, Invoke-EnvDeploy,
 Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy,
 Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
-ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles
+ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner

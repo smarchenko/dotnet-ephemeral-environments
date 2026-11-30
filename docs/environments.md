@@ -6,11 +6,11 @@ Any number of envs run side by side on one Docker engine. All of them share a sm
 (routes by host name) and one PostgreSQL server (a database per env).
 
 This is the local rehearsal of what CI will do later on a server: the same scripts, pointed at a remote engine.
-The single-env setup from stages 0 and 1 (`deploy/local/`, [local-environment.md](local-environment.md)) stays
-for day-to-day development; the two do not share ports or containers.
+Day-to-day development uses the same mechanism: your own env is called `dev` (see [The dev env](#the-dev-env)).
 
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
+- [The dev env](#the-dev-env)
 - [Platform](#platform)
 - [Deploy](#deploy)
 - [Env names](#env-names)
@@ -45,6 +45,69 @@ deploys of the same commit take seconds.
 Browsers resolve any `*.localhost` to your machine, no hosts file needed. PowerShell's `Invoke-WebRequest` does
 not: use `curl.exe` or a `Host` header (see [Troubleshooting](#troubleshooting)).
 
+## The dev env
+
+The developer's env for whatever branch is checked out. You write and debug the code in the IDE against its
+database; before a commit you run the same code in its containers, the way QA and CI will.
+
+```
+IDE (F5): Web localhost:5080 -> API localhost:5136 -+
+                                                     +-> platform Postgres localhost:5442, database ee_dev
+Docker:   dev.localhost:8080 -> dev-api.localhost  --+
+```
+
+1. `./deploy/deploy.ps1 -Env dev`: platform, database `ee_dev` with migrations and demo data, app containers.
+2. Code and debug in the IDE (F5 on Api and Web, see [development.md](development.md#development-workflow)). Both
+   use `ee_dev`. Run one of them only to see how the other copes without it (e.g. the Web with the API down).
+3. Before a commit, `./deploy/deploy.ps1 -Env dev` again: the same code in containers (Release build, Linux,
+   Production settings, Traefik).
+
+- **No owner check for `dev`.** Any other env belongs to the branch that deployed it, and another branch needs
+  `-Force`. `dev` follows the checkout: switch branches and deploy, no `-Force` (also from a detached HEAD). The
+  summary shows which branch it runs.
+- **The database only moves forward.** A deploy applies the branch's new migrations and seed sets, it never rolls
+  anything back. If `ee_dev` has migrations the branch does not have (e.g. back on `master` after a branch with a
+  new migration), get a clean database of the branch, in this order (`db-reset` uses the deployed images):
+
+  ```powershell
+  ./deploy/deploy.ps1 -Env dev
+  ./deploy/db-reset.ps1 -Env dev
+  ```
+
+  The same two commands give a clean start between test rounds.
+- The `dev` containers may keep running while you use the IDE (a few hundred MB); `./deploy/destroy.ps1 -Env dev`
+  removes them with the database.
+- After `db-reset`, an API running in the IDE fails the first request (or the first few) with 500, and the Web shows
+  "API is unavailable": the reset dropped the database and closed every connection, and the API's connection pool
+  still holds them. Npgsql drops a broken connection, so the next request works; no restart needed.
+
+### Check that it works
+
+1. `./deploy/deploy.ps1 -Env dev`. The first build takes a few minutes. Logs of the database steps are printed;
+   first run: `Applying migration '..._InitialCreate'` and `applied 0001-products: inserted 5`, later runs:
+   `No migrations were applied` and `Skipped 0001-products (already applied)`.
+2. <http://dev.localhost:8080>: the 5 demo products, rendered server-side; the footer shows
+   `Environment: dev · <container id>`.
+3. `/Home/Widget`: add a product; DevTools -> Network shows the cross-origin calls to `dev-api.localhost:8080`.
+   `/Home/Create` ("Add (form)"): the same through a server-side form; a blank name shows
+   "The Name field is required.", a valid one returns to the list with the new product.
+4. F5 on Api and Web in the IDE -> <http://localhost:5080> shows the same products, including the one from step 3.
+5. Seed never overwrites: change one demo product and delete another
+   (`./deploy/db-connect.ps1 -Env dev -Psql`), then `./deploy/db-update.ps1 -Env dev` -> nothing changes;
+   `./deploy/db-update.ps1 -Env dev -Restore` -> the deleted row is back, the changed one stays changed.
+6. `./deploy/db-reset.ps1 -Env dev` -> exactly the 5 demo products again.
+7. <http://dev-api.localhost:8080/swagger> works; `curl.exe http://dev-api.localhost:8080/health/live` and
+   `/health/ready` return 200.
+8. Database down (stops it for every env):
+
+   ```powershell
+   docker stop ee-platform-postgres-1
+   curl.exe -i http://dev-api.localhost:8080/health/ready   # 503
+   curl.exe -i http://dev-api.localhost:8080/health/live    # 200
+   # http://dev.localhost:8080 -> "API is unavailable right now." (the API returned 500 ProblemDetails)
+   docker start ee-platform-postgres-1
+   ```
+
 ## Platform
 
 ```powershell
@@ -57,7 +120,7 @@ not: use `curl.exe` or a `Host` header (see [Troubleshooting](#troubleshooting))
 |---|---|---|
 | 8080 | All envs: `<env>.localhost:8080`, `<env>-api.localhost:8080` | `EE_PROXY_PORT` |
 | 8090 | Traefik dashboard <http://localhost:8090/dashboard/> (routes, services, replicas) | `EE_DASHBOARD_PORT` |
-| 5442 | Shared Postgres for SQL clients (5432 belongs to `deploy/local`) | `EE_PLATFORM_DB_PORT` |
+| 5442 | Shared Postgres for SQL clients and the IDE (database `ee_dev`, see [development.md](development.md#database)) | `EE_PLATFORM_DB_PORT` |
 
 Postgres superuser: `postgres` / `postgres` (override with `EE_PG_ADMIN_PASSWORD`). The dashboard and Postgres
 listen on `127.0.0.1` only, so other machines on your network cannot reach them; port 8080 is open to the network.
@@ -85,7 +148,7 @@ Parameters:
 | Parameter | What |
 |---|---|
 | `-Env <name>` | Env name instead of the one derived from the branch. Must already be in normal form (see [Env names](#env-names)) |
-| `-Force` | Take over an env that runs another branch |
+| `-Force` | Take over an env that runs another branch (not needed for `dev`) |
 | `-Rebuild` | Build the images even if `ee/*:<sha12>` exist |
 | `-ApiReplicas <n>`, `-WebReplicas <n>` | Replicas, 1-10 (default 1) |
 | `-NoSharedKeys` | Do not share Data Protection keys between Web replicas: for the [scale experiment](#scale-experiment-data-protection-keys) |
@@ -94,7 +157,9 @@ Parameters:
 What a deploy does, in order:
 
 1. Resolve the branch and commit, derive the env name. **One env = one branch**: deploying another branch onto
-   a name that is taken stops with "Env 'x' runs branch 'y'. Use -Force to take it over."
+   a name that is taken stops with "Env 'x' was deployed from branch 'y' (you are deploying 'z'). Use -Force to replace it."
+   Which branch deployed an env is read from its containers' label `ee.branch`. Env `dev` is the exception, see
+   [The dev env](#the-dev-env).
 2. Build the images, unless `ee/*:<sha12>` already exist.
 3. Start the platform if it is not running.
 4. Create the database and role `ee_<env>` if they do not exist (`REVOKE CONNECT ... FROM PUBLIC`: an env role
@@ -136,8 +201,9 @@ flags share `ee/*:<sha12>`.
   (`Api:ProductStats=true;Web:NewBadge=true;...`). `list.ps1` shows it in the **Flags** column; empty = defaults.
 - The label is the state: `db-reset` and `db-update` regenerate the files from it, so recreated containers keep
   their flags. A re-deploy **without** `-Flags` goes back to the defaults.
-- Flags are fixed for the life of the containers: change them with a new deploy. (Only `deploy/local` switches flags
-  live, see [local-environment.md](local-environment.md#feature-flags-without-a-restart).)
+- Flags are fixed for the life of the containers: change them with a new deploy (runtime flags: stage FF2). In the
+  IDE, flags come from `appsettings*.json` and switch without a restart (see
+  [development.md](development.md#run-with-a-flag-from-the-ide)).
 - A commit whose `deploy/env/compose.yml` predates flags deploys fine: `-Flags` is ignored with a yellow warning.
 
 ### Walkthrough
@@ -256,6 +322,32 @@ env, and running it twice is fine. The platform and other envs are not touched.
   counts, keys mode, feature flags and deploy time. Use it between test rounds.
 - These scripts need a deployed env; for a `(database only)` one they say "deploy it first".
 
+| You want | Run | Data changed by hand |
+|---|---|---|
+| new migrations and seed sets of the deployed code | `db-update.ps1` (a deploy does it too) | untouched |
+| deleted demo rows back | `db-update.ps1 -Restore` | edited and added rows untouched |
+| a clean start between test rounds | `db-reset.ps1` | all lost: only migrations + seed sets |
+
+### Demo data
+
+Seed set `0001-products` (`src/EphemeralEnvs.DbTool/Seeding/Sets/Seed0001Products.cs`). The ids are fixed, so QA,
+tests and later sets can refer to them:
+
+| Id | Name | Price |
+|---|---|---|
+| `0196a000-0000-7000-8000-000000000001` | Notebook A5 | 4.50 |
+| `0196a000-0000-7000-8000-000000000002` | Ballpoint pen | 1.20 |
+| `0196a000-0000-7000-8000-000000000003` | Desk lamp | 34.99 |
+| `0196a000-0000-7000-8000-000000000004` | USB-C cable 1 m | 9.90 |
+| `0196a000-0000-7000-8000-000000000005` | Coffee mug | 12.00 |
+
+- A set runs **once per database**: applied sets are recorded in the journal table `__db_tool_history`
+  (`name`, `kind` = `seed`, `applied_at`). Later runs log `Skipped 0001-products (already applied)`.
+- It **never updates** existing rows. `seed --restore` (`db-update.ps1 -Restore`) runs every set again and inserts
+  only the rows whose id is missing.
+- It refuses to run when `App__EnvironmentName` is missing, blank or `production`/`prod`. Exit codes: `0` success,
+  `1` failure (guard, database, invalid seed data), `2` usage error.
+
 ## Scale experiment: Data Protection keys
 
 The Web's server-side form (`/Home/Create`) carries an **antiforgery token**, encrypted with ASP.NET Core Data
@@ -322,6 +414,13 @@ before the change stops deploying until it is rebased.
 first asks for the migration history table, which a new database does not have yet; EF logs that query as
 failed, then creates the table and applies the migrations. The deploy succeeds. It appears only on a fresh
 database.
+
+**The dev env's database has migrations of another branch.** After a switch from a branch with a new migration,
+`ee_dev` still has it: the containers and the IDE usually work, but `dotnet ef migrations list` shows a migration
+the branch does not know, and the next migration of this branch may conflict. Get a clean database of the branch:
+`./deploy/deploy.ps1 -Env dev`, then `./deploy/db-reset.ps1 -Env dev` (see [The dev env](#the-dev-env)).
+
+**First request from the IDE fails after `db-reset`.** Expected, see [The dev env](#the-dev-env): refresh.
 
 **Port 8080 is taken.** Choose another port for the session and restart the platform with it:
 

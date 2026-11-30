@@ -63,4 +63,19 @@ public sealed class ReadDbContextTests(PostgresFixture postgres) : IClassFixture
 
         Assert.Equal(PostgresErrorCodes.ReadOnlySqlTransaction, ex.SqlState);
     }
+
+    [Fact]
+    public async Task RawSql_IsRejectedByDatabase_WhenConnectionHasOptions()
+    {
+        // The IDE's connection string already has Options (-c role=ee_dev): the read-only option must be added to
+        // them, not replace them or be dropped.
+        var withOptions = new NpgsqlConnectionStringBuilder(postgres.ConnectionString) { Options = "-c statement_timeout=5000" };
+        await using var factory = new ApiFactory(withOptions.ConnectionString);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ReadDbContext>();
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM products"));
+
+        Assert.Equal(PostgresErrorCodes.ReadOnlySqlTransaction, ex.SqlState);
+    }
 }
