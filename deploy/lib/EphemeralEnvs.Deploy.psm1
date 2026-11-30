@@ -78,6 +78,126 @@ function New-DbPassword {
 }
 
 # ---------------------------------------------------------------------------------------------------------------
+# Feature flags (-Flags). Overrides: [ordered]@{ Api = [ordered]@{ <Name> = <bool> }; Web = ... }. They reach the
+# apps as FeatureManagement__<Name> in .ee/envs/<env>/{api,web}.flags.env and are recorded in label ee.flags.
+# ---------------------------------------------------------------------------------------------------------------
+
+$script:FlagServices = @('Api', 'Web')
+
+function New-FlagOverrides {
+    $overrides = [ordered]@{}
+    foreach ($service in $script:FlagServices) { $overrides[$service] = [ordered]@{} }
+    $overrides
+}
+
+function Get-DeclaredFlags {
+    <#
+    .SYNOPSIS
+        The flags each app declares: keys of the FeatureManagement section of src/EphemeralEnvs.<App>/appsettings.json
+        in the deployed code. A missing file or section declares none.
+    #>
+    param([Parameter(Mandatory)] [string] $CodeRoot)
+
+    $declared = @{}
+    foreach ($service in $script:FlagServices) {
+        $file = Join-Path $CodeRoot "src/EphemeralEnvs.$service/appsettings.json"
+        $section = if (Test-Path $file) { (Get-Content -Raw $file | ConvertFrom-Json -AsHashtable)['FeatureManagement'] }
+        $declared[$service] = [string[]] @(if ($section) { $section.Keys })
+    }
+    $declared
+}
+
+function ConvertTo-FlagOverrides {
+    <#
+    .SYNOPSIS
+        Parses -Flags: 'Name' (= true), 'Name=true|false', optionally prefixed 'Api:' or 'Web:'. Without a prefix the
+        flag goes to every service that declares it. Names and prefixes are case-insensitive; the declared casing is
+        written. Items may also be comma-separated inside one string. Throws on anything it cannot place.
+    #>
+    param(
+        [AllowEmptyCollection()] [string[]] $Flags = @(),
+        [Parameter(Mandatory)] [hashtable] $Declared
+    )
+
+    $overrides = New-FlagOverrides
+    $items = @($Flags | ForEach-Object { "$_" -split ',' } | ForEach-Object Trim | Where-Object { $_ })
+    foreach ($item in $items) {
+        if ($item -notmatch '^(?:(?<prefix>[^:=]+):)?(?<name>[^:=]+)(?:=(?<value>.*))?$') {
+            throw "Flag '$item' is not valid; use Name, Name=true|false, Api:Name or Web:Name=false."
+        }
+        $name = $Matches.name.Trim()
+        $value = $true
+        if ($Matches.ContainsKey('value')) {
+            $text = $Matches.value.Trim()
+            if ($text -notin 'true', 'false') { throw "Flag '$item': the value must be true or false." }
+            $value = $text -eq 'true'
+        }
+
+        if ($Matches.ContainsKey('prefix')) {
+            $service = $script:FlagServices | Where-Object { $_ -eq $Matches.prefix.Trim() }
+            if (-not $service) { throw "Flag '$item': unknown prefix '$($Matches.prefix)'; use Api: or Web:." }
+            if (-not ($Declared[$service] -contains $name)) {
+                throw "Flag '$item': $service does not declare '$name'. Declared by ${service}: $(@($Declared[$service]) -join ', ')."
+            }
+            $targets = @($service)
+        }
+        else {
+            $targets = @($script:FlagServices | Where-Object { $Declared[$_] -contains $name })
+            if ($targets.Count -eq 0) {
+                $list = ($script:FlagServices | ForEach-Object { "${_}: $(@($Declared[$_]) -join ', ')" }) -join '; '
+                throw "Unknown flag '$item'. Declared: $list."
+            }
+        }
+
+        foreach ($service in $targets) {
+            # -contains is case-insensitive; keep the casing the app declares.
+            $declaredName = @($Declared[$service] | Where-Object { $_ -eq $name })[0]
+            if ($overrides[$service].Contains($declaredName)) { throw "Flag '$declaredName' is set twice for $service ('$item')." }
+            $overrides[$service][$declaredName] = $value
+        }
+    }
+    $overrides
+}
+
+function ConvertTo-FlagsLabel {
+    <# .SYNOPSIS Label ee.flags: 'Api:Name=true;Web:Name=false', sorted by service, then name; '' when none. #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [System.Collections.IDictionary] $Overrides)
+
+    $parts = foreach ($service in $script:FlagServices) {
+        foreach ($name in @($Overrides[$service].Keys | Sort-Object -Culture '')) {
+            "${service}:$name=$("$($Overrides[$service][$name])".ToLowerInvariant())"
+        }
+    }
+    @($parts) -join ';'
+}
+
+function ConvertFrom-FlagsLabel {
+    <# .SYNOPSIS Overrides from label ee.flags (the inverse of ConvertTo-FlagsLabel); ''/$null -> none. #>
+    param([AllowEmptyString()] [AllowNull()] [string] $Label)
+
+    $overrides = New-FlagOverrides
+    foreach ($part in @("$Label" -split ';' | Where-Object { $_ })) {
+        if ($part -notmatch '^(?<service>[^:]+):(?<name>[^=]+)=(?<value>true|false)$' -or $Matches.service -notin $script:FlagServices) {
+            throw "Label ee.flags part '$part' is not valid (expected Api:Name=true|false)."
+        }
+        $overrides[$Matches.service][$Matches.name] = $Matches.value -eq 'true'
+    }
+    $overrides
+}
+
+function Get-FlagsEnvFileContent {
+    <# .SYNOPSIS env_file lines FeatureManagement__<Name>=true|false of one service, sorted; '' when none. #>
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Overrides,
+        [Parameter(Mandatory)] [ValidateSet('Api', 'Web')] [string] $Service
+    )
+    $flags = $Overrides[$Service]
+    @($flags.Keys | Sort-Object -Culture '' | ForEach-Object { "FeatureManagement__$_=$("$($flags[$_])".ToLowerInvariant())" }) -join "`n"
+}
+
+# ---------------------------------------------------------------------------------------------------------------
 # Repo, git
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -302,11 +422,41 @@ function Get-EnvComposeArgs {
     @('-p', "ee-$EnvName", '-f', $ComposeFile)
 }
 
+function Get-EnvFilesPath {
+    <# .SYNOPSIS Generated files of an env (flag env files): <repo>/.ee/envs/<env>. #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [string] $EnvName)
+    Join-Path (Get-RepoRoot) ".ee/envs/$EnvName"
+}
+
+function Write-EnvFlagFiles {
+    <#
+    .SYNOPSIS
+        Writes .ee/envs/<env>/api.flags.env and web.flags.env (FeatureManagement__<Name>=true|false; empty when no
+        overrides) and returns @{ Api = <path>; Web = <path> }. Rewritten on every deploy/db-*, from -Flags or ee.flags.
+    #>
+    param(
+        [Parameter(Mandatory)] [string] $EnvName,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Overrides
+    )
+    $dir = Get-EnvFilesPath -EnvName $EnvName
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $paths = @{}
+    foreach ($service in $script:FlagServices) {
+        $path = Join-Path $dir "$($service.ToLowerInvariant()).flags.env"
+        $content = Get-FlagsEnvFileContent -Overrides $Overrides -Service $service
+        [IO.File]::WriteAllText($path, $(if ($content) { "$content`n" } else { '' }))
+        $paths[$service] = $path
+    }
+    $paths
+}
+
 function Set-EnvComposeVariables {
     <#
     .SYNOPSIS
         Sets the EE_* process variables deploy/env/compose.yml reads (restored by Use-DockerEnv).
         EE_DOMAIN (localhost) and EE_PROXY_PORT (8080) keep a value the caller already set.
+        -FlagsLabel (ee.flags) also (re)writes the env's flag files, so the label and the apps always agree.
     #>
     param(
         [Parameter(Mandatory)] [string] $EnvName,
@@ -317,7 +467,9 @@ function Set-EnvComposeVariables {
         [Parameter(Mandatory)] [ValidateSet('local', 'worktree')] [string] $Source,
         [AllowEmptyString()] [string] $KeysPath = '/keys',
         # Keep the original deploy time (db-update/db-reset do not deploy new code). Default: now.
-        [string] $DeployedAt
+        [string] $DeployedAt,
+        # Flag overrides as label ee.flags ('' = the appsettings.json defaults).
+        [AllowEmptyString()] [AllowNull()] [string] $FlagsLabel = ''
     )
     $env:EE_ENV = $EnvName
     $env:EE_DB = ConvertTo-DbName -EnvName $EnvName
@@ -331,6 +483,10 @@ function Set-EnvComposeVariables {
     $env:EE_DEPLOYED_AT = if ($DeployedAt) { $DeployedAt } else { [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') }
     # An empty string removes the variable; compose then reads ${EE_DP_KEYS_PATH:-} as empty.
     $env:EE_DP_KEYS_PATH = $KeysPath
+    $flagFiles = Write-EnvFlagFiles -EnvName $EnvName -Overrides (ConvertFrom-FlagsLabel -Label $FlagsLabel)
+    $env:EE_FLAGS = "$FlagsLabel"
+    $env:EE_API_FLAGS_FILE = $flagFiles.Api
+    $env:EE_WEB_FLAGS_FILE = $flagFiles.Web
 }
 
 # Who deploys an env: the branch of its containers (label ee.branch). $null when nothing is deployed.
@@ -413,7 +569,9 @@ function Invoke-EnvDeploy {
         [switch] $Rebuild,
         [ValidateRange(1, 10)] [int] $ApiReplicas = 1,
         [ValidateRange(1, 10)] [int] $WebReplicas = 1,
-        [switch] $NoSharedKeys
+        [switch] $NoSharedKeys,
+        # Feature flag overrides (ConvertTo-FlagOverrides); none = the appsettings.json defaults.
+        [string[]] $Flags = @()
     )
     $root = Get-RepoRoot
 
@@ -458,6 +616,13 @@ function Invoke-EnvDeploy {
         throw "'$branchName' at $($sha.Substring(0, 12)) has no deploy/env/compose.yml (older than stage 2), so it cannot be deployed as an env."
     }
 
+    # Flags are checked against what this code declares before anything is built: a typo fails in seconds.
+    $flagsLabel = ConvertTo-FlagsLabel -Overrides (ConvertTo-FlagOverrides -Flags $Flags -Declared (Get-DeclaredFlags -CodeRoot $codeRoot))
+    if ($flagsLabel -and -not (Select-String -Path $composeFile -Pattern 'EE_API_FLAGS_FILE' -SimpleMatch -Quiet)) {
+        Write-Host "This commit's deploy/env/compose.yml does not read flags (no EE_API_FLAGS_FILE); -Flags ignored." -ForegroundColor Yellow
+        $flagsLabel = ''
+    }
+
     # 3. Images: built once per commit; uncommitted changes are always rebuilt (the layer cache keeps it fast).
     $missing = @($script:EnvImages.Keys | Where-Object { -not (Test-DockerImage "ee/${_}:$tag") })
     if (-not $dirty -and -not $Rebuild -and $missing.Count -eq 0) {
@@ -486,6 +651,7 @@ function Invoke-EnvDeploy {
     $keysPath = if ($NoSharedKeys) { '' } else { '/keys' }
     $variables = @{
         EnvName = $envName; Tag = $tag; Branch = $branchName; Commit = $commitLabel; Source = $source; KeysPath = $keysPath
+        FlagsLabel = $flagsLabel
     }
     Set-EnvComposeVariables @variables -Password $(if ($current) { $current } else { $newPassword })
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
@@ -519,6 +685,7 @@ function Invoke-EnvDeploy {
     Write-Host "  Branch     $branchName   (code: $(if ($source -eq 'local') { 'local checkout' } else { ".ee/worktrees/$envName" }))"
     Write-Host "  Commit     $commitLabel   (images ee/*:$tag)"
     Write-Host "  Replicas   api x$ApiReplicas, web x$WebReplicas$(if ($NoSharedKeys) { ', Data Protection keys NOT shared' })"
+    Write-Host "  Flags      $(if ($flagsLabel) { $flagsLabel } else { 'defaults (appsettings.json)' })"
     Write-Host "  Database   $db   (./deploy/db-connect.ps1 -Env $envName)"
     Write-Host "  Dashboard  http://localhost:$dashboard/dashboard/"
     if ($dirty) {
@@ -529,7 +696,8 @@ function Invoke-EnvDeploy {
 
 # ---------------------------------------------------------------------------------------------------------------
 # After deploy: list, db-update, db-reset, db-connect, destroy. The running env is the state: everything is read
-# back from its containers' labels and environment (no state files).
+# back from its containers' labels and environment (no state files; .ee/envs/<env>/ only holds files generated
+# from those labels).
 # ---------------------------------------------------------------------------------------------------------------
 
 function Get-ConnectionPassword([object] $Container) {
@@ -575,6 +743,8 @@ function Get-EnvState {
         KeysPath    = if ($web.Count -gt 0) { "$($web[0].Env['DataProtection__KeysPath'])" } else { '/keys' }
         Password    = Get-ConnectionPassword $api[0]
         ComposeFile = $composeFile
+        # Flag overrides as deployed (label ee.flags; '' = defaults, also for envs deployed before FF1).
+        Flags       = "$($labels['ee.flags'])"
     }
 }
 
@@ -586,11 +756,13 @@ function Assert-EnvImages([object] $State) {
     }
 }
 
-# Sets the compose variables so that compose sees the env exactly as deployed (same tag, labels, keys mode).
+# Sets the compose variables so that compose sees the env exactly as deployed (same tag, labels, keys mode, flags:
+# the flag files are regenerated from ee.flags, so recreated containers keep the deployed flags).
 function Set-EnvComposeVariablesFromState([object] $State, [string] $Password) {
     $variables = @{
         EnvName = $State.EnvName; Tag = $State.Tag; Branch = $State.Branch; Commit = $State.Commit
         Source = $State.Source; KeysPath = $State.KeysPath; DeployedAt = $State.DeployedAt; Password = $Password
+        FlagsLabel = $State.Flags
     }
     Set-EnvComposeVariables @variables
 }
@@ -621,6 +793,7 @@ function Get-DeployedEnvs {
                 DeployedAt = $labels['ee.deployed-at']
                 Api        = $replicas[0]
                 Web        = $replicas[1]
+                Flags      = "$($labels['ee.flags'])"
                 Url        = "http://$name.${domain}:$proxy"
                 Orphan     = $false
             }
@@ -632,7 +805,7 @@ function Get-DeployedEnvs {
     $known = @($rows | ForEach-Object { ConvertTo-DbName -EnvName $_.Env })
     $orphans = @(foreach ($db in $databases | Where-Object { $_ -and $_ -notin $known }) {
             [pscustomobject]@{
-                Env = ($db -replace '^ee_', '' -replace '_', '-'); Branch = '(database only)'; Commit = ''; DeployedAt = ''; Api = ''; Web = ''; Url = ''; Orphan = $true
+                Env = ($db -replace '^ee_', '' -replace '_', '-'); Branch = '(database only)'; Commit = ''; DeployedAt = ''; Api = ''; Web = ''; Flags = ''; Url = ''; Orphan = $true
             }
         })
     $rows + $orphans
@@ -739,7 +912,8 @@ function Invoke-EnvDbConnect {
 function Invoke-EnvDestroy {
     <#
     .SYNOPSIS
-        Removes everything of an env: containers, network, volumes, database, role, worktree, wt-<env> images.
+        Removes everything of an env: containers, network, volumes, database, role, worktree, .ee/envs/<env>,
+        wt-<env> images.
         Every step tolerates "already gone", so a half-deployed env can be destroyed too.
     #>
     param([Parameter(Mandatory)] [string] $Env)
@@ -761,6 +935,10 @@ function Invoke-EnvDestroy {
     if (Test-Path (Join-Path $worktree '.git')) { git -C $root worktree remove --force $worktree }
     git -C $root worktree prune
     if (Test-Path $worktree) { Remove-Item -Recurse -Force $worktree }
+
+    $files = Get-EnvFilesPath -EnvName $envName
+    Write-Host "==> Remove generated files .ee/envs/$envName" -ForegroundColor Cyan
+    if (Test-Path $files) { Remove-Item -Recurse -Force $files }
 
     Write-Host "==> Remove images ee/*:wt-$envName" -ForegroundColor Cyan
     foreach ($image in $script:EnvImages.Keys) {
@@ -817,4 +995,5 @@ Export-ModuleMember -Function Get-EnvName, ConvertTo-DbName, New-DbPassword, Get
 Invoke-Native, Use-DockerEnv, Invoke-PlatformCompose, Start-Platform, Invoke-PlatformSql, Get-EnvContainers,
 Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVariables, Invoke-EnvDeploy,
 Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy,
-Select-UnusedEnvImages, Invoke-EnvImagePrune
+Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
+ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles

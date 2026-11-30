@@ -87,6 +87,7 @@ Parameters:
 | `-Rebuild` | Build the images even if `ee/*:<sha12>` exist |
 | `-ApiReplicas <n>`, `-WebReplicas <n>` | Replicas, 1-10 (default 1) |
 | `-NoSharedKeys` | Do not share Data Protection keys between Web replicas: for the [scale experiment](#scale-experiment-data-protection-keys) |
+| `-Flags <list>` | Feature flag overrides for this env, see [Feature flags](#feature-flags) |
 
 What a deploy does, in order:
 
@@ -105,6 +106,62 @@ What a deploy does, in order:
 Re-deploying an env **keeps its data**: migrations and new seed sets are applied, rows changed by hand stay.
 If `migrate` or `seed` fails, steps 6-7 do not run, so the running version keeps serving with its old password.
 To start from a clean database use `db-reset` (below).
+
+## Feature flags
+
+Each app declares its flags with their defaults in its `appsettings.json` (section `FeatureManagement`, all off).
+`-Flags` turns flags on or off **for one env**, at deploy time; the image stays the same, so envs with different
+flags share `ee/*:<sha12>`.
+
+```powershell
+./deploy/deploy.ps1 -Env demo -Flags ProductStats,NewBadge     # on in every app that declares them
+./deploy/deploy.ps1 -Env demo -Flags Web:ProductStats          # only the Web
+./deploy/deploy.ps1 -Env demo -Flags ProductStats,Api:ProductStats=false   # error: set twice for Api
+```
+
+| Item | Means |
+|---|---|
+| `Name` | on, in every app that declares it |
+| `Name=false` (`true`) | off (on) |
+| `Api:Name`, `Web:Name=false` | only in that app |
+
+- Names and prefixes are case-insensitive (`api:productstats` works). A name no app declares, a prefixed flag the
+  app does not declare, a value other than `true`/`false` or a flag given twice for one app **stops the deploy
+  before anything is built**, with the list of declared flags.
+- The overrides reach the apps as `FeatureManagement__<Name>=true|false` from `.ee/envs/<env>/api.flags.env` and
+  `web.flags.env` (git-ignored, generated) and are recorded in the label `ee.flags`
+  (`Api:ProductStats=true;Web:NewBadge=true;...`). `list.ps1` shows it in the **Flags** column; empty = defaults.
+- The label is the state: `db-reset` and `db-update` regenerate the files from it, so recreated containers keep
+  their flags. A re-deploy **without** `-Flags` goes back to the defaults.
+- Flags are fixed for the life of the containers: change them with a new deploy. (Only `deploy/local` switches flags
+  live, see [local-environment.md](local-environment.md#feature-flags-without-a-restart).)
+- A commit whose `deploy/env/compose.yml` predates flags deploys fine: `-Flags` is ignored with a yellow warning.
+
+### Walkthrough
+
+The flags of this PoC: `ProductStats` (API `GET /products/stats`, stats panel on the Web's list, stats bar in the
+widget) and `NewBadge` (Web only: "New" badge on products created in the last 24 hours; the demo data is older,
+add a product to see it).
+
+1. Same code, flags off and on:
+
+   ```powershell
+   ./deploy/deploy.ps1 -Env ff-off
+   ./deploy/deploy.ps1 -Env ff-on -Flags ProductStats,NewBadge
+   ```
+
+   - `http://ff-off.localhost:8080`: no panel, no badge; `/Home/Widget`: no bar;
+     `curl.exe -i http://ff-off-api.localhost:8080/products/stats` -> 404, `/features` -> `{"productStats":false}`.
+   - `http://ff-on.localhost:8080`: stats panel (`5 products · average 12.52 · newest ...`); add a product
+     (`/Home/Widget`) -> it gets the **New** badge and the widget bar updates; `/products/stats` -> 200.
+   - On a clean tree both run the same images `ee/*:<sha12>` (a dirty tree builds `wt-<env>` per env).
+2. The Web's flag on, the API's off: `./deploy/deploy.ps1 -Env ff-e -Flags Web:ProductStats` -> the panel says
+   "Statistics are not available (feature off in the API).", the products are listed.
+3. `./deploy/list.ps1` -> the Flags column of the three envs.
+4. `./deploy/db-reset.ps1 -Env ff-on` -> the panel is still there.
+5. `./deploy/deploy.ps1 -Env ff-on` (no `-Flags`) -> panel gone, Flags column empty.
+6. `./deploy/deploy.ps1 -Env ff-x -Flags Nope` -> fails at once: `Unknown flag 'Nope'. Declared: Api: ProductStats; Web: ProductStats, NewBadge.`
+7. Clean up: `./deploy/destroy.ps1 -Env ff-off` (and `ff-on`, `ff-e`), then `./deploy/prune-images.ps1`.
 
 ## Env names
 
@@ -150,7 +207,8 @@ The database and role are `ee_<env>` with `-` replaced by `_`.
 ```
 
 One row per env: branch, commit (`+dirty` = uncommitted changes were deployed), deploy time (UTC), running/total
-API and Web replicas, Web URL. Everything is read from the containers' labels, there is no state file. A
+API and Web replicas, flag overrides (`ee.flags`, empty = defaults), Web URL. Everything is read from the
+containers' labels, there is no state file. A
 database `ee_*` without containers (a deploy that failed half-way) is listed as `(database only)`.
 
 ```powershell
@@ -158,7 +216,7 @@ database `ee_*` without containers (a deploy that failed half-way) is listed as 
 ```
 
 Removes containers, network and volumes of `ee-<env>`, the database and role, the worktree
-`.ee/worktrees/<env>` and the `wt-<env>` images. Every step tolerates "already gone": it cleans up a half-deployed
+`.ee/worktrees/<env>`, the generated flag files `.ee/envs/<env>` and the `wt-<env>` images. Every step tolerates "already gone": it cleans up a half-deployed
 env, and running it twice is fine. The platform and other envs are not touched.
 
 ## Database
@@ -176,7 +234,7 @@ env, and running it twice is fine. The platform and other envs are not touched.
 - `db-update` uses the env's deployed migrator image and current password; the password is not rotated. Seed
   only inserts rows whose key is missing, so data changed by hand is never overwritten. For new code, deploy.
 - `db-reset` loses everything in `ee_<env>`. It brings the env back exactly as deployed: same images, replica
-  counts, keys mode and deploy time. Use it between test rounds.
+  counts, keys mode, feature flags and deploy time. Use it between test rounds.
 - These scripts need a deployed env; for a `(database only)` one they say "deploy it first".
 
 ## Scale experiment: Data Protection keys
@@ -231,8 +289,10 @@ contract with the env file is:
 
 - network `ee-platform`, Postgres reachable on it as `postgres:5432` with a superuser `postgres`;
 - Traefik entrypoint `web`, docker provider with `traefik.enable=true` labels;
-- variables `EE_ENV`, `EE_DB`, `EE_TAG`, `EE_DOMAIN`, `EE_PROXY_PORT`, `EE_DB_PASSWORD`, `EE_DP_KEYS_PATH` and
-  the `ee.*` labels the scripts read (`ee.env`, `ee.branch`, `ee.commit`, `ee.source`, `ee.deployed-at`).
+- variables `EE_ENV`, `EE_DB`, `EE_TAG`, `EE_DOMAIN`, `EE_PROXY_PORT`, `EE_DB_PASSWORD`, `EE_DP_KEYS_PATH`,
+  `EE_FLAGS`, `EE_API_FLAGS_FILE`, `EE_WEB_FLAGS_FILE` and the `ee.*` labels the scripts read (`ee.env`,
+  `ee.branch`, `ee.commit`, `ee.source`, `ee.deployed-at`, `ee.flags`). The flag files are optional
+  (`required: false`), so an env file that reads them also works with a module that does not set them.
 
 **Change the contract only backward-compatibly** (add, do not rename or remove), or every branch created
 before the change stops deploying until it is rebased.

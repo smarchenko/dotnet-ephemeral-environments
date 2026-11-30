@@ -10,6 +10,8 @@
 #   EE_BRANCH, EE_COMMIT (<sha> or <sha>+dirty), EE_SOURCE (local = repo root, worktree = .ee/worktrees/<env>),
 #   EE_DEPLOYED_AT  labels read back by list/db-* scripts (the running env is the state)
 #   EE_DP_KEYS_PATH /keys = Data Protection keys shared by the web replicas; empty = per replica (-NoSharedKeys)
+#   EE_FLAGS        flag overrides (-Flags) as label ee.flags: Api:Name=true;Web:Name=false ('' = appsettings defaults)
+#   EE_API_FLAGS_FILE, EE_WEB_FLAGS_FILE  .ee/envs/<env>/{api,web}.flags.env: FeatureManagement__<Name>=true|false
 # No host ports: everything goes through Traefik (http://<env>.localhost:8080, http://<env>-api.localhost:8080).
 
 x-db-connection: &db-connection Host=postgres;Database=${EE_DB};Username=${EE_DB};Password=${EE_DB_PASSWORD};GSS Encryption Mode=Disable
@@ -53,6 +55,10 @@ services:
       Cors__AllowedOrigins: http://${EE_ENV}.${EE_DOMAIN}:${EE_PROXY_PORT}
       Swagger__Enabled: "true"
       App__EnvironmentName: ${EE_ENV}
+    # Flag overrides of this deploy. Not required: a checkout whose deploy module does not set the variable still runs.
+    env_file:
+      - path: ${EE_API_FLAGS_FILE:-no-flags.env}
+        required: false
     networks:
       ee-platform: {}
       default:
@@ -64,6 +70,7 @@ services:
       - ee.commit=${EE_COMMIT}
       - ee.source=${EE_SOURCE}
       - ee.deployed-at=${EE_DEPLOYED_AT}
+      - ee.flags=${EE_FLAGS:-}
       - traefik.enable=true
       - traefik.docker.network=ee-platform
       - traefik.http.routers.ee-${EE_ENV}-api.rule=Host(`${EE_ENV}-api.${EE_DOMAIN}`)
@@ -85,6 +92,9 @@ services:
       App__EnvironmentName: ${EE_ENV}
       # Antiforgery tokens must be readable by every replica: shared key ring on the dpkeys volume.
       DataProtection__KeysPath: ${EE_DP_KEYS_PATH:-}
+    env_file:
+      - path: ${EE_WEB_FLAGS_FILE:-no-flags.env}
+        required: false
     volumes:
       - dpkeys:/keys
     networks:
@@ -96,6 +106,7 @@ services:
       - ee.commit=${EE_COMMIT}
       - ee.source=${EE_SOURCE}
       - ee.deployed-at=${EE_DEPLOYED_AT}
+      - ee.flags=${EE_FLAGS:-}
       - traefik.enable=true
       - traefik.docker.network=ee-platform
       - traefik.http.routers.ee-${EE_ENV}-web.rule=Host(`${EE_ENV}.${EE_DOMAIN}`)

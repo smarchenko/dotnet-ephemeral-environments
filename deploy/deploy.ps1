@@ -13,6 +13,10 @@
     deploying another branch onto a taken name is refused unless -Force.
     Steps: images -> platform (Traefik + Postgres) -> database ee_<env> -> migrate -> seed -> new DB password ->
     api + web -> wait for /health/ready and / through Traefik. A failing migrate/seed leaves the running version up.
+    -Flags         feature flag overrides for this env (default: each app's appsettings.json). Name = on, Name=false
+                   = off; Api:Name / Web:Name = only that app, else every app that declares it. Checked against the
+                   deployed code before building; shown in list.ps1 (label ee.flags), kept by db-reset/db-update,
+                   dropped by a re-deploy without -Flags.
     See docs/environments.md.
 .EXAMPLE
     ./deploy/deploy.ps1
@@ -22,6 +26,10 @@
     ./deploy/deploy.ps1 -Branch feature-y
 .EXAMPLE
     ./deploy/deploy.ps1 -WebReplicas 2 -NoSharedKeys    # the antiforgery experiment
+.EXAMPLE
+    ./deploy/deploy.ps1 -Env demo -Flags ProductStats,NewBadge    # both apps get ProductStats, the Web NewBadge
+.EXAMPLE
+    ./deploy/deploy.ps1 -Env demo -Flags Web:ProductStats         # Web on, API off: the panel says "not available"
 #>
 [CmdletBinding(DefaultParameterSetName = 'Current')]
 param(
@@ -46,7 +54,10 @@ param(
     [ValidateRange(1, 10)] [int] $WebReplicas = 1,
 
     # Do not share the Data Protection keys between web replicas (shows the antiforgery problem).
-    [switch] $NoSharedKeys
+    [switch] $NoSharedKeys,
+
+    # Feature flag overrides: Name, Name=true|false, Api:Name, Web:Name=false (see the description).
+    [string[]] $Flags
 )
 
 $ErrorActionPreference = 'Stop'

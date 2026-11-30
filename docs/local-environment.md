@@ -58,7 +58,8 @@ curl.exe http://localhost:5081/features                                         
 
 - A change reaches the running app in about **8 seconds**, with no restart. Docker Desktop does not pass file change
   events from a Windows folder into a Linux container, so the apps poll (`DOTNET_USE_POLLING_FILE_WATCHER=true`).
-- Only flags follow the file live. CORS, connection strings and other settings read at startup need `up.ps1`.
+- Settings read per request follow the file live: flags, and also log levels (`Logging:LogLevel:...`, handy to
+  turn on a category for a minute). CORS, connection strings and other settings read at startup need `up.ps1`.
 - A broken `flags.json` saved while the app runs keeps the app running (the flag reads as off until it is fixed);
   a broken file at startup stops the app: fix or delete it.
 - Local only. Multi-env environments get their flags at deploy time (`deploy.ps1 -Flags`, label `ee.flags`), so the

@@ -493,3 +493,6 @@ $RECYCLE.BIN/
 
 # deploy/local live flags (copy flags.example.json to flags.json); never committed
 deploy/local/config/*/flags.json
+
+# Playwright MCP browser snapshots and console logs (agent checks)
+.playwright-mcp/
