@@ -75,6 +75,9 @@ Docker:   dev.localhost:8080 -> dev-api.localhost  --+
   ```
 
   The same two commands give a clean start between test rounds.
+- **Coming from `deploy/local`** (removed in stage D1): its containers may still run and hold ports 5080/5081, so
+  the Web from the IDE fails with "address already in use". Remove them and the old demo database once:
+  `docker compose -p ephemeral-envs-local down --volumes`.
 - The `dev` containers may keep running while you use the IDE (a few hundred MB); `./deploy/destroy.ps1 -Env dev`
   removes them with the database.
 - After `db-reset`, an API running in the IDE fails the first request (or the first few) with 500, and the Web shows

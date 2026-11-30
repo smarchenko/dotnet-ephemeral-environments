@@ -43,6 +43,8 @@ Your environment is the env `dev` ([docs/environments.md](docs/environments.md#t
 | <http://localhost:5136/swagger> | API from the IDE (Swagger UI) |
 | <http://dev.localhost:8080> | The same Web in containers (`dev-api.localhost:8080` for the API) |
 
+Had the old `deploy/local` running? Remove it once: `docker compose -p ephemeral-envs-local down --volumes`.
+
 Several environments side by side, one per branch:
 
 ```powershell
