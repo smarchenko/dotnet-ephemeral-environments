@@ -97,6 +97,30 @@ public sealed partial class FeatureFlagPageTests
         Assert.Contains(HomeController.ApiUnavailableMessage, html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ProductCount_On_HeadingShowsCount()
+    {
+        var html = await GetIndex(Api(), ("ProductCount", "true"));
+
+        Assert.Contains("<h1>Products (2)</h1>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProductCount_Off_HeadingWithoutCount()
+    {
+        var html = await GetIndex(Api(), ("ProductCount", "false"));
+
+        Assert.Contains("<h1>Products</h1>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProductCount_On_ApiUnreachable_HeadingWithoutCount()
+    {
+        var html = await GetIndex(StubApiHandler.Unreachable(), ("ProductCount", "true"));
+
+        Assert.Contains("<h1>Products</h1>", html, StringComparison.Ordinal);
+    }
+
     private static void AssertPageWithProducts(string html, string statsMessage)
     {
         Assert.Contains(statsMessage, html, StringComparison.Ordinal);
