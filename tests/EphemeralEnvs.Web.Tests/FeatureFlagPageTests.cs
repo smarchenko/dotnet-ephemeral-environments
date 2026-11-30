@@ -106,6 +106,15 @@ public sealed partial class FeatureFlagPageTests
     }
 
     [Fact]
+    public async Task ProductCount_Default_HeadingShowsCount()
+    {
+        // No setting: the appsettings.json default decides (situation H, step 2: released = on by default).
+        var html = await GetIndex(Api());
+
+        Assert.Contains("<h1>Products (2)</h1>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ProductCount_Off_HeadingWithoutCount()
     {
         var html = await GetIndex(Api(), ("ProductCount", "false"));
