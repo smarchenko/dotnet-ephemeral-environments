@@ -71,6 +71,7 @@ push updates it → PR closed/merged → env destroyed.
 1. Migrations as separate step (EF migration bundle `migrator` image) + seed
 2. Multi-env locally: Traefik, `<env>.localhost`/`<env>-api.localhost`, shared Postgres DB-per-env, `deploy`/`destroy -Env x` scripts
 FF1. Feature flags via config: Microsoft.FeatureManagement, demo flag in API ([FeatureGate]) + Web widget + `/features`, tests on/off, `deploy -Flags`; PR-label flags later in 6b (added 2026-11-13)
+D1. (candidate, added 2026-11-30, not approved yet; after FF1, before 5a) One deploy script: drop `deploy/local`, the dev env is just `deploy.ps1 -Env dev`. Why: two compose files (`deploy/local/docker-compose.yml`, `deploy/env/compose.yml`) describe the same app, every new env var/service/healthcheck goes in twice and can drift (flags already differ: `flags.json` vs `env_file`); dogfooding the env mechanism daily. To decide in its spec: IDE/`dotnet ef` DB (platform Postgres 5442, db `ee_dev`?), fixed ports for IDE/CORS, live `flags.json` (drop or opt-in for dev only vs label = truth), docs rewrite.
 O1. OpenTelemetry + ServiceDefaults + Aspire Dashboard + traceparent from widget + HTTP resilience in ServiceDefaults (AddStandardResilienceHandler: timeouts, retries for safe methods, circuit breaker; replaces Api__TimeoutSeconds; added 2026-11-13)
 3. Bruno collection (per-env baseUrl)
 4a. migration-safety check (EF ops expand/contract + `[ContractMigration]` + Squawk warnings)
