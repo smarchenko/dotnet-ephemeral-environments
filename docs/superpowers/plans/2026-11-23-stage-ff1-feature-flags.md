@@ -182,7 +182,7 @@
 
 ### Task 8: Docs
 
-**Files:** `docs/environments.md` (H walkthrough: the three commits and what each deploy shows), `docs/development.md` (add a flag: constant + `All`, `appsettings.json` of each app that uses it, tests on/off, `ClientFeatureFlags` if the browser needs it; run with a flag from the IDE; retire a flag: the Task 5–7 steps and the guard test), `docs/architecture.md` (flag rules from Global Constraints; layout rows for `FeaturesController`/`ClientFeatureFlags`), README (docs table text), parent spec FF1 row → **Done** + link to this stage's spec, `docs/STATUS.md`.
+**Files:** `docs/environments.md` (H walkthrough: the three commits and what each deploy shows), `docs/development.md` (add a flag: a constant in `FeatureFlags` (tests find it by reflection; `All` was removed), `appsettings.json` of each app that uses it, tests on/off, `ClientFeatureFlags` if the browser needs it; run with a flag from the IDE; retire a flag: the Task 5–7 steps and the guard test), `docs/architecture.md` (flag rules from Global Constraints; layout rows for `FeaturesController`/`ClientFeatureFlags`), README (docs table text), parent spec FF1 row → **Done** + link to this stage's spec, `docs/STATUS.md`.
 
 - [ ] **Step 1: Write** the docs.
 - [ ] **Step 2: Verify** relative links/anchors resolve (same script as stage 2 Task 7) and the environments.md walkthroughs match Task 4 Step 5 output.

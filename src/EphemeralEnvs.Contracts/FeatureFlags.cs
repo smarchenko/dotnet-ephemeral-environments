@@ -2,7 +2,8 @@ namespace EphemeralEnvs.Contracts;
 
 /// <summary>
 /// Feature flag names, shared by Api and Web (configuration section FeatureManagement). Each app declares the flags
-/// it uses in its appsettings.json (ArchitectureTests.FeatureFlagTests checks both directions).
+/// it uses in its appsettings.json (ArchitectureTests.FeatureFlagTests checks both directions; it finds the flags by reflection over the constants,
+/// so a new flag is just a constant here).
 /// </summary>
 public static class FeatureFlags
 {
@@ -14,6 +15,4 @@ public static class FeatureFlags
 
     /// <summary>Product count in the Web's products heading: "Products (5)" (situation H: introduced, released, retired).</summary>
     public const string ProductCount = "ProductCount";
-
-    public static IReadOnlyList<string> All { get; } = [ProductStats, NewBadge, ProductCount];
 }

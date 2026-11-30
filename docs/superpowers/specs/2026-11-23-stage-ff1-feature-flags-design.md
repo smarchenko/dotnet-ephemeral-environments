@@ -119,8 +119,8 @@ commits), so the history shows the cycle as three commits:
 
 Guards that catch leftovers:
 
-- **Architecture test** (no Docker): for Api and Web, every key under `FeatureManagement` in `appsettings.json` is in
-  `FeatureFlags.All`, and every name in `FeatureFlags.All` is declared by at least one app. A retired flag left in
+- **Architecture test** (no Docker): for Api and Web, every key under `FeatureManagement` in `appsettings.json` has a
+  constant in `FeatureFlags` (found by reflection), and every constant is declared by at least one app. A retired flag left in
   config, or a constant nobody declares, fails the build's tests.
 - **Deploy script:** `-Flags` names are checked against the `FeatureManagement` keys of the deployed code's Api and
   Web `appsettings.json` (section 4.5). After retirement `-Flags ProductCount` fails with "unknown flag".
