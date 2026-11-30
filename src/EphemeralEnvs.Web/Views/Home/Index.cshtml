@@ -1,14 +1,12 @@
 @using System.Globalization
 @using EphemeralEnvs.Contracts
-@using Microsoft.FeatureManagement
 @model HomeIndexModel
-@inject IFeatureManager Features
 @{
     ViewData["Title"] = "Products (server-side)";
     var now = DateTimeOffset.UtcNow;
-    // Situation H (flag life cycle): the count in the heading. None when the API failed: "(0)" would be wrong.
-    var showCount = ViewData["Error"] is null && await Features.IsEnabledAsync(FeatureFlags.ProductCount);
-    var heading = showCount ? $"Products ({Model.Products.Count})" : "Products";
+    // The count in the heading (was flag ProductCount: introduced, released, retired). None when the API failed:
+    // "(0)" would be wrong.
+    var heading = ViewData["Error"] is null ? $"Products ({Model.Products.Count})" : "Products";
 }
 
 <h1>@heading</h1>

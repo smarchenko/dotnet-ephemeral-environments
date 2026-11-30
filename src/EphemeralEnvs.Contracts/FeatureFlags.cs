@@ -12,7 +12,4 @@ public static class FeatureFlags
 
     /// <summary>"New" badge on products created in the last 24 hours (Web view only, situation C).</summary>
     public const string NewBadge = "NewBadge";
-
-    /// <summary>Product count in the Web's products heading: "Products (5)" (situation H: introduced, released, retired).</summary>
-    public const string ProductCount = "ProductCount";
 }
