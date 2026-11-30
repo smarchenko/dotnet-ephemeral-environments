@@ -76,7 +76,8 @@ and old branches would break the contract); one custom variable parsed by the ap
   Web. Flags read from the standard section `FeatureManagement` (`FeatureManagement__ProductStats=true` as an
   environment variable).
 - Flag names are constants in one class shared by Api and Web: `EphemeralEnvs.Contracts.FeatureFlags`
-  (`ProductStats`, `NewBadge`, `ProductCount`) plus `All` (every name). No string literals elsewhere.
+  (`ProductStats`, `NewBadge`, `ProductCount`). No string literals elsewhere. (A list `All` was dropped after
+  Task 5: only tests used it; they find the constants by reflection.)
 - Each app declares **every flag it uses** in its own `appsettings.json` under `FeatureManagement`, all `false`
   (situation A). Api: `ProductStats`. Web: `ProductStats`, `NewBadge`, `ProductCount`.
 
@@ -89,7 +90,8 @@ and old branches would break the contract); one custom variable parsed by the ap
 - `GET /features` → JSON object of the **client allow-list** only, camelCase names: `{ "productStats": true }`.
   The allow-list is a constant in the Api (`ClientFeatureFlags`), today just `ProductStats`. `Cache-Control: no-store`.
   Not behind a flag; CORS as the other endpoints (GET).
-- Swagger shows both endpoints (the stats one is listed even when off — acceptable, noted in docs).
+- Swagger lists `/features` always and `/products/stats` only while its flag is on: `FeatureGateDocumentTransformer`
+  hides operations behind a closed `[FeatureGate]` (added during Task 1 at the user's request).
 
 ### 4.3 Web
 
@@ -146,7 +148,8 @@ shows no count and `deploy.ps1 -Flags ProductCount` shows it; after "release", t
   `deploy/env/compose.yml` adds `env_file:` entries pointing at them through `EE_API_FLAGS_FILE` /
   `EE_WEB_FLAGS_FILE`. `.ee/` is already git-ignored.
 - **State stays in labels**, as in stage 2: label `ee.flags` holds the normalized overrides
-  (`ProductStats=true;Web:NewBadge=false`, empty when none). `db-reset` and other scripts that recreate containers
+  (always service-prefixed, sorted: `Api:ProductStats=true;Web:NewBadge=false;Web:ProductStats=true`, empty when
+  none). `db-reset` and other scripts that recreate containers
   regenerate the env files from the label, so the files are a transient artifact, not state. `destroy` removes
   `.ee/envs/<env>/`.
 - Compose contract: an older branch's `env/compose.yml` without the `env_file` entries simply ignores the

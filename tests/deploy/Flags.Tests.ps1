@@ -39,6 +39,12 @@ Describe 'ConvertTo-FlagOverrides' {
         $o.Web.Count | Should -Be 0
     }
 
+    It 'matches a bare name in any case and writes the declared casing in every declaring service' {
+        $o = Overrides 'productstats'
+        @($o.Api.Keys) | Should -BeExactly @('ProductStats')
+        @($o.Web.Keys) | Should -BeExactly @('ProductStats')
+    }
+
     It 'accepts a comma-separated string as several flags' {
         $o = Overrides 'ProductStats,NewBadge'
         @($o.Web.Keys | Sort-Object) | Should -Be @('NewBadge', 'ProductStats')
@@ -112,5 +118,78 @@ Describe 'Get-DeclaredFlags' {
 
         @($declared.Api).Count | Should -Be 0
         @($declared.Web) | Should -Be @('ProductStats', 'NewBadge')
+    }
+}
+
+Describe 'Flags of a commit (worktree deploys)' {
+    BeforeAll {
+        # A small repo with one commit: Api declares ProductStats, Web declares ProductStats and NewBadge.
+        $script:repo = Join-Path $TestDrive 'repo'
+        New-Item -ItemType Directory "$repo/src/EphemeralEnvs.Api", "$repo/src/EphemeralEnvs.Web", "$repo/deploy/env" | Out-Null
+        '{ "FeatureManagement": { "ProductStats": false } }' | Set-Content "$repo/src/EphemeralEnvs.Api/appsettings.json"
+        '{ "FeatureManagement": { "ProductStats": false, "NewBadge": false } }' | Set-Content "$repo/src/EphemeralEnvs.Web/appsettings.json"
+        'env_file: ${EE_API_FLAGS_FILE:-no-flags.env}' | Set-Content "$repo/deploy/env/compose.yml"
+        git -C $repo init --quiet
+        git -C $repo -c user.name=t -c user.email=t@t add .
+        git -C $repo -c user.name=t -c user.email=t@t commit --quiet -m one
+        $script:sha = "$(git -C $repo rev-parse HEAD)".Trim()
+        Mock Get-RepoRoot -ModuleName EphemeralEnvs.Deploy { $script:repo }
+    }
+
+    It 'reads the declared flags from the commit, not from a checkout' {
+        $declared = Get-DeclaredFlags -Commit $script:sha
+
+        @($declared.Api) | Should -Be @('ProductStats')
+        @($declared.Web) | Should -Be @('ProductStats', 'NewBadge')
+    }
+
+    It 'stops a -Branch deploy with an unknown flag before the env worktree moves' {
+        Mock Resolve-Commit -ModuleName EphemeralEnvs.Deploy {
+            [pscustomobject]@{ Sha = $script:sha; Sha12 = $script:sha.Substring(0, 12); BranchName = 'feat' }
+        }
+        Mock Get-EnvContainers -ModuleName EphemeralEnvs.Deploy { @() }
+        Mock Update-EnvWorktree -ModuleName EphemeralEnvs.Deploy { $script:repo }
+
+        { Invoke-EnvDeploy -Branch feat -Flags ProdcutStats } | Should -Throw "*Unknown flag 'ProdcutStats'*"
+        Should -Invoke Update-EnvWorktree -ModuleName EphemeralEnvs.Deploy -Times 0 -Exactly
+    }
+}
+
+Describe 'Set-EnvComposeVariables -FlagsLabel (label -> flag files)' {
+    BeforeAll {
+        $script:root = Join-Path $TestDrive 'root'
+        New-Item -ItemType Directory $script:root | Out-Null
+        Mock Get-RepoRoot -ModuleName EphemeralEnvs.Deploy { $script:root }
+        $script:names = 'EE_ENV', 'EE_DB', 'EE_TAG', 'EE_DOMAIN', 'EE_PROXY_PORT', 'EE_DB_PASSWORD', 'EE_BRANCH', 'EE_COMMIT',
+            'EE_SOURCE', 'EE_DEPLOYED_AT', 'EE_DP_KEYS_PATH', 'EE_FLAGS', 'EE_API_FLAGS_FILE', 'EE_WEB_FLAGS_FILE'
+        $script:saved = @{}
+        foreach ($n in $script:names) { $script:saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+
+        function script:SetVars([string] $Label) {
+            Set-EnvComposeVariables -EnvName 'ff' -Tag 't' -Password 'p' -Branch 'b' -Commit 'c' -Source 'local' -FlagsLabel $Label
+        }
+    }
+
+    AfterAll {
+        foreach ($n in $script:names) { [Environment]::SetEnvironmentVariable($n, $script:saved[$n]) }
+    }
+
+    It 'writes each service its own flags and points compose at the files' {
+        SetVars 'Api:ProductStats=true;Web:NewBadge=true;Web:ProductStats=false'
+
+        $env:EE_FLAGS | Should -BeExactly 'Api:ProductStats=true;Web:NewBadge=true;Web:ProductStats=false'
+        $env:EE_API_FLAGS_FILE | Should -Be (Join-Path $script:root '.ee/envs/ff/api.flags.env')
+        Get-Content $env:EE_API_FLAGS_FILE | Should -BeExactly @('FeatureManagement__ProductStats=true')
+        Get-Content $env:EE_WEB_FLAGS_FILE | Sort-Object |
+            Should -BeExactly @('FeatureManagement__NewBadge=true', 'FeatureManagement__ProductStats=false')
+    }
+
+    It 'empties both files and unsets EE_FLAGS for an empty label (re-deploy without -Flags)' {
+        SetVars 'Api:ProductStats=true;Web:NewBadge=true'
+        SetVars ''
+
+        $env:EE_FLAGS | Should -BeNullOrEmpty
+        (Get-Content -Raw $env:EE_API_FLAGS_FILE) | Should -BeNullOrEmpty
+        (Get-Content -Raw $env:EE_WEB_FLAGS_FILE) | Should -BeNullOrEmpty
     }
 }

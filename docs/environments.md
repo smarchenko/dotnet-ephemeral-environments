@@ -27,6 +27,8 @@ for day-to-day development; the two do not share ports or containers.
   `DOCKER_HOST` is set), so Docker Desktop may stay in Windows-containers mode.
 - **PowerShell 7.2+** (`pwsh`). Windows ships only Windows PowerShell 5.1: `winget install Microsoft.PowerShell`.
   The scripts refuse to start in 5.1 (`#Requires -Version 7.2`).
+- **Docker Compose 2.24+** (`docker compose version`; current Docker Desktop has it): `deploy/env/compose.yml`
+  uses `env_file` with `required: false`, which older Compose rejects for every env.
 - Git. No .NET SDK: images are built inside Docker.
 
 ## Quick start
@@ -127,7 +129,8 @@ flags share `ee/*:<sha12>`.
 
 - Names and prefixes are case-insensitive (`api:productstats` works). A name no app declares, a prefixed flag the
   app does not declare, a value other than `true`/`false` or a flag given twice for one app **stops the deploy
-  before anything is built**, with the list of declared flags.
+  before anything is built**, with the list of declared flags. With `-Committed`/`-Branch` the flags are checked
+  against the commit itself, before the env's worktree moves, so a failed deploy leaves the env as it was.
 - The overrides reach the apps as `FeatureManagement__<Name>=true|false` from `.ee/envs/<env>/api.flags.env` and
   `web.flags.env` (git-ignored, generated) and are recorded in the label `ee.flags`
   (`Api:ProductStats=true;Web:NewBadge=true;...`). `list.ps1` shows it in the **Flags** column; empty = defaults.

@@ -90,18 +90,42 @@ function New-FlagOverrides {
     $overrides
 }
 
+function Get-CodeFileText {
+    <#
+    .SYNOPSIS
+        Text of a file of the deployed code, $null when it does not exist: from a checkout (-CodeRoot) or straight
+        from a commit (-Commit, git show), so a worktree deploy can check the code before the worktree moves.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'CodeRoot')]
+    param(
+        [Parameter(Mandatory, ParameterSetName = 'CodeRoot')] [string] $CodeRoot,
+        [Parameter(Mandatory, ParameterSetName = 'Commit')] [string] $Commit,
+        [Parameter(Mandatory)] [string] $Path
+    )
+    if ($PSCmdlet.ParameterSetName -eq 'Commit') {
+        $lines = git -C (Get-RepoRoot) show "${Commit}:$Path" 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        return ($lines -join "`n")
+    }
+    $file = Join-Path $CodeRoot $Path
+    if (Test-Path $file) { Get-Content -Raw $file } else { $null }
+}
+
 function Get-DeclaredFlags {
     <#
     .SYNOPSIS
         The flags each app declares: keys of the FeatureManagement section of src/EphemeralEnvs.<App>/appsettings.json
-        in the deployed code. A missing file or section declares none.
+        in the deployed code (a checkout, -CodeRoot, or a commit, -Commit). A missing file or section declares none.
     #>
-    param([Parameter(Mandatory)] [string] $CodeRoot)
-
+    [CmdletBinding(DefaultParameterSetName = 'CodeRoot')]
+    param(
+        [Parameter(Mandatory, ParameterSetName = 'CodeRoot')] [string] $CodeRoot,
+        [Parameter(Mandatory, ParameterSetName = 'Commit')] [string] $Commit
+    )
     $declared = @{}
     foreach ($service in $script:FlagServices) {
-        $file = Join-Path $CodeRoot "src/EphemeralEnvs.$service/appsettings.json"
-        $section = if (Test-Path $file) { (Get-Content -Raw $file | ConvertFrom-Json -AsHashtable)['FeatureManagement'] }
+        $text = Get-CodeFileText @PSBoundParameters -Path "src/EphemeralEnvs.$service/appsettings.json"
+        $section = if ($text) { ($text | ConvertFrom-Json -AsHashtable)['FeatureManagement'] }
         $declared[$service] = [string[]] @(if ($section) { $section.Keys })
     }
     $declared
@@ -598,9 +622,24 @@ function Invoke-EnvDeploy {
         Write-Host "Env '$envName' runs branch '$owner'; taking it over (-Force)." -ForegroundColor Yellow
     }
 
-    # 2. Code: the local checkout as it is, or a worktree at the commit.
+    # 2. Code: the local checkout as it is, or a worktree at the commit. A worktree deploy checks the commit itself
+    #    (git show) first, so a bad commit or a typo in -Flags fails before the env's worktree moves.
     $dirty = $false
-    if ($PSCmdlet.ParameterSetName -eq 'Current' -and -not $Committed) {
+    $local = $PSCmdlet.ParameterSetName -eq 'Current' -and -not $Committed
+    $code = if ($local) { @{ CodeRoot = $root } } else { @{ Commit = $sha } }
+    $composeText = Get-CodeFileText @code -Path 'deploy/env/compose.yml'
+    if (-not $composeText) {
+        throw "'$branchName' at $($sha.Substring(0, 12)) has no deploy/env/compose.yml (older than stage 2), so it cannot be deployed as an env."
+    }
+
+    # Flags are checked against what this code declares before anything is built: a typo fails in seconds.
+    $flagsLabel = ConvertTo-FlagsLabel -Overrides (ConvertTo-FlagOverrides -Flags $Flags -Declared (Get-DeclaredFlags @code))
+    if ($flagsLabel -and -not $composeText.Contains('EE_API_FLAGS_FILE', [StringComparison]::Ordinal)) {
+        Write-Host "This commit's deploy/env/compose.yml does not read flags (no EE_API_FLAGS_FILE); -Flags ignored." -ForegroundColor Yellow
+        $flagsLabel = ''
+    }
+
+    if ($local) {
         $source = 'local'
         $codeRoot = $root
         $dirty = [bool] (git -C $root status --porcelain)
@@ -612,16 +651,6 @@ function Invoke-EnvDeploy {
     $tag = if ($dirty) { "wt-$envName" } else { $sha.Substring(0, 12) }
     $commitLabel = if ($dirty) { "$sha+dirty" } else { $sha }
     $composeFile = Join-Path $codeRoot 'deploy/env/compose.yml'
-    if (-not (Test-Path $composeFile)) {
-        throw "'$branchName' at $($sha.Substring(0, 12)) has no deploy/env/compose.yml (older than stage 2), so it cannot be deployed as an env."
-    }
-
-    # Flags are checked against what this code declares before anything is built: a typo fails in seconds.
-    $flagsLabel = ConvertTo-FlagsLabel -Overrides (ConvertTo-FlagOverrides -Flags $Flags -Declared (Get-DeclaredFlags -CodeRoot $codeRoot))
-    if ($flagsLabel -and -not (Select-String -Path $composeFile -Pattern 'EE_API_FLAGS_FILE' -SimpleMatch -Quiet)) {
-        Write-Host "This commit's deploy/env/compose.yml does not read flags (no EE_API_FLAGS_FILE); -Flags ignored." -ForegroundColor Yellow
-        $flagsLabel = ''
-    }
 
     # 3. Images: built once per commit; uncommitted changes are always rebuilt (the layer cache keeps it fast).
     $missing = @($script:EnvImages.Keys | Where-Object { -not (Test-DockerImage "ee/${_}:$tag") })
