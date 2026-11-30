@@ -163,6 +163,22 @@ add a product to see it).
 6. `./deploy/deploy.ps1 -Env ff-x -Flags Nope` -> fails at once: `Unknown flag 'Nope'. Declared: Api: ProductStats; Web: ProductStats, NewBadge.`
 7. Clean up: `./deploy/destroy.ps1 -Env ff-off` (and `ff-on`, `ff-e`), then `./deploy/prune-images.ps1`.
 
+### Life cycle of a flag (introduce, release, retire)
+
+The flag `ProductCount` (the count in the heading of the Web's product list, `Products (5)`) went through its whole
+life in three commits. To replay it, check out each commit (`git switch --detach <sha>`; a detached HEAD needs
+`-Env`), deploy it, and go back with `git switch -`:
+
+| Commit | Default in Web `appsettings.json` | `deploy.ps1 -Env ff-h` | With `-Flags` |
+|---|---|---|---|
+| `f4fa363` introduce | `false` | `Products` | `-Flags ProductCount` -> `Products (5)` |
+| `3247a08` release | `true` | `Products (5)` | `-Flags ProductCount=false` -> `Products` (kill switch) |
+| `c5920ab` retire | gone (no flag, no check in code) | `Products (5)` | `-Flags ProductCount` -> `Unknown flag 'ProductCount'. Declared: ...` |
+
+Release is a config change only, so it can be rolled back without a code change. Retire removes the check, the
+constant and the config entry together; the architecture test fails if the config entry is left behind (see
+[development.md](development.md#retire-a-flag)).
+
 ## Env names
 
 Derived from the branch, or given with `-Env`:

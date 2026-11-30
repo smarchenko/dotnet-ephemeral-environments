@@ -11,7 +11,9 @@ Projects, layers and the rules the architecture tests enforce. The overall desig
 | `src/EphemeralEnvs.Application` | CQRS: commands, queries and their handlers; read side `IReadDb` / `ReadDbContext` |
 | `src/EphemeralEnvs.Domain` | Domain entities (no dependencies) |
 | `src/EphemeralEnvs.Data` | EF Core `DbContext`, configurations and migrations (PostgreSQL) |
-| `src/EphemeralEnvs.Contracts` | DTOs shared by Web and API |
+| `src/EphemeralEnvs.Contracts` | DTOs shared by Web and API; `FeatureFlags` (flag names) |
+| `src/EphemeralEnvs.Api/Controllers/FeaturesController.cs`, `ClientFeatureFlags.cs` | `GET /features`: the allow-listed flags for the browser (JS widget) |
+| `src/EphemeralEnvs.Api/Infrastructure/FeatureGateDocumentTransformer.cs` | Hides operations behind a closed `[FeatureGate]` from the OpenAPI document |
 | `src/EphemeralEnvs.DbTool` | Console run as the `seed` step (`seed [--restore]`), seed sets in `Seeding/Sets/`; its Dockerfile builds the `migrator` image (with `efbundle`) |
 | `src/EphemeralEnvs.ServiceDefaults` | Setup shared by every service (`builder.AddServiceDefaults()`): JSON logs now, OpenTelemetry in stage O1 |
 | `tests/EphemeralEnvs.Api.Tests` | API integration tests (in-memory API + PostgreSQL in Docker) |
@@ -89,3 +91,23 @@ layer dependencies (Api ↛ Data/EF Core, Domain and Contracts depend on nothing
 Application ↛ ASP.NET Core, Web → only Contracts); controllers don't use domain types and are sealed; CQRS (query
 handlers ↛ `AppDbContext` and use `IReadDb` instead of `ReadDbContext`, command handlers ↛ read side, handler results are never domain types, handlers internal + sealed); domain entities have no
 public setters; request contracts are bounded and in sync with the domain (see above). A failure lists the offending types.
+
+## Feature flags
+
+[Microsoft.FeatureManagement](https://learn.microsoft.com/azure/azure-app-configuration/feature-management-dotnet-reference)
+in Api and Web, flags from configuration (`FeatureManagement` section). How to add, test and retire a flag:
+[development.md](development.md#feature-flags); per-env flags: [environments.md](environments.md#feature-flags).
+
+- **Names only through constants** in `EphemeralEnvs.Contracts.FeatureFlags`, never string literals.
+- **Each app declares every flag it reads** in its `appsettings.json`, with its default (a new flag starts `false`).
+  `ArchitectureTests.FeatureFlagTests` checks both ways: no config key without a constant (a retired flag left in
+  config), no constant that no app declares. `deploy.ps1 -Flags` accepts only declared names.
+- **Without overrides the defaults of the deployed commit apply.** A deploy sets overrides per env (label `ee.flags`).
+- **The server enforces, the UI follows.** An Api feature is gated on the Api (`[FeatureGate]` -> 404, also hidden
+  from Swagger). The browser learns only the allow-listed flags (`ClientFeatureFlags`, `GET /features`) and only
+  hides or shows UI. Flags gate entry points, they are not a security boundary.
+- **Api and Web have their own flags** (same name, separate config). The Web must cope with the Api's flag being off
+  (stats panel: "not available", the page still works); the Web server never asks the Api for its flags.
+- **Every flag has tests with it on and off.**
+- **Flags are temporary:** introduce (`false`), release (`true`), retire (remove check, constant and config in one
+  commit).

@@ -62,7 +62,7 @@ Several environments side by side, one per branch (Traefik + shared Postgres), s
 |---|---|
 | [docs/local-environment.md](docs/local-environment.md) | Containers and start order, scripts (`up`, `db-update [-Restore]`, `db-reset`, `down`), demo data, step-by-step checks |
 | [docs/environments.md](docs/environments.md) | Several envs on one machine: platform, `deploy` modes, feature flags (`-Flags`), env names, images, `list`/`destroy`/`db-*`, the Data Protection scale experiment, troubleshooting |
-| [docs/development.md](docs/development.md) | Development workflow (Docker vs IDE, nothing to publish), changing the model and migrations, adding demo data, running API/Web from the IDE and their configuration, tests, code quality |
-| [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests |
+| [docs/development.md](docs/development.md) | Development workflow (Docker vs IDE, nothing to publish), changing the model and migrations, adding demo data, running API/Web from the IDE and their configuration, feature flags (add, run with a flag, retire), tests, code quality |
+| [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests, feature flag rules |
 | [docs/STATUS.md](docs/STATUS.md) | Current stage, decisions, next step |
 | [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (overall + per stage) |

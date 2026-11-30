@@ -185,7 +185,8 @@ Endpoints (errors are returned as ProblemDetails, `application/problem+json`):
 | `GET /products` | all products, newest first |
 | `GET /products/{id}` | 200, or 404 if not found / not a GUID |
 | `POST /products` `{"name":"Pen","price":1.50}` | 201 + `Location: /products/{id}`; 400 if `name` is empty/whitespace/longer than 200 or `price` is not in 0.01 … 9999999999999999.99 or has more than 2 decimal places (`1.005` → 400, `1.500` is fine) |
-
+| `GET /products/stats` | count, average price, newest `CreatedAt`; **404** while flag `ProductStats` is off (`[FeatureGate]`; the operation is also hidden from Swagger) |
+| `GET /features` | the flags the browser may know (`ClientFeatureFlags`), e.g. `{"productStats":false}`; other flags never appear |
 | `GET /health/live` | 200 `Healthy` while the process answers; never checks the DB (a restart would not fix a DB outage) |
 | `GET /health/ready` | 200 `Healthy` when the DB is reachable, 503 `Unhealthy` otherwise (deploy waits for it) |
 | `GET /swagger` | Swagger UI, only when `Swagger__Enabled=true` (otherwise 404); document at `/openapi/v1.json`, its description shows `Environment: <App__EnvironmentName>` |
@@ -246,6 +247,57 @@ Both `Api__*` URLs must be absolute and the timeout positive; otherwise the Web 
 not on the first request. Logs are the same JSON format as the API's (both call `builder.AddServiceDefaults()`; an architecture test
 checks that every service does).
 
+## Feature flags
+
+Flags come from the configuration section `FeatureManagement` ([Microsoft.FeatureManagement](https://learn.microsoft.com/azure/azure-app-configuration/feature-management-dotnet-reference)),
+so anything that sets configuration sets a flag: `appsettings*.json`, or an env var `FeatureManagement__<Name>=true`.
+The rules are in [architecture.md](architecture.md#feature-flags); per-env flags: [environments.md](environments.md#feature-flags).
+
+### Add a flag
+
+1. A constant in `src/EphemeralEnvs.Contracts/FeatureFlags.cs` (`public const string MyFlag = "MyFlag";`). Code uses
+   only the constant, never the string.
+2. `"MyFlag": false` under `FeatureManagement` in the `appsettings.json` of **each app that reads it** (Api, Web or
+   both). `deploy.ps1 -Flags` accepts a name only for the apps that declare it.
+3. Use it: Api endpoint `[FeatureGate(FeatureFlags.MyFlag)]` (404 when off); Web view
+   `<feature name="@FeatureFlags.MyFlag">...</feature>`; anywhere else inject `IFeatureManager` and call
+   `IsEnabledAsync(FeatureFlags.MyFlag)`.
+4. The browser needs it? Add it to `ClientFeatureFlags.Names` (Api) so `GET /features` returns it. The UI only
+   follows the flag; the API still enforces it.
+5. Tests with the flag on **and** off: set it through configuration in the factory (`FeatureManagement:MyFlag` =
+   `"true"`/`"false"`; see `FeatureFlagPageTests` and the Api's stats tests).
+
+`ArchitectureTests.FeatureFlagTests` checks both directions: every key under `FeatureManagement` in the Api and Web
+`appsettings.json` has a constant (the tests find the constants by reflection, there is no list to update), and
+every constant is declared by at least one app.
+
+### Run with a flag from the IDE
+
+An env var in the launch profile or the shell, before `dotnet run`:
+
+```powershell
+$env:FeatureManagement__ProductStats = 'true'
+dotnet run --project src/EphemeralEnvs.Api
+```
+
+Or put the section into `appsettings.Development.json` of that app (do not commit it). Flags are read per request,
+so editing a json file of a running app switches the flag without a restart. In Docker: `deploy/local` with
+`flags.json` ([local-environment.md](local-environment.md#feature-flags-without-a-restart)) or `deploy.ps1 -Flags`.
+
+### Retire a flag
+
+A flag is temporary: once the feature is on everywhere, remove it. The repo shows the whole cycle once, flag
+`ProductCount`, one commit per step (`f4fa363`, `3247a08`, `c5920ab`):
+
+1. **Introduce:** default `false`, the feature behind the flag, tests on and off.
+2. **Release:** default `true` in `appsettings.json`, nothing else. `-Flags MyFlag=false` is the kill switch.
+3. **Retire:** remove the check (the feature stays, always on), the constant, the `appsettings.json` entries and the
+   "off" test, in one commit.
+
+Leftovers are caught: a config entry without a constant fails `FeatureFlagTests`
+(`FeatureManagement:MyFlag has no constant in FeatureFlags (retired flag left in config?)`), a constant without a
+config entry fails it too, and `deploy.ps1 -Flags MyFlag` stops with `Unknown flag 'MyFlag'`.
+
 ## Tests
 
 Five test projects; `dotnet test` runs all of them:
@@ -259,7 +311,8 @@ against a real, throwaway PostgreSQL 17 container started by [Testcontainers](ht
 One PostgreSQL container for the whole project (xUnit collection fixture), a fresh migrated database per test.
 - `tests/EphemeralEnvs.Web.Tests`: the Web in memory (`WebApplicationFactory`), the API replaced by a stub
 `HttpMessageHandler` (`WebFactory`); no Docker. The server-side form `/Home/Create`: antiforgery token required,
-API call, field errors from the API's ValidationProblemDetails, API unavailable.
+API call, field errors from the API's ValidationProblemDetails, API unavailable; the product list with each flag on
+and off (`FeatureFlagPageTests`).
 
 The Docker-based tests need Docker running.
 
