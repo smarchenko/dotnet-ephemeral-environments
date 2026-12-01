@@ -2,7 +2,9 @@
 // The only config is <meta name="api-base-url"> written by the layout (Api__PublicBaseUrl), so the same
 // image works in every environment.
 // Every API call sends its own W3C traceparent (a new trace per call); error messages show that trace id, so the
-// failed call can be found in the telemetry dashboard. The browser itself sends no spans.
+// failed call can be found in the telemetry dashboard. The browser itself sends no spans, so a call that got no
+// answer from the API (network or CORS error, or Traefik's own 503 while the API is unhealthy) has no trace: its
+// message shows no id rather than one that leads nowhere.
 (() => {
     'use strict';
 
@@ -38,16 +40,17 @@
         }
     };
 
-    const withTrace = (message, traceId) => `${message} (trace ${traceId})`;
+    const withTrace = (message, traceId) => (traceId ? `${message} (trace ${traceId})` : message);
 
     // GET JSON, or data null on any failure (network, non-2xx, bad JSON). Flags and stats are optional extras:
-    // their failures never reach the error box.
+    // their failures never reach the error box. traceId is null when the API did not answer (no trace exists).
     const getJsonOrNull = async (path) => {
         const { response, traceId } = await apiFetch(path);
+        const answered = response ? traceId : null;
         try {
-            return { data: response?.ok ? await response.json() : null, traceId };
+            return { data: response?.ok ? await response.json() : null, traceId: answered };
         } catch {
-            return { data: null, traceId };
+            return { data: null, traceId: answered };
         }
     };
 
@@ -144,7 +147,7 @@
         const { response, traceId } = await apiFetch('/products');
         await layout;
         if (!response) {
-            showError([withTrace(unavailable, traceId)]);
+            showError([unavailable]);
             list.replaceChildren();
             return;
         }
@@ -171,7 +174,7 @@
             body: JSON.stringify(body),
         });
         if (!response) {
-            showError([withTrace(unavailable, traceId)]);
+            showError([unavailable]);
             return;
         }
         if (!response.ok) {

@@ -11,10 +11,9 @@ A PoC, but as close to a real project as reasonable.
 
 ## Now
 
-- **Stage O1 (tracing)**, executing inline: [spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md),
-  [plan](superpowers/plans/2026-11-30-stage-o1-tracing.md), ledger `.superpowers/sdd/2026-11-30-stage-o1-tracing/`.
-- Tasks 1-4 done (dashboard; OpenTelemetry in ServiceDefaults + DbTool; trace id in the Web's messages; widget sends
-  traceparent and shows the trace id); Task 4 awaiting user review/commit. Next: Task 5 (docs), then final review.
+- **Stage O1 (tracing)** done: [spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md). Final review fixes
+  (widget shows a trace id only when the API answered; DbTool host not started) and Task 5 docs await user commit.
+  Next: user picks the next stage (R1 resilience per roadmap) -> brainstorm first.
 
 ## Roadmap
 
@@ -25,7 +24,7 @@ A PoC, but as close to a real project as reasonable.
 | 2 | Several envs locally: Traefik, shared Postgres, `deploy`/`destroy` | Done ([spec](superpowers/specs/2026-11-18-stage-2-multi-env-local-design.md)) |
 | FF1 | Feature flags from config, `deploy -Flags` | Done ([spec](superpowers/specs/2026-11-23-stage-ff1-feature-flags-design.md)) |
 | D1 | One deploy script, dev env = `deploy.ps1 -Env dev` | Done ([spec](superpowers/specs/2026-11-30-stage-d1-one-deploy-script-design.md)) |
-| O1 | Tracing: OpenTelemetry + Aspire Dashboard | **In progress** |
+| O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | Next |
 | 3 | Bruno collection | |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | |
@@ -46,3 +45,6 @@ A PoC, but as close to a real project as reasonable.
 - D1: `feature/dev`, `fix/dev`, `Dev` also map to env `dev` and skip the owner check; `development.md` Database
   section still says "the same locally (compose)"; Pester cases `dev` + null owner / `dev` + `-Force`; README "F5 on
   Api and Web" does not say Visual Studio needs multiple startup projects.
+- O1: static files and CORS preflights crowd the trace list (filter like `/health`); every widget GET needs a CORS
+  preflight (`SetPreflightMaxAge`); spec 4.2 still says `deployment.environment` (code: `.name`); comment on the
+  `lock (spans)` in `TracingTests`.

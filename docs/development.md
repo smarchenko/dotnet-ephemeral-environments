@@ -219,7 +219,8 @@ API configuration (env vars; `__` = section separator):
 
 **Logs** (set up once for every service in `EphemeralEnvs.ServiceDefaults`) go to stdout as JSON, one object per line, with `TraceId`/`SpanId`/`ParentId` of the request (an incoming
 W3C `traceparent` header is continued). EF Core SQL commands are logged only in `Development` (in other environments
-`/health/ready` would log `SELECT 1` on every probe).
+`/health/ready` would log `SELECT 1` on every probe). The same logs also go to the telemetry dashboard, linked to
+their traces (see [Telemetry](#telemetry)).
 
 ## Run the Web locally
 
@@ -256,6 +257,44 @@ Web configuration (env vars):
 Both `Api__*` URLs must be absolute and the timeout positive; otherwise the Web stops at startup (`ValidateOnStart`),
 not on the first request. Logs are the same JSON format as the API's (both call `builder.AddServiceDefaults()`; an architecture test
 checks that every service does).
+
+## Telemetry
+
+`builder.AddServiceDefaults()` (`src/EphemeralEnvs.ServiceDefaults`) adds OpenTelemetry to every service that calls
+it (Api, Web, DbTool):
+
+- **Traces**: incoming requests (not `/health/*`), `HttpClient` calls, Npgsql commands (Npgsql's own `ActivitySource`
+  "Npgsql"; EF Core goes through it), with exceptions recorded on the failing step.
+- **Logs**: the OpenTelemetry logger next to the JSON console (console output unchanged).
+- **Metrics**: ASP.NET Core, `HttpClient`, .NET runtime, Npgsql.
+- **Resource**: `service.name` = the application name, `deployment.environment.name` = `App:EnvironmentName`.
+- **Export** over OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`ServiceDefaultsExtensions.IsOtlpExportEnabled`).
+  The providers are registered anyway, so every request has a trace id (tests included). A dashboard that is down
+  costs nothing: the apps keep working and the console stays quiet.
+
+Where the endpoint comes from:
+
+| Run | `OTEL_EXPORTER_OTLP_ENDPOINT` |
+|---|---|
+| Env containers (`api`, `web`, `seed`) | `http://otel:4317` (`deploy/env/compose.yml`) |
+| IDE / `dotnet run` with the `http` profile | `http://localhost:4317` (`Properties/launchSettings.json` of Api and Web) |
+| Tests, or to turn export off | not set: remove or clear it in the launch profile |
+
+The dashboard and how to find a failed request by its trace id: [environments.md](environments.md#telemetry-traces-logs-metrics).
+
+In code:
+
+- **Error messages show the trace id**: the Web's "unavailable" messages through
+  `TraceText.WithTraceId(message, Activity.Current)` (`src/EphemeralEnvs.Web/Infrastructure`); the widget appends the
+  trace id of the call it made (it sends a new `traceparent` per call), only when the API answered: a call no service
+  received has no trace. Shown in every env, production included
+  ([decisions](decisions.md)).
+- **Own spans**: a short-lived tool starts its host so the providers exist and are flushed on exit, and wraps its
+  command in one span from its own `ActivitySource` (DbTool: `EphemeralEnvs.DbTool`, span `seed`), so the run is one
+  trace instead of one per SQL command.
+- **Tests**: capture spans with `services.ConfigureOpenTelemetryTracerProvider(b => b.AddInMemoryExporter(list))`
+  (`TracingTests`). The `ActivitySource`s are process-wide, so a test sends its own `traceparent` and looks only at
+  that trace: tests running in parallel would otherwise leak spans into the list.
 
 ## Feature flags
 

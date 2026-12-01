@@ -42,6 +42,7 @@ Your environment is the env `dev` ([docs/environments.md](docs/environments.md#t
 | <http://localhost:5080/Home/Create> | Server-side form (antiforgery token) adding a product through the Web |
 | <http://localhost:5136/swagger> | API from the IDE (Swagger UI) |
 | <http://dev.localhost:8080> | The same Web in containers (`dev-api.localhost:8080` for the API) |
+| <http://localhost:18888> | Telemetry dashboard: traces, logs, metrics of every env and of the IDE |
 
 Had the old `deploy/local` running? Remove it once: `docker compose -p ephemeral-envs-local down --volumes`.
 

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
 namespace EphemeralEnvs.DbTool;
@@ -81,17 +82,12 @@ public static partial class DbToolCli
         configureHost?.Invoke(builder);
 
         using var host = builder.Build();
-        // Started only for the telemetry providers (created on start); disposing the host flushes them, so spans and
-        // logs are exported before this short-lived process exits.
-        await host.StartAsync(ct);
-        try
-        {
-            return await RunCommandAsync(host, mode, ct);
-        }
-        finally
-        {
-            await host.StopAsync(CancellationToken.None);
-        }
+        // The host is never started: a started host installs ConsoleLifetime, and Ctrl+C / docker stop would then only
+        // request a graceful stop this command does not observe. The telemetry providers, normally created on start,
+        // are created here instead; disposing the host flushes them, so spans and logs are exported before exit.
+        _ = host.Services.GetService<TracerProvider>();
+        _ = host.Services.GetService<MeterProvider>();
+        return await RunCommandAsync(host, mode, ct);
     }
 
     private static async Task<int> RunCommandAsync(IHost host, SeedMode mode, CancellationToken ct)

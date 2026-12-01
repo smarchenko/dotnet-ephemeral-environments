@@ -17,6 +17,7 @@ Day-to-day development uses the same mechanism: your own env is called `dev` (se
 - [Images](#images)
 - [List and destroy](#list-and-destroy)
 - [Database](#database)
+- [Telemetry: traces, logs, metrics](#telemetry-traces-logs-metrics)
 - [Scale experiment: Data Protection keys](#scale-experiment-data-protection-keys)
 - [How it is built](#how-it-is-built)
 - [Troubleshooting](#troubleshooting)
@@ -111,10 +112,13 @@ Docker:   dev.localhost:8080 -> dev-api.localhost  --+
    docker start ee-platform-postgres-1
    ```
 
+9. Telemetry: the trace id from step 8's message opens its trace in <http://localhost:18888> (see
+   [Find a failed request](#find-a-failed-request)); a normal page load shows Web → API → Postgres in one trace.
+
 ## Platform
 
 ```powershell
-./deploy/platform.ps1 up             # start Traefik + Postgres (deploy.ps1 does this when they are not running)
+./deploy/platform.ps1 up             # start Traefik, Postgres, the telemetry dashboard (deploy.ps1 does this when needed)
 ./deploy/platform.ps1 down           # stop them; envs stay deployed but are unreachable until the next up
 ./deploy/platform.ps1 down -RemoveData   # also drop the Postgres volume = the databases of ALL envs
 ```
@@ -124,10 +128,13 @@ Docker:   dev.localhost:8080 -> dev-api.localhost  --+
 | 8080 | All envs: `<env>.localhost:8080`, `<env>-api.localhost:8080` | `EE_PROXY_PORT` |
 | 8090 | Traefik dashboard <http://localhost:8090/dashboard/> (routes, services, replicas) | `EE_DASHBOARD_PORT` |
 | 5442 | Shared Postgres for SQL clients and the IDE (database `ee_dev`, see [development.md](development.md#database)) | `EE_PLATFORM_DB_PORT` |
+| 18888 | Telemetry dashboard (Aspire) <http://localhost:18888>, see [Telemetry](#telemetry-traces-logs-metrics) | `EE_OTEL_DASHBOARD_PORT` |
+| 4317 | OTLP gRPC for apps run from the IDE (envs use `otel:4317` inside the network) | `EE_OTLP_PORT` |
 
-Postgres superuser: `postgres` / `postgres` (override with `EE_PG_ADMIN_PASSWORD`). The dashboard and Postgres
-listen on `127.0.0.1` only, so other machines on your network cannot reach them; port 8080 is open to the network.
-The dashboard, the open Postgres port and this password are **local only**; a server will not publish them.
+Postgres superuser: `postgres` / `postgres` (override with `EE_PG_ADMIN_PASSWORD`). Both dashboards, Postgres and the
+OTLP port listen on `127.0.0.1` only, so other machines on your network cannot reach them; port 8080 is open to the
+network. The dashboards (no login), the open Postgres and OTLP ports and this password are **local only**; a server
+will not publish them (stage 6a).
 
 Compose project `ee-platform`, network `ee-platform` (every env joins it), volume `ee-platform-pgdata`.
 `platform.ps1 up` never recreates a running container, so it is safe to run at any time. After a change to
@@ -351,6 +358,55 @@ tests and later sets can refer to them:
 - It refuses to run when `App__EnvironmentName` is missing, blank or `production`/`prod`. Exit codes: `0` success,
   `1` failure (guard, database, invalid seed data), `2` usage error.
 
+## Telemetry: traces, logs, metrics
+
+Every service (Api, Web, DbTool's `seed`) sends OpenTelemetry data to the platform's **Aspire Dashboard**,
+<http://localhost:18888>: from the envs' containers and from the IDE (F5), see
+[development.md](development.md#telemetry).
+
+- **Traces** (the main thing): one trace per request, with every step: the Web's request, its HTTP call to the API,
+  the API's request, the Postgres commands with their SQL. A failed step is red and keeps its exception
+  (span → **Events** → `exception`). `/health/*` probes are not traced. A deploy adds one trace
+  `EphemeralEnvs.DbTool: seed`.
+- **Structured logs**: what the code logs, each line linked to its trace. Successful requests in the envs log
+  nothing (levels `Warning` for ASP.NET Core and EF Core), so this list fills up with warnings, errors and
+  start-up lines; from the IDE (`Development`) also every EF Core SQL command.
+- **Metrics**: request counts and durations, HttpClient, .NET runtime, Npgsql.
+- Every item carries `service.name` (`EphemeralEnvs.Api`, `.Web`, `.DbTool`) and `deployment.environment.name` (the
+  env, `local` for the IDE). The same service from two places (container and IDE) gets a suffix, e.g.
+  `EphemeralEnvs.Api-75aceaad`.
+- Data lives **in memory** only: restarting the dashboard (`platform.ps1 down`/`up`, Docker restart) clears it.
+  Stored telemetry comes with Grafana in O2. The banner "Endpoint is unsecured" is expected: local only, no auth.
+
+### Find a failed request
+
+Error messages carry the trace id: on the Web's pages "API is unavailable right now. (trace 4bf92f35…)" and
+"Statistics are unavailable right now. (trace …)"; in the widget its API errors that got an answer, e.g. a server
+error "An error occurred while processing your request. (trace …)". With the id:
+
+| Open | How |
+|---|---|
+| the trace | `http://localhost:18888/traces/detail/<id>` |
+| only its logs | `http://localhost:18888/structuredlogs?traceId=<id>` |
+| in the lists | **Filters** → add filter `TraceId contains <id>` (the **Filter…** box searches names, not ids) |
+
+Walkthrough:
+
+1. `docker stop ee-platform-postgres-1` (stops the database of every env).
+2. Open <http://dev.localhost:8080>: "API is unavailable right now. (trace …)". Copy the id.
+3. Open `http://localhost:18888/traces/detail/<id>`: the Web's `GET` → its `HTTP GET` to `dev-api:8080` (500) →
+   the API's `GET products` → the failed Postgres step with its exception: right after the stop it is `postgresql`
+   with `57P01: terminating connection due to administrator command` (the API's pooled connection was closed), on
+   later requests `CONNECT ee_dev` (the database does not answer). **View logs** on the trace (or the logs URL
+   above) shows the Web's warning `API call failed; showing the page without products`.
+4. `docker start ee-platform-postgres-1`.
+
+The widget calls the API straight from the browser and the browser sends no spans of its own. When the API does not
+answer at all, no service records the call, so the widget shows "API is unavailable" **without** a trace id: the
+container is stopped, a network or CORS error, or the API is unhealthy (Postgres down: `/health/ready` fails, Traefik
+takes the API out of rotation within ~5 s and answers 503 itself). Use the Web's page instead: its trace starts at
+the Web and shows the failed call.
+
 ## Scale experiment: Data Protection keys
 
 The Web's server-side form (`/Home/Create`) carries an **antiforgery token**, encrypted with ASP.NET Core Data
@@ -402,6 +458,7 @@ older branches keep deploying with the file they were written for. That makes th
 contract with the env file is:
 
 - network `ee-platform`, Postgres reachable on it as `postgres:5432` with a superuser `postgres`;
+- OTLP gRPC reachable on it as `otel:4317` (today the Aspire Dashboard; a Collector may take over the name later);
 - Traefik entrypoint `web`, docker provider with `traefik.enable=true` labels;
 - variables `EE_ENV`, `EE_DB`, `EE_TAG`, `EE_DOMAIN`, `EE_PROXY_PORT`, `EE_DB_PASSWORD`, `EE_DP_KEYS_PATH`,
   `EE_FLAGS`, `EE_API_FLAGS_FILE`, `EE_WEB_FLAGS_FILE` and the `ee.*` labels the scripts read (`ee.env`,
@@ -443,6 +500,10 @@ behind `Invoke-WebRequest` does not. Use either:
 curl.exe http://master-api.localhost:8080/health/ready
 Invoke-WebRequest http://localhost:8080/health/ready -Headers @{ Host = 'master-api.localhost' }
 ```
+
+**No trace for a trace id.** It arrives a few seconds after the request (sent in batches). Still missing: the
+dashboard was restarted since (data in memory), or the API's part is still running (a database connect timeout
+takes up to 15 s; spans are sent when they end). See [Find a failed request](#find-a-failed-request).
 
 **404 page not found (plain text).** That is Traefik: no env answers to this host name. Check the name with
 `./deploy/list.ps1`; right after a deploy Traefik needs a second or two to pick up the containers.

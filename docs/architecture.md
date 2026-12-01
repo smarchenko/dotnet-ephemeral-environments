@@ -15,7 +15,7 @@ Projects, layers and the rules the architecture tests enforce. The overall desig
 | `src/EphemeralEnvs.Api/Controllers/FeaturesController.cs`, `ClientFeatureFlags.cs` | `GET /features`: the allow-listed flags for the browser (JS widget) |
 | `src/EphemeralEnvs.Api/Infrastructure/FeatureGateDocumentTransformer.cs` | Hides operations behind a closed `[FeatureGate]` from the OpenAPI document |
 | `src/EphemeralEnvs.DbTool` | Console run as the `seed` step (`seed [--restore]`), seed sets in `Seeding/Sets/`; its Dockerfile builds the `migrator` image (with `efbundle`) |
-| `src/EphemeralEnvs.ServiceDefaults` | Setup shared by every service (`builder.AddServiceDefaults()`): JSON logs now, OpenTelemetry in stage O1 |
+| `src/EphemeralEnvs.ServiceDefaults` | Setup shared by every service (`builder.AddServiceDefaults()`): JSON console logs + OpenTelemetry (traces, logs, metrics over OTLP), see [development.md](development.md#telemetry) |
 | `tests/EphemeralEnvs.Api.Tests` | API integration tests (in-memory API + PostgreSQL in Docker) |
 | `tests/EphemeralEnvs.DbTool.Tests` | Seed runner, seed set catalog and CLI tests (PostgreSQL in Docker) |
 | `tests/EphemeralEnvs.Domain.Tests` | Domain unit tests (invariants), no Docker |

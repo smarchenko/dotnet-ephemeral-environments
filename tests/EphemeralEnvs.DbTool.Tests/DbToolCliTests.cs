@@ -1,6 +1,7 @@
 using System.Diagnostics;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using OpenTelemetry.Trace;
 
@@ -110,6 +111,34 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         var db = spans.Where(s => s.Source.Name == "Npgsql" && s.TraceId == seed.TraceId).ToList();
         Assert.NotEmpty(db);
         Assert.All(db, s => Assert.True(IsUnder(s, seed, spans), $"{s.DisplayName} is not under the seed span"));
+    }
+
+    // A started host installs ConsoleLifetime: Ctrl+C / SIGTERM (docker stop) then only request a graceful stop,
+    // which the seed does not observe, so a hanging seed could not be interrupted; it also prints lifetime lines.
+    [Fact]
+    public async Task Cli_Seed_DoesNotStartTheHost()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        var probe = new StartProbe();
+
+        var exitCode = await DbToolCli.RunAsync(["seed"], Config(cs),
+            b => b.Services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(probe));
+
+        Assert.Equal(DbToolCli.Success, exitCode);
+        Assert.False(probe.Started, "the tool started its host (hosted services ran)");
+    }
+
+    private sealed class StartProbe : Microsoft.Extensions.Hosting.IHostedService
+    {
+        public bool Started { get; private set; }
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            Started = true;
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private static bool IsUnder(Activity span, Activity ancestor, List<Activity> all)
