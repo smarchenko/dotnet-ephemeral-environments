@@ -14,6 +14,9 @@
 #   EE_API_FLAGS_FILE, EE_WEB_FLAGS_FILE  .ee/envs/<env>/{api,web}.flags.env: FeatureManagement__<Name>=true|false
 # No host ports: everything goes through Traefik (http://<env>.localhost:8080, http://<env>-api.localhost:8080).
 
+# Telemetry (stage O1): OTLP gRPC to the platform's dashboard under its stable name (platform contract).
+x-otlp-endpoint: &otlp-endpoint http://otel:4317
+
 x-db-connection: &db-connection Host=postgres;Database=${EE_DB};Username=${EE_DB};Password=${EE_DB_PASSWORD};GSS Encryption Mode=Disable
 
 # Labels are lists: compose interpolates values, not map keys (router names contain ${EE_ENV}), and YAML
@@ -46,6 +49,7 @@ services:
     environment:
       ConnectionStrings__Default: *db-connection
       App__EnvironmentName: ${EE_ENV}
+      OTEL_EXPORTER_OTLP_ENDPOINT: *otlp-endpoint
 
   api:
     image: ee/api:${EE_TAG}
@@ -55,6 +59,7 @@ services:
       Cors__AllowedOrigins: http://${EE_ENV}.${EE_DOMAIN}:${EE_PROXY_PORT}
       Swagger__Enabled: "true"
       App__EnvironmentName: ${EE_ENV}
+      OTEL_EXPORTER_OTLP_ENDPOINT: *otlp-endpoint
     # Flag overrides of this deploy. Not required: a checkout whose deploy module does not set the variable still runs.
     env_file:
       - path: ${EE_API_FLAGS_FILE:-no-flags.env}
@@ -90,6 +95,7 @@ services:
       Api__PublicBaseUrl: http://${EE_ENV}-api.${EE_DOMAIN}:${EE_PROXY_PORT}
       Api__TimeoutSeconds: "5"
       App__EnvironmentName: ${EE_ENV}
+      OTEL_EXPORTER_OTLP_ENDPOINT: *otlp-endpoint
       # Antiforgery tokens must be readable by every replica: shared key ring on the dpkeys volume.
       DataProtection__KeysPath: ${EE_DP_KEYS_PATH:-}
     env_file:

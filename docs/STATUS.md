@@ -13,8 +13,9 @@ A PoC, but as close to a real project as reasonable.
 
 - **Stage O1 (tracing)**, executing inline: [spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md),
   [plan](superpowers/plans/2026-11-30-stage-o1-tracing.md), ledger `.superpowers/sdd/2026-11-30-stage-o1-tracing/`.
-- Task 1 (Aspire Dashboard in the platform) done, awaiting user review/commit. Next: Task 2 (OpenTelemetry in
-  ServiceDefaults, endpoint for envs and the IDE).
+- Tasks 1-2 done (dashboard in the platform; OpenTelemetry in ServiceDefaults + DbTool seed span, endpoint in env
+  compose and IDE launch profiles); Task 2 awaiting user review/commit. Next: Task 3 (trace id in the Web's error
+  messages).
 
 ## Roadmap
 

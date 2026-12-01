@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using EphemeralEnvs.Data;
 using EphemeralEnvs.DbTool.Seeding;
 using EphemeralEnvs.ServiceDefaults;
@@ -9,6 +11,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
+
+using OpenTelemetry.Trace;
 
 namespace EphemeralEnvs.DbTool;
 
@@ -22,6 +26,11 @@ public static partial class DbToolCli
     public const int Success = 0;
     public const int Failure = 1;
     public const int UsageError = 2;
+
+    /// <summary>ActivitySource of the tool's own spans (one span per command, e.g. <c>seed</c>).</summary>
+    public const string ActivitySourceName = "EphemeralEnvs.DbTool";
+
+    private static readonly ActivitySource Source = new(ActivitySourceName);
 
     private const string Usage = """
         Usage: EphemeralEnvs.DbTool seed [--restore]
@@ -60,6 +69,8 @@ public static partial class DbToolCli
         }
 
         builder.AddServiceDefaults();
+        // One trace per run: the command's own span, the Npgsql commands under it.
+        builder.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddSource(ActivitySourceName));
 
         // Same registration style as the API: EF Core gets the host's logging. The connection string is read lazily,
         // so a missing one is reported below (with a log line) before any DbContext is resolved.
@@ -70,6 +81,21 @@ public static partial class DbToolCli
         configureHost?.Invoke(builder);
 
         using var host = builder.Build();
+        // Started only for the telemetry providers (created on start); disposing the host flushes them, so spans and
+        // logs are exported before this short-lived process exits.
+        await host.StartAsync(ct);
+        try
+        {
+            return await RunCommandAsync(host, mode, ct);
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+    }
+
+    private static async Task<int> RunCommandAsync(IHost host, SeedMode mode, CancellationToken ct)
+    {
         var config = host.Services.GetRequiredService<IConfiguration>();
         // DbToolCli is static, so ILogger<DbToolCli> is not possible; the category name is the same.
         var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DbToolCli));
@@ -88,6 +114,8 @@ public static partial class DbToolCli
             return Failure;
         }
 
+        using var activity = Source.StartActivity("seed");
+        activity?.SetTag("seed.mode", mode.ToString());
         try
         {
             var sets = SeedSetCatalog.Discover(typeof(DbToolCli).Assembly);
@@ -101,6 +129,7 @@ public static partial class DbToolCli
         }
         catch (PostgresException ex) when (ex.SqlState is UndefinedTable or UndefinedColumn)
         {
+            MarkFailed(activity, ex);
             LogSchemaMissing(logger, ex);
             return Failure;
         }
@@ -108,9 +137,16 @@ public static partial class DbToolCli
         catch (Exception ex)
 #pragma warning restore CA1031
         {
+            MarkFailed(activity, ex);
             LogFailed(logger, ex);
             return Failure;
         }
+    }
+
+    private static void MarkFailed(Activity? activity, Exception exception)
+    {
+        activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
+        activity?.AddException(exception);
     }
 
     private static bool TryParse(string[] args, out SeedMode mode)

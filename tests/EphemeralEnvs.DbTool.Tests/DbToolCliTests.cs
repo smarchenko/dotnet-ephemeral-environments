@@ -1,4 +1,8 @@
+using System.Diagnostics;
+
 using Microsoft.EntityFrameworkCore;
+
+using OpenTelemetry.Trace;
 
 namespace EphemeralEnvs.DbTool.Tests;
 
@@ -89,6 +93,36 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         Assert.Equal(DbToolCli.Failure, await DbToolCli.RunAsync(["seed"], Config(cs), logs.AddTo));
 
         Assert.Contains(logs.Errors, m => m.Contains("Run the migrations", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Cli_Seed_IsOneTrace_WithDbSpansUnderIt()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        var spans = new List<Activity>();
+
+        var exitCode = await DbToolCli.RunAsync(["seed"], Config(cs),
+            b => b.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddInMemoryExporter(spans)));
+
+        // The process ends right after RunAsync: the spans must already be exported (host stopped = flushed).
+        Assert.Equal(DbToolCli.Success, exitCode);
+        var seed = Assert.Single(spans, s => s.Source.Name == DbToolCli.ActivitySourceName && s.DisplayName == "seed");
+        var db = spans.Where(s => s.Source.Name == "Npgsql" && s.TraceId == seed.TraceId).ToList();
+        Assert.NotEmpty(db);
+        Assert.All(db, s => Assert.True(IsUnder(s, seed, spans), $"{s.DisplayName} is not under the seed span"));
+    }
+
+    private static bool IsUnder(Activity span, Activity ancestor, List<Activity> all)
+    {
+        for (var parent = span; parent is not null; parent = all.FirstOrDefault(s => s.SpanId == parent.ParentSpanId))
+        {
+            if (parent.ParentSpanId == ancestor.SpanId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Dictionary<string, string?> Config(string? connectionString, string environmentName = "test") => new()

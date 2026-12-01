@@ -1,8 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Shared host setup for every service (Api, Web): logging now, OpenTelemetry in stage O1. Same idea as Aspire's ServiceDefaults. -->
+  <!-- Shared host setup for every service (Api, Web, DbTool): JSON logs + OpenTelemetry. Same idea as Aspire's ServiceDefaults. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
   </ItemGroup>
 
 </Project>
