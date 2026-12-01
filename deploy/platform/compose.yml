@@ -1,8 +1,9 @@
-# Platform shared by all ephemeral environments on this Docker engine: Traefik (routing by host name) + one
-# PostgreSQL (a database per env). Use ./deploy/platform.ps1 up|down; deploy.ps1 starts it when it is not running.
+# Platform shared by all ephemeral environments on this Docker engine: Traefik (routing by host name), one
+# PostgreSQL (a database per env) and the Aspire Dashboard (traces, logs, metrics of every env and of the IDE). Use ./deploy/platform.ps1 up|down; deploy.ps1 starts it when it is not running.
 # Env projects (ee-<env>) join the network ee-platform; Traefik routes <env>.localhost / <env>-api.localhost to them.
 # Host ports: EE_PROXY_PORT (8080, all envs), EE_DASHBOARD_PORT (8090, Traefik dashboard, local only),
-# EE_PLATFORM_DB_PORT (5442, SQL clients and the IDE, local only).
+# EE_PLATFORM_DB_PORT (5442, SQL clients and the IDE, local only), EE_OTEL_DASHBOARD_PORT (18888, telemetry UI,
+# local only), EE_OTLP_PORT (4317, OTLP gRPC for apps run from the IDE, local only).
 name: ee-platform
 
 services:
@@ -48,6 +49,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Telemetry: envs send OTLP gRPC to otel:4317 (env contract; a Collector may take over the name later, O2).
+  # In memory only: a restart clears it. No login: local only, like the Traefik dashboard.
+  otel:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+      ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL: http://0.0.0.0:4317
+    ports:
+      - "127.0.0.1:${EE_OTEL_DASHBOARD_PORT:-18888}:18888"
+      - "127.0.0.1:${EE_OTLP_PORT:-4317}:4317"
+    networks: [ee-platform]
+    restart: unless-stopped
 
 networks:
   ee-platform:

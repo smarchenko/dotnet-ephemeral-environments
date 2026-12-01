@@ -335,11 +335,11 @@ function Invoke-PlatformCompose {
 function Start-Platform {
     <#
     .SYNOPSIS
-        Starts Traefik + shared Postgres if they are not running and waits until healthy.
+        Starts Traefik, shared Postgres and the dashboard if they are not running and waits until healthy.
         Never recreates a running container (--no-recreate), so env databases and routes stay up.
     #>
     param()
-    Invoke-Native 'Start platform (Traefik + Postgres)' { Invoke-PlatformCompose up --detach --wait --no-recreate }
+    Invoke-Native 'Start platform (Traefik, Postgres, dashboard)' { Invoke-PlatformCompose up --detach --wait --no-recreate }
 }
 
 function Get-PlatformPostgresContainer {
@@ -725,6 +725,7 @@ function Invoke-EnvDeploy {
 
     # 10. Where it is.
     $dashboard = if ($env:EE_DASHBOARD_PORT) { $env:EE_DASHBOARD_PORT } else { '8090' }
+    $telemetry = if ($env:EE_OTEL_DASHBOARD_PORT) { $env:EE_OTEL_DASHBOARD_PORT } else { '18888' }
     Write-Host ''
     Write-Host "Env '$envName' is up:" -ForegroundColor Green
     Write-Host "  Web        http://${webHost}:$env:EE_PROXY_PORT"
@@ -735,6 +736,7 @@ function Invoke-EnvDeploy {
     Write-Host "  Flags      $(if ($flagsLabel) { $flagsLabel } else { 'defaults (appsettings.json)' })"
     Write-Host "  Database   $db   (./deploy/db-connect.ps1 -Env $envName)"
     Write-Host "  Dashboard  http://localhost:$dashboard/dashboard/"
+    Write-Host "  Telemetry  http://localhost:$telemetry"
     if ($dirty) {
         Write-Host ''
         Write-Host 'Includes uncommitted changes. To deploy only what is committed (as CI will): -Committed' -ForegroundColor Yellow
