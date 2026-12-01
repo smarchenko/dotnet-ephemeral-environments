@@ -89,6 +89,26 @@ public sealed class CreateProductFormTests
     }
 
     [Fact]
+    public async Task Post_ApiUnavailable_MessageShowsTraceId()
+    {
+        await using var factory = new WebFactory(apiHandler: StubApiHandler.Unreachable());
+        using var client = factory.CreateClient(NoRedirects);
+        var (token, _) = await WebFactory.GetFormTokenAsync(client);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/Home/Create", UriKind.Relative))
+        {
+            Content = Form("Tea", "4.20", token),
+        };
+        request.Headers.Add("traceparent", TraceTextTests.TraceParent);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Contains(
+            $"{HomeController.ApiUnavailableMessage} (trace {TraceTextTests.TraceId})",
+            await response.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Post_InvalidLocally_ShowsErrors_WithoutCallingApi()
     {
         var api = Created();

@@ -97,6 +97,33 @@ public sealed partial class FeatureFlagPageTests
         Assert.Contains(HomeController.ApiUnavailableMessage, html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Products_Unreachable_MessageShowsTraceId()
+    {
+        var html = await GetIndex(StubApiHandler.Unreachable(), TraceTextTests.TraceParent);
+
+        Assert.Contains($"{HomeController.ApiUnavailableMessage} (trace {TraceTextTests.TraceId})", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stats_On_Api500_MessageShowsTraceId()
+    {
+        var html = await GetIndex(
+            Api(stats: _ => new HttpResponseMessage(HttpStatusCode.InternalServerError)),
+            TraceTextTests.TraceParent,
+            ("ProductStats", "true"));
+
+        Assert.Contains($"{Unavailable} (trace {TraceTextTests.TraceId})", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stats_On_Api404_NotAvailableHasNoTraceId()
+    {
+        var html = await GetIndex(Api(), TraceTextTests.TraceParent, ("ProductStats", "true"));
+
+        Assert.Contains($"{NotAvailable}<", html, StringComparison.Ordinal);
+    }
+
     // Not flags any more: ProductCount was introduced, released and retired (situation H); the heading always counts.
     [Fact]
     public async Task Index_HeadingShowsCount()
@@ -122,13 +149,21 @@ public sealed partial class FeatureFlagPageTests
         Assert.DoesNotContain(HomeController.ApiUnavailableMessage, html, StringComparison.Ordinal);
     }
 
-    private static async Task<string> GetIndex(StubApiHandler api, params (string Flag, string Value)[] flags)
+    private static Task<string> GetIndex(StubApiHandler api, params (string Flag, string Value)[] flags) =>
+        GetIndex(api, traceParent: null, flags);
+
+    private static async Task<string> GetIndex(StubApiHandler api, string? traceParent, params (string Flag, string Value)[] flags)
     {
         var settings = flags.ToDictionary(f => $"FeatureManagement:{f.Flag}", f => (string?)f.Value);
         await using var factory = new WebFactory(settings, api);
         using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/", UriKind.Relative));
+        if (traceParent is not null)
+        {
+            request.Headers.Add("traceparent", traceParent);
+        }
 
-        using var response = await client.GetAsync(new Uri("/", UriKind.Relative));
+        using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadAsStringAsync();
     }

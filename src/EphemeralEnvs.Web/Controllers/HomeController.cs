@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 
 using EphemeralEnvs.Contracts;
+using EphemeralEnvs.Web.Infrastructure;
 using EphemeralEnvs.Web.Models;
 using EphemeralEnvs.Web.Services;
 
@@ -34,7 +35,7 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
         {
             // TaskCanceledException without an aborted request = the client's timeout.
             LogApiUnavailable(ex);
-            ViewData["Error"] = ApiUnavailableMessage;
+            ViewData["Error"] = TraceText.WithTraceId(ApiUnavailableMessage, Activity.Current);
             return View(new HomeIndexModel([], false, null, null));
         }
     }
@@ -50,7 +51,7 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException && !aborted.IsCancellationRequested)
         {
             LogStatsUnavailable(ex);
-            return (null, StatsUnavailableMessage);
+            return (null, TraceText.WithTraceId(StatsUnavailableMessage, Activity.Current));
         }
     }
 
@@ -93,7 +94,7 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !aborted.IsCancellationRequested)
         {
             LogApiUnavailable(ex);
-            ViewData["Error"] = ApiUnavailableMessage;
+            ViewData["Error"] = TraceText.WithTraceId(ApiUnavailableMessage, Activity.Current);
         }
 
         return View(request);

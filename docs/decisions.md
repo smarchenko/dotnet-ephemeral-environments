@@ -37,6 +37,8 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Telemetry (O1, 2026-11-30): Aspire Dashboard in the platform, OTLP at the stable name `otel:4317` (a Collector
   may take it over in O2); traces are the goal; the widget sends a `traceparent` per call; the trace id is shown
   next to error messages. Local only, no auth: securing it is part of 6a.
+- Trace id in error messages in every env, production included (2026-12-01): a "reference id" for support, like
+  GitHub/Azure request ids; random hex, reveals nothing. Not a setting.
 
 ## Hosting and infrastructure
 
