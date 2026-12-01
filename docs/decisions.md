@@ -1,0 +1,70 @@
+# Decisions
+
+Decisions that still hold, one line each, with the date they were made. Details and alternatives: the
+[design spec](superpowers/specs/2026-11-11-branch-deployment-design.md) and the stage specs in
+[superpowers/specs/](superpowers/specs/). Progress: [STATUS.md](STATUS.md).
+
+## Scope and way of working
+
+- Phasing (2026-11-11): **A** everything locally first (Docker, `*.localhost`), then **B** real CI and hosting
+  reachable by QA (Hetzner VPS ~5-10$/month; Azure if cheap, Bicep there).
+- Small stages (2026-11-11): one thing at a time, the user tries it before the next; one spec + one plan per stage.
+- App (2026-11-11): generic .NET first (ASP.NET Core MVC Web + Web API + PostgreSQL); Umbraco later on the same
+  infra. Sitecore per-branch envs are too heavy (known pattern: shared CM, per-branch rendering host).
+- CI (2026-11-11): both GitHub Actions and Azure DevOps. One repo, two remotes (`github`, `azure`); deploy logic in
+  `deploy/` scripts, pipelines only call them; env name prefix per platform (`gh-`, `ado-`).
+- Repo (2026-11-11): public GitHub, personal account, `dotnet-ephemeral-environments`; public-repo security rules
+  in spec §2 (no secrets/IPs in the repo, fork PRs never deploy, SSH key only).
+
+## Environments
+
+- Lifecycle (2026-11-11): env created on PR open (drafts too), updated on push, destroyed on close/merge; manual
+  redeploy; nightly cleanup of stale envs.
+- Addressing (2026-11-11): Web `<env>.<domain>`, API `<env>-api.<domain>` (one wildcard level: one DNS record,
+  one cert); locally `<domain>` = `localhost`.
+- Build once, deploy anywhere (2026-11-11): no per-env values in images; everything env-specific from env vars.
+- Swagger UI on in preview envs (2026-11-11), switched by `Swagger__Enabled`, not by the ASP.NET Core environment.
+- Database (2026-11-11): one shared PostgreSQL server, a database + role per env, created by deploy, dropped by
+  destroy.
+- Migrations (2026-11-11): a separate deploy step (EF migration bundle, `migrator` image), never on app startup,
+  not even in Development; no `EnsureCreated`.
+- Seed (2026-11-11): empty schema + deterministic seed sets in the repo, applied once per database, never update rows.
+- One deploy script (D1, 2026-11-30): the developer's env is `./deploy/deploy.ps1 -Env dev` (no owner check, follows
+  the checkout); IDE and `dotnet ef` use its database `ee_dev` as `postgres` with `Options=-c role=ee_dev`. No
+  second compose setup for development.
+- Feature flags (FF1, 2026-11-23): Microsoft.FeatureManagement from config; per-env overrides at deploy time
+  (`-Flags`, label `ee.flags`); runtime flags only in FF2.
+- Telemetry (O1, 2026-11-30): Aspire Dashboard in the platform, OTLP at the stable name `otel:4317` (a Collector
+  may take it over in O2); traces are the goal; the widget sends a `traceparent` per call; the trace id is shown
+  next to error messages. Local only, no auth: securing it is part of 6a.
+
+## Hosting and infrastructure
+
+- Hetzner (2026-11-11): one long-lived VPS created once by Terraform (`hcloud` + cloud-init, run from the laptop,
+  local git-ignored state); CI deploys envs onto it over SSH. No server per PR.
+- The platform's local-only parts (dashboards, Postgres port) get auth or stay unpublished on a server (6a).
+
+## Code
+
+- CQRS level 2 (2026-11-13): one database; write side commands -> domain -> `AppDbContext`; read side queries ->
+  read-only `ReadDbContext` -> DTO projections; project `EphemeralEnvs.Application`; no MediatR; the API has no
+  reference to Data. Level 3 (separate read store) only as optional stage C3.
+- Validation (2026-11-13): format on `*Request` contracts (friendly 400), invariants in the domain
+  (`DomainValidationException` -> the same 400); contract tests keep the limits in sync.
+- Architecture tests (2026-11-13): NetArchTest rules for layers, controllers, CQRS, domain and contracts.
+- Product updates later (2026-11-13): `PUT /products/{id}` full replacement, optimistic concurrency via `xmin`
+  (ETag / If-Match -> 412), no PATCH (spec §5.3).
+- Code quality (2026-11-11): warnings as errors, `.editorconfig` enforced in build, NuGet audit, `dotnet format`
+  in CI (5a).
+
+## Migration safety (stage 4a)
+
+- Expand/contract (2026-11-11): a .NET tool inspects the new migrations' EF operations against `main`; contract
+  (destructive) operations need `[ContractMigration("reason")]` and their own PR (CODEOWNERS on `Migrations/`);
+  Squawk on the generated SQL as warnings. Runs as a PR check before the preview deploy.
+- Backfill (2026-11-16): post-deploy data migration as DbTool `backfill <name>` in the migrator image (stage 4c).
+
+## Open topics
+
+- QA access to previews (auth), cost and limits, a shared staging env: decide at the stage that needs them.
+- Stage Q: the user brings 2-3 recurring review comments from their real project.

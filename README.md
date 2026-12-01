@@ -62,5 +62,6 @@ Several environments side by side, one per branch:
 | [docs/environments.md](docs/environments.md) | Envs: the `dev` env and step-by-step checks, platform, `deploy` modes, feature flags (`-Flags`), env names, images, `list`/`destroy`/`db-*`, demo data, the Data Protection scale experiment, troubleshooting |
 | [docs/development.md](docs/development.md) | Development workflow (IDE + `dev` env, nothing to publish), IDE database connection, changing the model and migrations, adding demo data, running API/Web from the IDE and their configuration, feature flags (add, run with a flag, retire), tests, code quality |
 | [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests, feature flag rules |
-| [docs/STATUS.md](docs/STATUS.md) | Current stage, decisions, next step |
+| [docs/STATUS.md](docs/STATUS.md) | Current stage, next step, roadmap status |
+| [docs/decisions.md](docs/decisions.md) | Decisions that still hold |
 | [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (overall + per stage) |

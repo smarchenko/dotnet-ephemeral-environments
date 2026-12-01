@@ -1,7 +1,8 @@
 # Branch-based deployment PoC
 
-Sessions may restart abruptly. **On start, read `docs/STATUS.md`** — it holds goal, decisions,
-current stage and next step. **Update `docs/STATUS.md` after every decision or completed step.**
+Sessions may restart abruptly. **On start, read `docs/STATUS.md`** — goal, current stage, next step, roadmap
+status, deferred items. **Update it after every decision or completed step**: short, one or two lines, no log (git,
+specs and plans hold the history). A new or changed decision that still holds goes to `docs/decisions.md`.
 
 - Communicate with the user in Ukrainian.
 - **Never commit.** The user reviews and commits. Leave changes in the working tree.
