@@ -13,8 +13,8 @@ A PoC, but as close to a real project as reasonable.
 
 - **Stage O1 (tracing)**, executing inline: [spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md),
   [plan](superpowers/plans/2026-11-30-stage-o1-tracing.md), ledger `.superpowers/sdd/2026-11-30-stage-o1-tracing/`.
-- Tasks 1-3 done (dashboard; OpenTelemetry in ServiceDefaults + DbTool; trace id in the Web's "unavailable"
-  messages); Task 3 awaiting user review/commit. Next: Task 4 (widget sends traceparent, shows the trace id).
+- Tasks 1-4 done (dashboard; OpenTelemetry in ServiceDefaults + DbTool; trace id in the Web's messages; widget sends
+  traceparent and shows the trace id); Task 4 awaiting user review/commit. Next: Task 5 (docs), then final review.
 
 ## Roadmap
 
