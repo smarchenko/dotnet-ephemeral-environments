@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 using OpenTelemetry.Trace;
 
+using Polly.Timeout;
+
 namespace EphemeralEnvs.Web.Tests;
 
 /// <summary>
@@ -78,10 +80,57 @@ public sealed class ResilienceTests
 
         using var client = factory.CreateClient();
         using var page = await client.GetAsync(new Uri("/", UriKind.Relative));
-        Assert.True(factory.Services.GetRequiredService<TracerProvider>().ForceFlush(10_000));
+        // The server span ends after the client has its response, so the first flush can be too early: flush until sent.
+        var tracer = factory.Services.GetRequiredService<TracerProvider>();
+        for (var attempt = 0; attempt < 50 && Volatile.Read(ref exports) == 0; attempt++)
+        {
+            Assert.True(tracer.ForceFlush(10_000));
+            await Task.Delay(100);
+        }
 
         Assert.True(exports > 0, "The exporter sent nothing; the test proves nothing.");
         Assert.Equal(0, throughPipeline);
+    }
+
+    /// <summary>
+    /// Two timeouts on one client (we had both before R1: <c>HttpClient.Timeout</c> and the pipeline's): the shorter wins,
+    /// and the outer <c>HttpClient.Timeout</c> cancels the caller's token, which Polly does not treat as a failure to retry.
+    /// </summary>
+    [Fact]
+    public async Task HttpClientTimeout_ShorterThanPipeline_CancelsWithoutRetry()
+    {
+        var (error, calls) = await HangAsync(client => client.Timeout = TimeSpan.FromMilliseconds(300), settings: null);
+
+        Assert.IsType<TaskCanceledException>(error);
+        Assert.IsType<TimeoutException>(error.InnerException);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task PipelineTotalTimeout_ThrowsTimeoutRejected_AfterRetries()
+    {
+        var (error, calls) = await HangAsync(configureClient: null, new Dictionary<string, string?>
+        {
+            ["Resilience:Http:AttemptTimeout:Timeout"] = "00:00:00.2",
+            ["Resilience:Http:TotalRequestTimeout:Timeout"] = "00:00:01",
+        });
+
+        Assert.IsType<TimeoutRejectedException>(error);
+        Assert.True(calls > 1, $"Expected retries, got {calls} call(s).");
+    }
+
+    /// <summary>Sends a GET to an API that never answers; returns what the caller got and how many attempts reached the API.</summary>
+    private static async Task<(Exception Error, int Calls)> HangAsync(Action<HttpClient>? configureClient, IDictionary<string, string?>? settings)
+    {
+        var api = new HangingApi(_ => true);
+        await using var factory = new WebFactory(settings, configureServices: services =>
+            services.AddHttpClient(TestClient)
+                .ConfigureHttpClient(client => configureClient?.Invoke(client))
+                .ConfigurePrimaryHttpMessageHandler(() => api));
+
+        using var client = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(TestClient);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => client.GetAsync(new Uri("http://api.test/products")));
+        return (error, api.Calls);
     }
 
     [Fact]

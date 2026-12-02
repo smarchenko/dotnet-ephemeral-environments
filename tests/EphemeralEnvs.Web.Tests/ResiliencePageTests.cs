@@ -113,25 +113,4 @@ public sealed class ResiliencePageTests
         ["Resilience:Http:CircuitBreaker:MinimumThroughput"] = minimumThroughput.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ["Resilience:Http:CircuitBreaker:BreakDuration"] = "00:00:30",
     };
-
-    /// <summary>An API that does not answer, until the caller gives up, on the requests <paramref name="hangs"/> accepts.</summary>
-    private sealed class HangingApi(
-        Func<HttpRequestMessage, bool> hangs,
-        Func<HttpRequestMessage, HttpResponseMessage>? otherwise = null) : HttpMessageHandler
-    {
-        private int _calls;
-
-        public int Calls => Volatile.Read(ref _calls);
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _calls);
-            if (hangs(request))
-            {
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            }
-
-            return otherwise!(request);
-        }
-    }
 }
