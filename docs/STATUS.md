@@ -13,8 +13,8 @@ A PoC, but as close to a real project as reasonable.
 
 - **Stage R1 (resilience)**, executing inline: [spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md),
   [plan](superpowers/plans/2026-12-01-stage-r1-resilience.md), ledger `.superpowers/sdd/2026-12-01-stage-r1-resilience/`.
-- Task 1 done (standard resilience handler in ServiceDefaults, OTLP clients excluded, Web handles timeouts and an open
-  breaker), awaiting user review/commit. Next: Task 2 (page tests, `Api:TimeoutSeconds` removed, breaker in Docker).
+- Tasks 1 (committed) and 2 done: page tests for a hanging API / open breaker / hanging POST / hanging stats,
+  `Api:TimeoutSeconds` removed; Task 2 awaits user review/commit. Next: Task 3 (chaos switch in the API).
 
 ## Roadmap
 

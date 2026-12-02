@@ -1,6 +1,9 @@
 namespace EphemeralEnvs.Web.Options;
 
-/// <summary>Section <c>Api</c>: where the API is, as seen from the server and from the browser.</summary>
+/// <summary>
+/// Section <c>Api</c>: where the API is, as seen from the server and from the browser. Timeouts and retries of the
+/// server-side calls are not here: the resilience pipeline owns them (section <c>Resilience:Http</c>).
+/// </summary>
 public sealed class ApiOptions
 {
     public const string SectionName = "Api";
@@ -14,14 +17,7 @@ public sealed class ApiOptions
     /// </summary>
     public Uri? PublicBaseUrl { get; set; }
 
-    /// <summary>
-    /// Timeout of a server-side call. Short on purpose: the page waits for it, and a hanging API must not pile up
-    /// requests in the Web. Raise it for a slow environment via <c>Api__TimeoutSeconds</c>.
-    /// </summary>
-    public int TimeoutSeconds { get; set; } = 5;
-
     public static bool IsValid(ApiOptions options) =>
         options.InternalBaseUrl is { IsAbsoluteUri: true }
-        && options.PublicBaseUrl is { IsAbsoluteUri: true }
-        && options.TimeoutSeconds > 0;
+        && options.PublicBaseUrl is { IsAbsoluteUri: true };
 }

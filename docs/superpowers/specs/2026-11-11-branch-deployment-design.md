@@ -189,7 +189,7 @@ Web configuration:
 | `Api__InternalBaseUrl` | `http://api:8080` |
 | `Api__PublicBaseUrl` | `http://localhost:5081` |
 | `App__EnvironmentName` | `local` |
-| `Api__TimeoutSeconds` | `5` (server-side call timeout; added 2026-11-13) |
+| `Api__TimeoutSeconds` | `5` (server-side call timeout; added 2026-11-13; removed in R1, replaced by `Resilience__Http__*`) |
 
 ### 5.5 Logging
 

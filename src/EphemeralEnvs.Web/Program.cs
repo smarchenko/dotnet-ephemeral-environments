@@ -11,10 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 // JSON logs with TraceId/SpanId (shared with the API; OpenTelemetry joins in stage O1).
 builder.AddServiceDefaults();
 
-// Both API URLs are required and absolute, the timeout positive; a bad value stops the app at startup, not on the first request.
+// Both API URLs are required and absolute; a bad value stops the app at startup, not on the first request.
 builder.Services.AddOptions<ApiOptions>()
     .Bind(builder.Configuration.GetSection(ApiOptions.SectionName))
-    .Validate(ApiOptions.IsValid, "Api:InternalBaseUrl and Api:PublicBaseUrl must be absolute URLs, Api:TimeoutSeconds > 0.")
+    .Validate(ApiOptions.IsValid, "Api:InternalBaseUrl and Api:PublicBaseUrl must be absolute URLs.")
     .ValidateOnStart();
 
 // Shared keys for several replicas (DataProtection__KeysPath), see DataProtectionSetup.
@@ -26,7 +26,7 @@ builder.Services.AddHttpClient<ProductsApiClient>((sp, http) =>
     var baseUrl = options.InternalBaseUrl!;
     // A trailing slash keeps a path prefix (http://host/api/) when relative URLs are resolved.
     http.BaseAddress = baseUrl.AbsoluteUri.EndsWith('/') ? baseUrl : new Uri(baseUrl.AbsoluteUri + "/");
-    http.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+    // No http.Timeout: the resilience pipeline (ServiceDefaults) has the attempt and the total timeout.
 });
 
 // Flags from configuration section FeatureManagement (env: FeatureManagement__<Name>=true), read per request.

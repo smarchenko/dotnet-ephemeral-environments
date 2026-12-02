@@ -237,7 +237,7 @@ dotnet run --project src/EphemeralEnvs.Web        # terminal 2 → http://localh
 
 | Page | What it shows |
 |---|---|
-| `/` (Server-side) | product list fetched **by the server** through a typed `HttpClient` (`Api__InternalBaseUrl`, timeout `Api__TimeoutSeconds`, 5 s). API down → the page still renders with "API is unavailable right now." and a warning in the log |
+| `/` (Server-side) | product list fetched **by the server** through a typed `HttpClient` (`Api__InternalBaseUrl`) through the standard resilience pipeline (timeouts, retries for GET, circuit breaker; the `Resilience__Http__*` row below). API down, hanging or the breaker open → the page still renders with "API is unavailable right now. (trace …)" and a warning in the log |
 | `/Home/Widget` | the same list plus an "add product" form, rendered by `wwwroot/js/widget.js`, which calls the API **from the browser** (`Api__PublicBaseUrl`, CORS). Validation errors (ProblemDetails `title` + every field error) are shown inline; API down → "API is unavailable" |
 | `/Home/Create` ("Add (form)") | classic server-side form: the browser posts **to the Web** (antiforgery token required for every POST), the Web calls the API (`Api__InternalBaseUrl`); field errors from the API's ValidationProblemDetails are shown next to the fields; success → back to `/` |
 
@@ -250,7 +250,7 @@ Web configuration (env vars):
 |---|---|---|---|---|
 | `Api__InternalBaseUrl` | — (required) | `http://localhost:5136` | `http://<env>-api:8080` | API address for server-side calls (inside the Docker network) |
 | `Api__PublicBaseUrl` | — (required) | `http://localhost:5136` | `http://<env>-api.localhost:8080` | API address for the browser; written at runtime into `<meta name="api-base-url">`, so the image has no build-time config |
-| `Api__TimeoutSeconds` | `5` | `5` | `5` | timeout of a server-side API call; short on purpose (the page waits for it); raise it for a slow environment |
+| `Resilience__Http__*` | total timeout 5 s, attempt 1.5 s, 2 retries (GET only), breaker 50 % / 5 calls / 30 s, open 15 s | same | same | the standard resilience pipeline of every `HttpClient` (`HttpStandardResilienceOptions`), e.g. `Resilience__Http__Retry__MaxRetryAttempts=1`. The page waits for the total timeout, so keep total ≥ attempts × attempt timeout + pauses. Replaces `Api__TimeoutSeconds`: an env file that still sets it is ignored |
 | `App__EnvironmentName` | `unknown` | `local` | `<env>` | shown in the footer |
 | `DataProtection__KeysPath` | — | — | `/keys` | directory for the Data Protection keys (antiforgery token/cookie). Unset → ASP.NET Core defaults (on Windows the user profile; in a container a folder inside the container, so **each replica has its own keys** and a form rendered by one fails with 400 on another). Branch environments (stage 2) set `/keys`, a volume shared by the env's Web replicas; the image creates `/keys` owned by the app user |
 

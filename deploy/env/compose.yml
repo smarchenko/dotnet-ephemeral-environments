@@ -93,7 +93,6 @@ services:
       # Server-side calls stay inside the env's own network; the browser goes through Traefik.
       Api__InternalBaseUrl: http://${EE_ENV}-api:8080
       Api__PublicBaseUrl: http://${EE_ENV}-api.${EE_DOMAIN}:${EE_PROXY_PORT}
-      Api__TimeoutSeconds: "5"
       App__EnvironmentName: ${EE_ENV}
       OTEL_EXPORTER_OTLP_ENDPOINT: *otlp-endpoint
       # Antiforgery tokens must be readable by every replica: shared key ring on the dpkeys volume.
