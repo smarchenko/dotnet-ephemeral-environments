@@ -29,6 +29,19 @@ public sealed class DbRetryTests(PostgresFixture postgres) : IClassFixture<Postg
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("Resilience:Db:MaxRetryCount", "abc")]
+    [InlineData("Resilience:Db:MaxRetryDelay", "soon")]
+    public async Task InvalidRetrySetting_StopsTheAppAtStart(string key, string value)
+    {
+        await using var factory = new ApiFactory(postgres.ConnectionString, new Dictionary<string, string?> { [key] = value });
+
+        var ex = Record.Exception(() => factory.CreateClient());
+
+        Assert.NotNull(ex);
+        Assert.Contains(key, ex.ToString(), StringComparison.Ordinal);
+    }
+
     private async Task<HttpResponseMessage> GetProductsAfterKillingConnectionsAsync(IDictionary<string, string?>? extra)
     {
         await using var factory = new ApiFactory(postgres.ConnectionString, extra);

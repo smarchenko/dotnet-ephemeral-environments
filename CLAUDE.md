@@ -11,7 +11,7 @@ specs and plans hold the history). A new or changed decision that still holds go
 - **Keep `README.md` (short: quick start + links) and the matching `docs/*.md` up to date** with run instructions
   (every step that changes how to run/test updates them):
   `docs/environments.md` (envs and scripts: dev env, platform, deploy, db-*, demo data, checks, troubleshooting),
-  `docs/development.md` (workflow, migrations, seed, IDE, tests, code quality), `docs/architecture.md` (layout, rules).
+  `docs/development.md` (workflow, migrations, seed, IDE, tests, code quality), `docs/architecture.md` (layout, rules), `docs/resilience.md` (resilience experiments and lessons).
 - Stack: .NET 10 (MVC Web + API), PostgreSQL, Docker (Linux engine: `DOCKER_CONTEXT=desktop-linux`);
   later CI (GitHub Actions / Azure DevOps) + Hetzner (Terraform) / Azure (Bicep), optional k8s.
 - Specs: `docs/superpowers/specs/`, plans: `docs/superpowers/plans/`.

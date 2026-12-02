@@ -216,6 +216,7 @@ API configuration (env vars; `__` = section separator):
 | `ConnectionStrings__Default` | — | `Host=localhost;Port=5442;Database=ee_dev;…` | PostgreSQL |
 | `Cors__AllowedOrigins` | empty (no cross-origin calls) | `http://localhost:5080` | comma-separated origins of the Web; `*` is rejected at startup |
 | `Swagger__Enabled` | `false` | `true` | a flag, not tied to the ASP.NET Core environment: a preview env runs as `Production` and can still show Swagger |
+| `Resilience__Db__MaxRetryCount` / `Resilience__Db__MaxRetryDelay` | `3` / `00:00:01` | same | EF Core retries of transient DB errors (a connection killed by `db-reset`, a restart); `0` = off; an invalid value stops the start. The pause is exponential `(2^n − 1)` s with jitter, capped by `MaxRetryDelay`, the first retry is immediate. `/health/ready` does not retry. Not for `DbTool`. See [resilience.md](resilience.md) |
 | `Chaos__Enabled` | `false` | `true` (and `true` in every env's compose file) | the `/chaos` endpoint and its middleware exist only when true; no authentication, so it must be off or protected on a server (stage 6a) |
 | `App__EnvironmentName` | `unknown` | `local` | shown in the OpenAPI description (a preview env will use its branch slug) |
 
@@ -236,6 +237,8 @@ curl.exe -s -X DELETE http://dev-api.localhost:8080/chaos  # off
 W3C `traceparent` header is continued). EF Core SQL commands are logged only in `Development` (in other environments
 `/health/ready` would log `SELECT 1` on every probe). The same logs also go to the telemetry dashboard, linked to
 their traces (see [Telemetry](#telemetry)).
+
+Resilience (retries, timeouts, breaker) and the experiments with the chaos switch: [resilience.md](resilience.md).
 
 ## Run the Web locally
 
@@ -269,7 +272,7 @@ Web configuration (env vars):
 | `App__EnvironmentName` | `unknown` | `local` | `<env>` | shown in the footer |
 | `DataProtection__KeysPath` | — | — | `/keys` | directory for the Data Protection keys (antiforgery token/cookie). Unset → ASP.NET Core defaults (on Windows the user profile; in a container a folder inside the container, so **each replica has its own keys** and a form rendered by one fails with 400 on another). Branch environments (stage 2) set `/keys`, a volume shared by the env's Web replicas; the image creates `/keys` owned by the app user |
 
-Both `Api__*` URLs must be absolute and the timeout positive; otherwise the Web stops at startup (`ValidateOnStart`),
+Both `Api__*` URLs must be absolute; otherwise the Web stops at startup (`ValidateOnStart`),
 not on the first request. Logs are the same JSON format as the API's (both call `builder.AddServiceDefaults()`; an architecture test
 checks that every service does).
 
@@ -281,7 +284,7 @@ it (Api, Web, DbTool):
 - **Traces**: incoming requests (not `/health/*`), `HttpClient` calls, Npgsql commands (Npgsql's own `ActivitySource`
   "Npgsql"; EF Core goes through it), with exceptions recorded on the failing step.
 - **Logs**: the OpenTelemetry logger next to the JSON console (console output unchanged).
-- **Metrics**: ASP.NET Core, `HttpClient`, .NET runtime, Npgsql.
+- **Metrics**: ASP.NET Core, `HttpClient`, .NET runtime, Npgsql, Polly (resilience events).
 - **Resource**: `service.name` = the application name, `deployment.environment.name` = `App:EnvironmentName`.
 - **Export** over OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`ServiceDefaultsExtensions.IsOtlpExportEnabled`).
   The providers are registered anyway, so every request has a trace id (tests included). A dashboard that is down

@@ -31,7 +31,10 @@ public static class HealthChecksBuilderExtensions
         {
             try
             {
-                await using var connection = new NpgsqlConnection(connectionString);
+                // Not pooled: the pool hands out an idle connection without contacting the server, so a pooled probe
+                // keeps saying "ready" after the database went away (EF's own CanConnect does the same).
+                var unpooled = new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false, Multiplexing = false };
+                await using var connection = new NpgsqlConnection(unpooled.ConnectionString);
                 await connection.OpenAsync(cancellationToken);
                 return HealthCheckResult.Healthy();
             }

@@ -371,7 +371,7 @@ Every service (Api, Web, DbTool's `seed`) sends OpenTelemetry data to the platfo
 - **Structured logs**: what the code logs, each line linked to its trace. Successful requests in the envs log
   nothing (levels `Warning` for ASP.NET Core and EF Core), so this list fills up with warnings, errors and
   start-up lines; from the IDE (`Development`) also every EF Core SQL command.
-- **Metrics**: request counts and durations, HttpClient, .NET runtime, Npgsql.
+- **Metrics**: request counts and durations, HttpClient, .NET runtime, Npgsql, Polly (retries, breaker events).
 - Every item carries `service.name` (`EphemeralEnvs.Api`, `.Web`, `.DbTool`) and `deployment.environment.name` (the
   env, `local` for the IDE). The same service from two places (container and IDE) gets a suffix, e.g.
   `EphemeralEnvs.Api-75aceaad`.
@@ -397,7 +397,8 @@ Walkthrough:
 3. Open `http://localhost:18888/traces/detail/<id>`: the Web's `GET` → its `HTTP GET` to `dev-api:8080` (500) →
    the API's `GET products` → the failed Postgres step with its exception: right after the stop it is `postgresql`
    with `57P01: terminating connection due to administrator command` (the API's pooled connection was closed), on
-   later requests `CONNECT ee_dev` (the database does not answer). **View logs** on the trace (or the logs URL
+   later requests `CONNECT ee_dev` (the database does not answer). EF retries (stage R1), so the API's span has
+   **several** failed Postgres steps, not one. **View logs** on the trace (or the logs URL
    above) shows the Web's warning `API call failed; showing the page without products`.
 4. `docker start ee-platform-postgres-1`.
 
@@ -406,6 +407,11 @@ answer at all, no service records the call, so the widget shows "API is unavaila
 container is stopped, a network or CORS error, or the API is unhealthy (Postgres down: `/health/ready` fails, Traefik
 takes the API out of rotation within ~5 s and answers 503 itself). Use the Web's page instead: its trace starts at
 the Web and shows the failed call.
+
+## Resilience experiments
+
+Flaky, slow and stopped API, a POST under chaos, `db-reset` with EF retries, two API replicas: the chaos switch (`PUT
+/chaos`, on in every env) and the walkthroughs are in [resilience.md](resilience.md).
 
 ## Scale experiment: Data Protection keys
 

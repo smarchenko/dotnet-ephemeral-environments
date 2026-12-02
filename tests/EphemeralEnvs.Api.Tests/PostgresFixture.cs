@@ -29,6 +29,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         await db.Database.MigrateAsync();
     }
 
+    /// <summary>Stops the database while the test runs (an outage after it was up).</summary>
+    public Task StopAsync() => _container.StopAsync();
+
     public async Task DisposeAsync() => await _container.DisposeAsync();
 
     private static PostgreSqlBuilder CreateBuilder()

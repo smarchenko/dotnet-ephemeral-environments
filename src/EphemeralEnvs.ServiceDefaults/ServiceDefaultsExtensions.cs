@@ -92,7 +92,7 @@ public static class ServiceDefaultsExtensions
             telemetry.UseOtlpExporter();
         }
 
-        // Every HttpClient: total timeout -> retry -> circuit breaker -> attempt timeout -> HTTP. Retries only for
+        // Every HttpClient (a DelegatingHandler inside it): rate limiter -> total timeout -> retry -> circuit breaker -> attempt timeout -> HTTP. Retries only for
         // safe methods (a retried POST could create a product twice). Values: section Resilience:Http.
         // A service without the section (DbTool) keeps the library defaults: binding a missing section throws.
         var resilience = builder.Configuration.GetSection(ResilienceSectionName);

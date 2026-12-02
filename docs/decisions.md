@@ -59,6 +59,17 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Code quality (2026-11-11): warnings as errors, `.editorconfig` enforced in build, NuGet audit, `dotnet format`
   in CI (5a).
 
+## Resilience (stage R1)
+
+- HTTP (2026-12-01): `Microsoft.Extensions.Http.Resilience` standard handler for every `HttpClient` via `ConfigureHttpClientDefaults`,
+  values from `Resilience:Http` (total 5 s, attempt 1.5 s, 2 retries, breaker 50 % / 5 calls); no retries for unsafe
+  methods; telemetry's own clients excluded; the Web turns every pipeline outcome into the "unavailable" message. One owner
+  of time per call: `Api__TimeoutSeconds` removed.
+- Database (2026-12-02): EF `EnableRetryOnFailure` on both API contexts, tunable by `Resilience:Db`; the readiness probe
+  opens a plain connection (no retries); `DbTool` is not retried (manual transaction).
+- Chaos switch (2026-12-01): runtime `/chaos` endpoint in the API, on in every env (no auth: secured in 6a).
+  Experiments and lessons: [resilience.md](resilience.md).
+
 ## Migration safety (stage 4a)
 
 - Expand/contract (2026-11-11): a .NET tool inspects the new migrations' EF operations against `main`; contract

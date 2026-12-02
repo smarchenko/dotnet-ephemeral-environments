@@ -13,8 +13,8 @@ A PoC, but as close to a real project as reasonable.
 
 - **Stage R1 (resilience)**, executing inline: [spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md),
   [plan](superpowers/plans/2026-12-01-stage-r1-resilience.md), ledger `.superpowers/sdd/2026-12-01-stage-r1-resilience/`.
-- Tasks 1-3 committed. Tasks 4 + 4b (EF retries, tunable via `Resilience:Db`; readiness via plain connection) done in the working tree, awaiting review/commit.
-  Next: Task 5 (docs `docs/resilience.md`).
+- Tasks 1-4(b) committed. Task 5 (docs), the final-review fixes and the deferred minors are in the working tree, awaiting commit.
+  After the commit R1 is closed; next: stage 3 (Bruno).
 
 ## Roadmap
 
@@ -26,7 +26,7 @@ A PoC, but as close to a real project as reasonable.
 | FF1 | Feature flags from config, `deploy -Flags` | Done ([spec](superpowers/specs/2026-11-23-stage-ff1-feature-flags-design.md)) |
 | D1 | One deploy script, dev env = `deploy.ps1 -Env dev` | Done ([spec](superpowers/specs/2026-11-30-stage-d1-one-deploy-script-design.md)) |
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
-| R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **In progress** |
+| R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
