@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Shared host setup for every service (Api, Web, DbTool): JSON logs + OpenTelemetry. Same idea as Aspire's ServiceDefaults. -->
+  <!-- Shared host setup for every service (Api, Web, DbTool): JSON logs, OpenTelemetry, HTTP resilience. Same idea as Aspire's ServiceDefaults. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -11,6 +11,7 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
 
 </Project>

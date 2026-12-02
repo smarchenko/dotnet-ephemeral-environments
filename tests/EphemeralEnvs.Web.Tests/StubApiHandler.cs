@@ -8,6 +8,10 @@ public sealed class StubApiHandler(Func<HttpRequestMessage, HttpResponseMessage>
     /// <summary>Behaves like an API that cannot be reached.</summary>
     public static StubApiHandler Unreachable() => new(_ => throw new HttpRequestException("Connection refused"));
 
+    /// <summary>The OTLP exporter sends synchronously.</summary>
+    protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        SendAsync(request, cancellationToken).GetAwaiter().GetResult();
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);

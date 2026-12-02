@@ -12,8 +12,12 @@ namespace EphemeralEnvs.Web.Tests;
 /// <summary>
 /// Hosts the Web in memory. The API is replaced by <paramref name="apiHandler"/> (default: an empty product list).
 /// Settings are applied via <c>UseSetting</c>, so they override appsettings.json like environment variables do.
+/// <paramref name="configureServices"/> can add or replace services for a single test.
 /// </summary>
-public sealed partial class WebFactory(IDictionary<string, string?>? settings = null, HttpMessageHandler? apiHandler = null)
+public sealed partial class WebFactory(
+    IDictionary<string, string?>? settings = null,
+    HttpMessageHandler? apiHandler = null,
+    Action<IServiceCollection>? configureServices = null)
     : WebApplicationFactory<Program>
 {
     public const string ApiBaseUrl = "http://api.test/";
@@ -34,7 +38,10 @@ public sealed partial class WebFactory(IDictionary<string, string?>? settings = 
             Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json"),
         });
         builder.ConfigureTestServices(services =>
-            services.AddHttpClient<ProductsApiClient>().ConfigurePrimaryHttpMessageHandler(() => handler));
+        {
+            services.AddHttpClient<ProductsApiClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
+            configureServices?.Invoke(services);
+        });
     }
 
     /// <summary>

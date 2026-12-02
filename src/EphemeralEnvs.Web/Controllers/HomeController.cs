@@ -31,9 +31,9 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
             var (stats, statsMessage) = statsTask is null ? (null, null) : await statsTask;
             return View(new HomeIndexModel(products, statsTask is not null, stats, statsMessage));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !aborted.IsCancellationRequested)
+        catch (Exception ex) when (ApiFailures.IsApiFailure(ex, aborted))
         {
-            // TaskCanceledException without an aborted request = the client's timeout.
+            // Includes the resilience pipeline's timeouts and an open circuit breaker (see ApiFailures).
             LogApiUnavailable(ex);
             ViewData["Error"] = TraceText.WithTraceId(ApiUnavailableMessage, Activity.Current);
             return View(new HomeIndexModel([], false, null, null));
@@ -48,7 +48,7 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
             var stats = await api.GetStatsAsync(aborted);
             return stats is null ? (null, StatsNotAvailableMessage) : (stats, null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException && !aborted.IsCancellationRequested)
+        catch (Exception ex) when (ApiFailures.IsApiFailure(ex, aborted) || ex is JsonException && !aborted.IsCancellationRequested)
         {
             LogStatsUnavailable(ex);
             return (null, TraceText.WithTraceId(StatsUnavailableMessage, Activity.Current));
@@ -91,7 +91,7 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
                 }
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !aborted.IsCancellationRequested)
+        catch (Exception ex) when (ApiFailures.IsApiFailure(ex, aborted))
         {
             LogApiUnavailable(ex);
             ViewData["Error"] = TraceText.WithTraceId(ApiUnavailableMessage, Activity.Current);

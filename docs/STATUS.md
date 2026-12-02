@@ -11,11 +11,10 @@ A PoC, but as close to a real project as reasonable.
 
 ## Now
 
-- **Stage O1** done and committed. **Stage R1 (resilience)** brainstorm: goal = hands-on experience with retries and a
-  circuit breaker, their nuances and design lessons. Picked: standard resilience handler in ServiceDefaults (1a),
-  controlled chaos in the API switched at runtime via `/chaos` (B), on in every env (off/protected on the server: 6a).
-  Spec [R1](superpowers/specs/2026-12-01-stage-r1-resilience-design.md) approved; plan
-  [R1](superpowers/plans/2026-12-01-stage-r1-resilience.md) (5 tasks) awaiting user review + execution choice.
+- **Stage R1 (resilience)**, executing inline: [spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md),
+  [plan](superpowers/plans/2026-12-01-stage-r1-resilience.md), ledger `.superpowers/sdd/2026-12-01-stage-r1-resilience/`.
+- Task 1 done (standard resilience handler in ServiceDefaults, OTLP clients excluded, Web handles timeouts and an open
+  breaker), awaiting user review/commit. Next: Task 2 (page tests, `Api:TimeoutSeconds` removed, breaker in Docker).
 
 ## Roadmap
 
@@ -27,12 +26,12 @@ A PoC, but as close to a real project as reasonable.
 | FF1 | Feature flags from config, `deploy -Flags` | Done ([spec](superpowers/specs/2026-11-23-stage-ff1-feature-flags-design.md)) |
 | D1 | One deploy script, dev env = `deploy.ps1 -Env dev` | Done ([spec](superpowers/specs/2026-11-30-stage-d1-one-deploy-script-design.md)) |
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
-| R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Design** |
+| R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **In progress** |
 | 3 | Bruno collection | |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
-| 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub | |
+| 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |
 | FF2 | (opt.) Runtime flags (OpenFeature) | |
 | 7 | Nightly cleanup | |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
