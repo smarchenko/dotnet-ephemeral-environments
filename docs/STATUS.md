@@ -13,8 +13,8 @@ A PoC, but as close to a real project as reasonable.
 
 - **Stage R1 (resilience)**, executing inline: [spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md),
   [plan](superpowers/plans/2026-12-01-stage-r1-resilience.md), ledger `.superpowers/sdd/2026-12-01-stage-r1-resilience/`.
-- Tasks 1-2 committed. Task 3 done (chaos switch in the API: `/chaos` GET/PUT/DELETE, middleware after CORS, on in
-  Development and in env compose), awaiting user review/commit. Next: Task 4 (EF retries in the API).
+- Tasks 1-3 committed. Tasks 4 + 4b (EF retries, tunable via `Resilience:Db`; readiness via plain connection) done in the working tree, awaiting review/commit.
+  Next: Task 5 (docs `docs/resilience.md`).
 
 ## Roadmap
 

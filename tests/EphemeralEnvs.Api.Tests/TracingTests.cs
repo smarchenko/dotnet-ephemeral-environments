@@ -36,12 +36,17 @@ public sealed class TracingTests(PostgresFixture postgres) : IClassFixture<Postg
         var spans = await RunAsync(NoDb, "/products", HttpStatusCode.InternalServerError);
 
         // The API's exception handler turns the exception into a 500: the server span is an error, and the exception
-        // itself stays on the step that failed (Npgsql could not connect).
+        // itself stays on the steps that failed (Npgsql could not connect). EF retries (stage R1), so there is more than
+        // one failed attempt, and each one carries its own exception under the same server span.
         var server = Assert.Single(spans, IsServerSpan("/products"));
         Assert.Equal(ActivityStatusCode.Error, server.Status);
-        var failed = Assert.Single(spans, s => s.Source.Name == "Npgsql" && s.Status == ActivityStatusCode.Error);
-        Assert.Contains(failed.Events, e => e.Name == "exception");
-        Assert.True(HasAncestor(failed, server, spans), "the failed DB step is not under the server span");
+        var failed = spans.Where(s => s.Source.Name == "Npgsql" && s.Status == ActivityStatusCode.Error).ToList();
+        Assert.True(failed.Count > 1, $"expected the retried attempts, got {failed.Count} failed DB span(s)");
+        Assert.All(failed, s =>
+        {
+            Assert.Contains(s.Events, e => e.Name == "exception");
+            Assert.True(HasAncestor(s, server, spans), "a failed DB step is not under the server span");
+        });
     }
 
     [Fact]
