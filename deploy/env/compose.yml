@@ -58,6 +58,8 @@ services:
       # The browser's origin is this env's Web as seen through Traefik.
       Cors__AllowedOrigins: http://${EE_ENV}.${EE_DOMAIN}:${EE_PROXY_PORT}
       Swagger__Enabled: "true"
+      # The runtime chaos switch (PUT /chaos), on in every env for experiments; no auth, secured in 6a.
+      Chaos__Enabled: "true"
       App__EnvironmentName: ${EE_ENV}
       OTEL_EXPORTER_OTLP_ENDPOINT: *otlp-endpoint
     # Flag overrides of this deploy. Not required: a checkout whose deploy module does not set the variable still runs.

@@ -1,3 +1,4 @@
+using EphemeralEnvs.Api.Chaos;
 using EphemeralEnvs.Api.ErrorHandling;
 using EphemeralEnvs.Api.Infrastructure;
 using EphemeralEnvs.Application;
@@ -40,6 +41,13 @@ builder.Services.AddCors(options => options.AddPolicy(CorsSetup.PolicyName, poli
     .AllowAnyHeader()
     .WithMethods("GET", "POST", "OPTIONS")));
 
+// Controlled failures and delays for experiments (stage R1), only where Chaos:Enabled is true.
+var chaosEnabled = ChaosSetup.IsEnabled(builder.Configuration);
+if (chaosEnabled)
+{
+    builder.Services.AddSingleton<ChaosState>();
+}
+
 // live: the process answers (no dependencies). ready: it can also reach the database.
 builder.Services.AddHealthChecks().AddDatabaseCheck(readyTag);
 
@@ -53,6 +61,12 @@ app.UseStatusCodePages();
 
 app.UseCors(CorsSetup.PolicyName);
 
+// After CORS: an injected failure still has the CORS headers.
+if (chaosEnabled)
+{
+    app.UseMiddleware<ChaosMiddleware>();
+}
+
 // A flag, not the ASP.NET Core environment: preview environments run as Production but may show Swagger.
 if (app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
@@ -65,6 +79,10 @@ app.UseAuthorization();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(readyTag) });
 app.MapControllers();
+if (chaosEnabled)
+{
+    app.MapChaos();
+}
 
 app.Run();
 

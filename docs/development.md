@@ -199,6 +199,7 @@ Endpoints (errors are returned as ProblemDetails, `application/problem+json`):
 | `GET /features` | the flags the browser may know (`ClientFeatureFlags`), e.g. `{"productStats":false}`; other flags never appear |
 | `GET /health/live` | 200 `Healthy` while the process answers; never checks the DB (a restart would not fix a DB outage) |
 | `GET /health/ready` | 200 `Healthy` when the DB is reachable, 503 `Unhealthy` otherwise (deploy waits for it) |
+| `GET` / `PUT` / `DELETE /chaos` | the chaos switch, only when `Chaos__Enabled=true` (otherwise 404): makes the API fail or slow on purpose, see below |
 | `GET /swagger` | Swagger UI, only when `Swagger__Enabled=true` (otherwise 404); document at `/openapi/v1.json`, its description shows `Environment: <App__EnvironmentName>` |
 
 ```powershell
@@ -215,7 +216,21 @@ API configuration (env vars; `__` = section separator):
 | `ConnectionStrings__Default` | — | `Host=localhost;Port=5442;Database=ee_dev;…` | PostgreSQL |
 | `Cors__AllowedOrigins` | empty (no cross-origin calls) | `http://localhost:5080` | comma-separated origins of the Web; `*` is rejected at startup |
 | `Swagger__Enabled` | `false` | `true` | a flag, not tied to the ASP.NET Core environment: a preview env runs as `Production` and can still show Swagger |
+| `Chaos__Enabled` | `false` | `true` (and `true` in every env's compose file) | the `/chaos` endpoint and its middleware exist only when true; no authentication, so it must be off or protected on a server (stage 6a) |
 | `App__EnvironmentName` | `unknown` | `local` | shown in the OpenAPI description (a preview env will use its branch slug) |
+
+**Chaos switch** (stage R1): settings `failureRate` (0..1), `delayMs` (0..60000, added before handling), `statusCode`
+(400..599, default 503) and `paths` (path prefixes, default `["/products"]`; `/chaos` and `/health` are never touched).
+A `PUT` replaces all of them (fields left out fall back to the defaults, i.e. off); invalid values → 400 with field
+errors and nothing changes. State is in memory **per API instance** (with `-ApiReplicas 2` a `PUT` reaches one replica)
+and is off after a restart. An injected failure has the span tag `chaos.injected` (`failure` | `delay`) and a warning
+in the log. In PowerShell use `curl.exe` (`Invoke-RestMethod` does not resolve `*.localhost`), the body through a pipe:
+
+```powershell
+'{"failureRate":0.3}' | curl.exe -s -X PUT http://dev-api.localhost:8080/chaos -H "Content-Type: application/json" -d '@-'
+curl.exe -s http://dev-api.localhost:8080/chaos            # the current settings
+curl.exe -s -X DELETE http://dev-api.localhost:8080/chaos  # off
+```
 
 **Logs** (set up once for every service in `EphemeralEnvs.ServiceDefaults`) go to stdout as JSON, one object per line, with `TraceId`/`SpanId`/`ParentId` of the request (an incoming
 W3C `traceparent` header is continued). EF Core SQL commands are logged only in `Development` (in other environments
