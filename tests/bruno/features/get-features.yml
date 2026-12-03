@@ -15,3 +15,13 @@ runtime:
       value: "200"
     - expression: res.body.productStats
       operator: isBoolean
+  scripts:
+    - type: after-response
+      code: |-
+        // What the env says about its flag; "stats" holds the endpoint to it.
+        const flag = res.getStatus() === 200 ? res.getBody().productStats : undefined;
+        if (typeof flag === "boolean") {
+          bru.setVar("productStats", flag);
+        } else {
+          bru.deleteVar("productStats");
+        }

@@ -11,11 +11,9 @@ A PoC, but as close to a real project as reasonable.
 
 ## Now
 
-- **Stage 3 (Bruno)**, inline: [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md),
-  [plan](superpowers/plans/2026-12-02-stage-3-bruno.md), ledger `.superpowers/sdd/2026-12-02-stage-3-bruno/`.
-- Task 1 committed (e4ad009); the `Host` header works for env `dev` in the Bruno app too (user check, 2026-12-03).
-- Task 2 committed (1c13577). Task 3 (the secret example) done in the working tree, awaiting review/commit; the final
-  review of stage 3 is not run yet (the user decides); then stage 3 is Done.
+- **Stage 3 (Bruno) closed** (2026-12-03): [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md), how to use:
+  [development.md](development.md#api-tests-with-bruno). The last fixes await the user's commit.
+- Next: stage 4a (migration safety): brainstorm and spec first ([decisions](decisions.md#migration-safety-stage-4a)).
 
 ## Roadmap
 
@@ -28,7 +26,7 @@ A PoC, but as close to a real project as reasonable.
 | D1 | One deploy script, dev env = `deploy.ps1 -Env dev` | Done ([spec](superpowers/specs/2026-11-30-stage-d1-one-deploy-script-design.md)) |
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
-| 3 | Bruno collection | **In progress** (plan ready) |
+| 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
@@ -50,3 +48,5 @@ A PoC, but as close to a real project as reasonable.
 - O1: static files and CORS preflights crowd the trace list (filter like `/health`); every widget GET needs a CORS
   preflight (`SetPreflightMaxAge`); spec 4.2 still says `deployment.environment` (code: `.name`); comment on the
   `lock (spans)` in `TracingTests`.
+- Stage 3: the missing-token message does not mention an empty value in `.env`; every non-dev env must pass `apiHost` too
+  (could set `Host` only when defined); the `npm test` comment in `development.md` omits the skip flag.

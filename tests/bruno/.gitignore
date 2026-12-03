@@ -1,5 +1,6 @@
 node_modules/
-.env
+.env*
+!.env.example
 results*.xml
 results*.json
 results*.html

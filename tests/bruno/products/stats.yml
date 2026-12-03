@@ -12,13 +12,22 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        // The flag's state belongs to the env under test: both answers are valid.
-        test("is 200, or 404 when the ProductStats flag is off", function () {
-          expect(res.getStatus()).to.be.oneOf([200, 404]);
+        // The flag's state belongs to the env under test: "get features" asks the env and the answer must match.
+        // The variable is used once, so a later single request cannot rely on a stale value from another env.
+        const flag = bru.getVar("productStats");
+        bru.deleteVar("productStats");
+        const expected = flag === undefined ? [200, 404] : [flag ? 200 : 404];
+
+        test("matches the ProductStats flag (200 on, 404 off)", function () {
+          expect(res.getStatus()).to.be.oneOf(expected);
         });
 
         if (res.getStatus() === 200) {
           test("counts at least the seeded products", function () {
             expect(res.getBody().count).to.be.at.least(5);
+          });
+        } else {
+          test("a 404 comes from the API, not the proxy", function () {
+            expect(res.getBody().status).to.equal(404);
           });
         }

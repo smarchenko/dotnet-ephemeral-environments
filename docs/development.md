@@ -436,10 +436,10 @@ npm test                               # bru run --env dev
 | `health` | live, ready | 200, `Healthy` |
 | `features` | get features | 200, `productStats` is a boolean |
 | `products` | list, get seeded | the five seeded products by id, name and price |
-| `products` | get unknown, get not a guid | 404 |
+| `products` | get unknown, get not a guid | the API's 404 (`status` in the body, so a wrong host does not pass) |
 | `products` | create valid, get created | 201 with `Location`; the new product reads back (its id travels in the runtime variable `createdId`, so run them in order) |
 | `products` | create invalid | 400 with errors for `Name` and `Price` |
-| `products` | stats | 200 (`count` >= 5) or 404: both pass, the flag state belongs to the env |
+| `products` | stats | matches `productStats` from `get features`: on -> 200 (`count` >= 5), off -> 404; run alone it accepts either |
 
 **Only point it at a disposable env.** `create valid` writes: every run leaves one `Bruno smoke ...` product behind. For the
 same reason no check expects exactly five products, so runs can be repeated on the same env. Never run the collection
@@ -447,14 +447,14 @@ against a shared env; `./deploy/db-reset.ps1 -Env <env>` brings an env back to t
 
 - **In the Bruno app:** *Open Collection* -> `tests/bruno`, pick the environment `dev` (the env's containers) or `ide` (the API
   you run from the IDE or `dotnet run`, `http://localhost:5136`), send a request or run the folder.
-- **API from the IDE:** `npx bru run --env ide`. Docker is not needed for Bruno itself: the CLI runs on your machine and calls any URL.
+- **API from the IDE:** `npx bru run --env ide --reporter-skip-headers X-QA-Token`. Docker is not needed for Bruno itself: the CLI runs on your machine and calls any URL.
 - **Another env:** the collection has no URLs of its own, only variables. The `dev` env file sets `baseUrl` and `apiHost`; for
-  another env pass both: `npx bru run --env dev --env-var baseUrl=<url to connect to> --env-var apiHost=<host name of the API>`.
+  another env pass both: `npm test -- --env-var baseUrl=<url to connect to> --env-var apiHost=<host name of the API>`.
   Do not add an environment file per preview: a preview's URL is an argument of the run.
 - **Why `127.0.0.1` and a `Host` header (container envs only):** Node (so the Bruno CLI) cannot resolve `*.localhost` on Windows,
   while the browser and `curl.exe` can. The `ide` env needs neither (`localhost` resolves). The `dev` file connects to `127.0.0.1:8080` and the collection sets the `Host` header to `apiHost`, so Traefik
   routes it as it would `dev-api.localhost:8080`. With real DNS (a server) `baseUrl` and `apiHost` name the same host.
-- **Reports:** `npm test -- --reporter-junit results.xml` for a CI test report (`results*.xml`, `.json`, `.html` are git-ignored).
+- **Reports:** `npm test -- --reporter-junit results.xml` for a CI test report (only `results*.xml`, `results*.json` and `results*.html` are git-ignored: name reports `results*`).
 - `npm audit` reports findings in the CLI's dependencies; it is a dev tool (`npm audit --omit=dev` is clean) and does not ship.
 
 ### Secrets
@@ -470,15 +470,19 @@ is why the test rejects `{{` and not only an empty value.)
 | Environment variable of the process | CLI, as `{{process.env.QA_TOKEN}}` | **CI**: from the pipeline's secret store |
 | Bruno's "secret" variable of an environment | app only: the value is kept on your machine, not in the files, so the CLI does not see it | not used here |
 
+- Bruno reads only `tests/bruno/.env` (the name and place are fixed). Every `.env*` file there except `.env.example` is
+  git-ignored.
 - `.env` **wins over** a real environment variable of the same name. If `$env:QA_TOKEN` seems ignored, look for `.env`.
 - `--env-var QA_TOKEN=...` does not reach `{{process.env.QA_TOKEN}}` (it only defines `{{QA_TOKEN}}`), and a value on the
   command line ends up in shell history and process lists.
 - In a pipeline (generic, not wired yet; the secret syntax is GitHub Actions'):
 
   ```yaml
-  - run: npm ci && npm test -- --reporter-junit results.xml
+  - run: npm ci && npm test -- --env-var "baseUrl=$API_URL" --env-var "apiHost=$API_HOST" --reporter-junit results.xml
     working-directory: tests/bruno
     env:
+      API_URL: https://api.pr-123.example.com    # the env under test; without these the run targets the local `dev`
+      API_HOST: api.pr-123.example.com
       QA_TOKEN: ${{ secrets.QA_TOKEN }}
   ```
 

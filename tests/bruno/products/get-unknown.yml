@@ -13,3 +13,7 @@ runtime:
     - expression: res.status
       operator: eq
       value: "404"
+    # The API's own 404 (ProblemDetails), not the proxy's: a wrong host also answers 404.
+    - expression: res.body.status
+      operator: eq
+      value: "404"
