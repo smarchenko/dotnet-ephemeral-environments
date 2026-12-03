@@ -426,11 +426,13 @@ assertions, so the command line run is a test run: a failed assertion or an unre
 ./deploy/deploy.ps1 -Env dev          # the env under test must be running
 cd tests/bruno
 npm ci                                 # once: installs the pinned @usebruno/cli (Node is needed)
+cp .env.example .env                   # once: then put any fake value into QA_TOKEN (see "Secrets" below)
 npm test                               # bru run --env dev
 ```
 
 | Folder | Requests | Checks |
 |---|---|---|
+| `auth` | qa token present | `QA_TOKEN` is provided (see "Secrets" below) |
 | `health` | live, ready | 200, `Healthy` |
 | `features` | get features | 200, `productStats` is a boolean |
 | `products` | list, get seeded | the five seeded products by id, name and price |
@@ -452,8 +454,37 @@ against a shared env; `./deploy/db-reset.ps1 -Env <env>` brings an env back to t
 - **Why `127.0.0.1` and a `Host` header (container envs only):** Node (so the Bruno CLI) cannot resolve `*.localhost` on Windows,
   while the browser and `curl.exe` can. The `ide` env needs neither (`localhost` resolves). The `dev` file connects to `127.0.0.1:8080` and the collection sets the `Host` header to `apiHost`, so Traefik
   routes it as it would `dev-api.localhost:8080`. With real DNS (a server) `baseUrl` and `apiHost` name the same host.
-- **Reports:** `npx bru run --env dev --reporter-junit results.xml` (git-ignored) for a CI test report.
+- **Reports:** `npm test -- --reporter-junit results.xml` for a CI test report (`results*.xml`, `.json`, `.html` are git-ignored).
 - `npm audit` reports findings in the CLI's dependencies; it is a dev tool (`npm audit --omit=dev` is clean) and does not ship.
+
+### Secrets
+
+Every request sends `X-QA-Token: {{process.env.QA_TOKEN}}`. The API ignores it today: it stands in for the real
+credential a server env will need (stage 6a). `auth/qa token present` fails and names the variable when it is missing, so
+a forgotten secret is a red run, not a silent one. (Without the variable Bruno sends the placeholder text itself, which
+is why the test rejects `{{` and not only an empty value.)
+
+| Where the value lives | Works with | Use it for |
+|---|---|---|
+| `tests/bruno/.env` (git-ignored, copied from `.env.example`) | CLI and app, as `{{process.env.QA_TOKEN}}` | **local runs** |
+| Environment variable of the process | CLI, as `{{process.env.QA_TOKEN}}` | **CI**: from the pipeline's secret store |
+| Bruno's "secret" variable of an environment | app only: the value is kept on your machine, not in the files, so the CLI does not see it | not used here |
+
+- `.env` **wins over** a real environment variable of the same name. If `$env:QA_TOKEN` seems ignored, look for `.env`.
+- `--env-var QA_TOKEN=...` does not reach `{{process.env.QA_TOKEN}}` (it only defines `{{QA_TOKEN}}`), and a value on the
+  command line ends up in shell history and process lists.
+- In a pipeline (generic, not wired yet; the secret syntax is GitHub Actions'):
+
+  ```yaml
+  - run: npm ci && npm test -- --reporter-junit results.xml
+    working-directory: tests/bruno
+    env:
+      QA_TOKEN: ${{ secrets.QA_TOKEN }}
+  ```
+
+- **Reports can leak the token.** JUnit and the console do not contain it, but the JSON and HTML reports include request
+  headers (HTML base64-encoded, so a text search finds nothing); only values from `.env` are masked. `npm test` therefore
+  passes `--reporter-skip-headers X-QA-Token`; keep that flag if you call `bru run` yourself and write a report.
 
 ## Code quality
 

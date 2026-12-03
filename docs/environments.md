@@ -411,6 +411,7 @@ the Web and shows the failed call.
 ## Check an env with the Bruno collection
 
 `cd tests/bruno; npm ci; npm test` runs the API checks against `dev`; for another env pass `--env-var baseUrl=... --env-var apiHost=...`.
+The run needs `QA_TOKEN` (any fake value in `tests/bruno/.env`), otherwise it is red.
 Details: [development.md](development.md#api-tests-with-bruno).
 
 ## Resilience experiments

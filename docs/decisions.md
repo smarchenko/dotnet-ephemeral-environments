@@ -70,6 +70,14 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Chaos switch (2026-12-01): runtime `/chaos` endpoint in the API, on in every env (no auth: secured in 6a).
   Experiments and lessons: [resilience.md](resilience.md).
 
+## Bruno collection (stage 3)
+
+- Format and CLI (2026-12-02): OpenCollection YAML in `tests/bruno`, `@usebruno/cli` pinned in its `package.json`; no
+  environment file per preview (a preview's URL is a run argument: `--env-var baseUrl=... --env-var apiHost=...`).
+- `*.localhost` (2026-12-02): Node cannot resolve it on Windows, so env `dev` connects to `127.0.0.1` and sends `Host`.
+- Secrets (2026-12-03): read from `process.env` (git-ignored `.env` locally, the pipeline's secret as an environment
+  variable in CI), not Bruno's secret variables (the CLI cannot see them); reports skip the token header.
+
 ## Migration safety (stage 4a)
 
 - Expand/contract (2026-11-11): a .NET tool inspects the new migrations' EF operations against `main`; contract

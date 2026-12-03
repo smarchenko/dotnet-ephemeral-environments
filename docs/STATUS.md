@@ -14,7 +14,8 @@ A PoC, but as close to a real project as reasonable.
 - **Stage 3 (Bruno)**, inline: [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md),
   [plan](superpowers/plans/2026-12-02-stage-3-bruno.md), ledger `.superpowers/sdd/2026-12-02-stage-3-bruno/`.
 - Task 1 committed (e4ad009); the `Host` header works for env `dev` in the Bruno app too (user check, 2026-12-03).
-- Task 2 (product requests) reviewed, the user is testing it; awaiting commit. Next: Task 3 (the secret example).
+- Task 2 committed (1c13577). Task 3 (the secret example) done in the working tree, awaiting review/commit; the final
+  review of stage 3 is not run yet (the user decides); then stage 3 is Done.
 
 ## Roadmap
 

@@ -5,3 +5,5 @@ request:
   headers:
     - name: Host
       value: "{{apiHost}}"
+    - name: X-QA-Token
+      value: "{{process.env.QA_TOKEN}}"

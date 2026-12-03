@@ -1,0 +1,21 @@
+info:
+  name: qa token present
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/health/live"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Without the variable Bruno sends the placeholder text itself, so "not empty" is not enough.
+        // The messages never include the value: it would end up in the console and in reports.
+        test("QA_TOKEN is provided", function () {
+          const token = req.getHeader("X-QA-Token") || "";
+          const provided = token.trim() !== "" && !token.includes("{{");
+          expect(provided, "QA_TOKEN is not set: copy tests/bruno/.env.example to .env, or set the environment variable").to.equal(true);
+        });
