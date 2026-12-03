@@ -490,6 +490,36 @@ is why the test rejects `{{` and not only an empty value.)
   headers (HTML base64-encoded, so a text search finds nothing); only values from `.env` are masked. `npm test` therefore
   passes `--reporter-skip-headers X-QA-Token`; keep that flag if you call `bru run` yourself and write a report.
 
+## CI and pull requests
+
+One change = one branch = one pull request (also each release step of a schema change, stage 4a):
+
+```powershell
+git switch -c feature/<name>          # from an up-to-date master
+# ... work, commit ...
+git push -u github feature/<name>
+gh pr create --base master            # or the "Compare & pull request" button on GitHub
+# merge after the checks are green, then: git switch master; git pull
+```
+
+`.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `build-test` on
+`ubuntu-latest`: `dotnet build -c Release` (warnings are errors) and `dotnet test` (Testcontainers starts PostgreSQL on
+the runner). Nothing is deployed. Run the same locally:
+
+```powershell
+dotnet build EphemeralEnvs.slnx -c Release
+dotnet test EphemeralEnvs.slnx -c Release --no-build
+```
+
+- A failed run: open it from the PR, or `gh run view --log-failed`.
+- Not in CI yet: format check, Pester script tests, Bruno, coverage (stages 4a part 2 and 5a).
+- **Green does not mean safe to release**: the job knows nothing about the version already running (stage 4a shows this).
+
+**Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
+Rulesets -> New branch ruleset**; enforcement **Active**; target **Include default branch**; turn on **Require a pull
+request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the check `build-test`.
+Leave the bypass list empty, otherwise you can still push straight to `master`.
+
 ## Code quality
 
 The rules live in `Directory.Build.props` and `.editorconfig` and are enforced **at build time**:
