@@ -23,6 +23,7 @@ Projects, layers and the rules the architecture tests enforce. The overall desig
 | `tests/EphemeralEnvs.ArchitectureTests` | Architecture rules (layers, CQRS, domain, contracts), no Docker |
 | `tests/EphemeralEnvs.Web.Tests` | Web tests (in-memory Web, API replaced by a stub), no Docker |
 | `tests/deploy/` | Pester tests of the deploy module, no Docker |
+| `.github/workflows/` | CI of pull requests and `master`, see [development.md](development.md#ci-and-pull-requests) |
 | `tests/bruno/` | Bruno collection (YAML) + pinned CLI: black-box checks of a deployed env, see [development.md](development.md#api-tests-with-bruno) |
 | `src/*/Dockerfile` | Images of Api, Web and `migrator` (DbTool) (build context = repo root) |
 | `deploy/*.ps1`, `deploy/lib/`, `deploy/platform/`, `deploy/env/` | Envs, including the developer's `dev` env: scripts, their module (`EphemeralEnvs.Deploy.psm1`), platform compose (Traefik + shared Postgres), per-env compose (migrate → seed → api → web). See [environments.md](environments.md) |

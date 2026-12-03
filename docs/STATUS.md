@@ -14,8 +14,10 @@ A PoC, but as close to a real project as reasonable.
 - **Stage 3 (Bruno) closed** (2026-12-03): [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md), how to use:
   [development.md](development.md#api-tests-with-bruno). Committed (e657e52).
 - **Stage 4a (migration safety)**, includes minimal CI and 4c: [spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md)
-  approved (2026-12-03). [Plan part 1](superpowers/plans/2026-12-03-stage-4a-part1-migration-safety.md)
-  (CI, paging, `prod`, breaking rename) awaits the user's review; part 2 is written after it.
+  approved (2026-12-03). [Plan part 1](superpowers/plans/2026-12-03-stage-4a-part1-migration-safety.md), inline.
+- Task 1 (minimal CI) committed on `feature/add-minimal-ci` (7b0256e); the user pushes, opens the PR, protects
+  `master`, merges. GitHub issue [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say
+  `Part of #1`). Next: Task 2 (keyset paging).
 
 ## Roadmap
 

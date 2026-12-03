@@ -1,0 +1,26 @@
+# Checks of a pull request and of master. No deploy from here. Docs: docs/development.md#ci-and-pull-requests
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  # The job name is the required status check in the branch protection of master: renaming it breaks that rule.
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build (warnings are errors)
+        run: dotnet build EphemeralEnvs.slnx -c Release
+      # Testcontainers starts PostgreSQL on the runner's Docker.
+      - name: Test
+        run: dotnet test EphemeralEnvs.slnx -c Release --no-build
