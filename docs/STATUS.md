@@ -15,8 +15,9 @@ A PoC, but as close to a real project as reasonable.
   [development.md](development.md#api-tests-with-bruno). Committed (e657e52).
 - **Stage 4a (migration safety)**, includes minimal CI and 4c: [spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md)
   approved (2026-12-03). [Plan part 1](superpowers/plans/2026-12-03-stage-4a-part1-migration-safety.md), inline.
-- Task 1 (minimal CI) in the working tree on `feature/add-minimal-ci`, awaiting review/commit/push/PR; the GitHub issue
-  is drafted, not created yet. Next: Task 2 (keyset paging).
+- Task 1 (minimal CI) committed on `feature/add-minimal-ci` (7b0256e); the user pushes, opens the PR, protects
+  `master`, merges. GitHub issue [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say
+  `Part of #1`). Next: Task 2 (keyset paging).
 
 ## Roadmap
 
