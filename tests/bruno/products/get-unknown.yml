@@ -1,0 +1,15 @@
+info:
+  name: get unknown
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{baseUrl}}/products/0196a000-0000-7000-8000-ffffffffffff"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

@@ -1,0 +1,26 @@
+info:
+  name: create invalid
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/products"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "  ",
+        "price": 0
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.errors.Name
+      operator: isArray
+    - expression: res.body.errors.Price
+      operator: isArray

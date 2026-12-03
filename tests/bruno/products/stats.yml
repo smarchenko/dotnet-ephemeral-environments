@@ -1,0 +1,24 @@
+info:
+  name: stats
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/products/stats"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // The flag's state belongs to the env under test: both answers are valid.
+        test("is 200, or 404 when the ProductStats flag is off", function () {
+          expect(res.getStatus()).to.be.oneOf([200, 404]);
+        });
+
+        if (res.getStatus() === 200) {
+          test("counts at least the seeded products", function () {
+            expect(res.getBody().count).to.be.at.least(5);
+          });
+        }

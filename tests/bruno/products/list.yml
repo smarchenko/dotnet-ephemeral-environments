@@ -1,0 +1,36 @@
+info:
+  name: list
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/products"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        // At least the seeded five: runs leave products behind, so never assert the exact count.
+        const seeded = [
+          ["0196a000-0000-7000-8000-000000000001", "Notebook A5", 4.5],
+          ["0196a000-0000-7000-8000-000000000002", "Ballpoint pen", 1.2],
+          ["0196a000-0000-7000-8000-000000000003", "Desk lamp", 34.99],
+          ["0196a000-0000-7000-8000-000000000004", "USB-C cable 1 m", 9.9],
+          ["0196a000-0000-7000-8000-000000000005", "Coffee mug", 12]
+        ];
+
+        test("contains the seeded products", function () {
+          const products = res.getBody();
+          for (const [id, name, price] of seeded) {
+            const product = products.find(p => p.id === id);
+            expect(product, name).to.not.equal(undefined);
+            expect(product.name).to.equal(name);
+            expect(product.price).to.equal(price);
+          }
+        });

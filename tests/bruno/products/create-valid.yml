@@ -1,0 +1,39 @@
+info:
+  name: create valid
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/products"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "{{productName}}",
+        "price": 1.5
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: before-request
+      code: |-
+        // A new name per run; forget the previous id so a failed create cannot pass on a stale one.
+        bru.setVar("productName", `Bruno smoke ${Date.now().toString(36)}`);
+        bru.deleteVar("createdId");
+    - type: after-response
+      code: |-
+        // Runtime variable (not written to the collection files); read by "get created".
+        if (res.getStatus() === 201) {
+          bru.setVar("createdId", res.getHeader("location").split("/").pop());
+        }
+    - type: tests
+      code: |-
+        test("Location points at the new product", function () {
+          expect(res.getHeader("location")).to.match(/\/products\/[0-9a-f-]{36}$/i);
+        });

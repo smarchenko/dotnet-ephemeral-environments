@@ -429,6 +429,20 @@ npm ci                                 # once: installs the pinned @usebruno/cli
 npm test                               # bru run --env dev
 ```
 
+| Folder | Requests | Checks |
+|---|---|---|
+| `health` | live, ready | 200, `Healthy` |
+| `features` | get features | 200, `productStats` is a boolean |
+| `products` | list, get seeded | the five seeded products by id, name and price |
+| `products` | get unknown, get not a guid | 404 |
+| `products` | create valid, get created | 201 with `Location`; the new product reads back (its id travels in the runtime variable `createdId`, so run them in order) |
+| `products` | create invalid | 400 with errors for `Name` and `Price` |
+| `products` | stats | 200 (`count` >= 5) or 404: both pass, the flag state belongs to the env |
+
+**Only point it at a disposable env.** `create valid` writes: every run leaves one `Bruno smoke ...` product behind. For the
+same reason no check expects exactly five products, so runs can be repeated on the same env. Never run the collection
+against a shared env; `./deploy/db-reset.ps1 -Env <env>` brings an env back to the seeded data.
+
 - **In the Bruno app:** *Open Collection* -> `tests/bruno`, pick the environment `dev` (the env's containers) or `ide` (the API
   you run from the IDE or `dotnet run`, `http://localhost:5136`), send a request or run the folder.
 - **API from the IDE:** `npx bru run --env ide`. Docker is not needed for Bruno itself: the CLI runs on your machine and calls any URL.
