@@ -83,6 +83,10 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Expand/contract (2026-11-11): a .NET tool inspects the new migrations' EF operations against `main`; contract
   (destructive) operations need `[ContractMigration("reason")]` and their own PR (CODEOWNERS on `Migrations/`);
   Squawk on the generated SQL as warnings. Runs as a PR check before the preview deploy.
+- Lived demo (2026-12-03, [spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md)): minimal CI first
+  (pulled from 5a), a long-running local env `prod` (no seed, no `db-reset`, 1,000,000 rows loaded once by hand, product list paged first) breaks on a direct rename, then the checks (EF operations, old version
+  on the new schema, Squawk), then the rename as separate expand/backfill/switch/contract PRs under one GitHub issue.
+  Stage 4c (backfill) is part of this stage.
 - Backfill (2026-11-16): post-deploy data migration as DbTool `backfill <name>` in the migrator image (stage 4c).
 
 ## Open topics

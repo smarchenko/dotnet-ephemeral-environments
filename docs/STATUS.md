@@ -12,8 +12,10 @@ A PoC, but as close to a real project as reasonable.
 ## Now
 
 - **Stage 3 (Bruno) closed** (2026-12-03): [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md), how to use:
-  [development.md](development.md#api-tests-with-bruno). The last fixes await the user's commit.
-- Next: stage 4a (migration safety): brainstorm and spec first ([decisions](decisions.md#migration-safety-stage-4a)).
+  [development.md](development.md#api-tests-with-bruno). Committed (e657e52).
+- **Stage 4a (migration safety)**, includes minimal CI and 4c: [spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md)
+  approved (2026-12-03). [Plan part 1](superpowers/plans/2026-12-03-stage-4a-part1-migration-safety.md)
+  (CI, paging, `prod`, breaking rename) awaits the user's review; part 2 is written after it.
 
 ## Roadmap
 
