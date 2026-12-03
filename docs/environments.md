@@ -408,6 +408,11 @@ container is stopped, a network or CORS error, or the API is unhealthy (Postgres
 takes the API out of rotation within ~5 s and answers 503 itself). Use the Web's page instead: its trace starts at
 the Web and shows the failed call.
 
+## Check an env with the Bruno collection
+
+`cd tests/bruno; npm ci; npm test` runs the API checks against `dev`; for another env pass `--env-var baseUrl=... --env-var apiHost=...`.
+Details: [development.md](development.md#api-tests-with-bruno).
+
 ## Resilience experiments
 
 Flaky, slow and stopped API, a POST under chaos, `db-reset` with EF retries, two API replicas: the chaos switch (`PUT

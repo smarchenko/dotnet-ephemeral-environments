@@ -1,0 +1,6 @@
+name: ide
+variables:
+  - name: baseUrl
+    value: http://localhost:5136
+  - name: apiHost
+    value: localhost:5136

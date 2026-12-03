@@ -416,6 +416,31 @@ pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
 `dotnet test` does not run them. Keep `.ps1`/`.psm1` files **ASCII-only**: Windows PowerShell 5.1 reads BOM-less
 files as cp1252, so a `→` in a string breaks the script.
 
+## API tests with Bruno
+
+`tests/bruno` is a [Bruno](https://www.usebruno.com) collection (OpenCollection YAML) that checks a **deployed** env from the
+outside: health, features, products. It complements the xUnit tests (those run the code in memory). Every request has
+assertions, so the command line run is a test run: a failed assertion or an unreachable env gives a non-zero exit code.
+
+```powershell
+./deploy/deploy.ps1 -Env dev          # the env under test must be running
+cd tests/bruno
+npm ci                                 # once: installs the pinned @usebruno/cli (Node is needed)
+npm test                               # bru run --env dev
+```
+
+- **In the Bruno app:** *Open Collection* -> `tests/bruno`, pick the environment `dev` (the env's containers) or `ide` (the API
+  you run from the IDE or `dotnet run`, `http://localhost:5136`), send a request or run the folder.
+- **API from the IDE:** `npx bru run --env ide`. Docker is not needed for Bruno itself: the CLI runs on your machine and calls any URL.
+- **Another env:** the collection has no URLs of its own, only variables. The `dev` env file sets `baseUrl` and `apiHost`; for
+  another env pass both: `npx bru run --env dev --env-var baseUrl=<url to connect to> --env-var apiHost=<host name of the API>`.
+  Do not add an environment file per preview: a preview's URL is an argument of the run.
+- **Why `127.0.0.1` and a `Host` header (container envs only):** Node (so the Bruno CLI) cannot resolve `*.localhost` on Windows,
+  while the browser and `curl.exe` can. The `ide` env needs neither (`localhost` resolves). The `dev` file connects to `127.0.0.1:8080` and the collection sets the `Host` header to `apiHost`, so Traefik
+  routes it as it would `dev-api.localhost:8080`. With real DNS (a server) `baseUrl` and `apiHost` name the same host.
+- **Reports:** `npx bru run --env dev --reporter-junit results.xml` (git-ignored) for a CI test report.
+- `npm audit` reports findings in the CLI's dependencies; it is a dev tool (`npm audit --omit=dev` is clean) and does not ship.
+
 ## Code quality
 
 The rules live in `Directory.Build.props` and `.editorconfig` and are enforced **at build time**:

@@ -1,0 +1,6 @@
+name: dev
+variables:
+  - name: baseUrl
+    value: http://127.0.0.1:8080
+  - name: apiHost
+    value: dev-api.localhost:8080

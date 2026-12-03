@@ -11,9 +11,10 @@ A PoC, but as close to a real project as reasonable.
 
 ## Now
 
-- **Stage 3 (Bruno)**: [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md) approved,
-  [plan](superpowers/plans/2026-12-02-stage-3-bruno.md) written, waiting for the user's review and the choice of execution
-  method. Next: Task 1 (collection skeleton, CLI, health/features).
+- **Stage 3 (Bruno)**, inline: [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md),
+  [plan](superpowers/plans/2026-12-02-stage-3-bruno.md), ledger `.superpowers/sdd/2026-12-02-stage-3-bruno/`.
+- Task 1 done in the working tree (skeleton, pinned CLI 4.4.0, health + features, docs), awaiting review/commit.
+  Next: Task 2 (product requests), then Task 3 (the secret example).
 
 ## Roadmap
 

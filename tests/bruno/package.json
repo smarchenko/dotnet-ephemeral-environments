@@ -1,0 +1,11 @@
+{
+  "name": "ephemeral-envs-api-tests",
+  "private": true,
+  "description": "Bruno collection: API checks against a deployed env (see docs/development.md)",
+  "scripts": {
+    "test": "bru run --env dev"
+  },
+  "devDependencies": {
+    "@usebruno/cli": "4.4.0"
+  }
+}
