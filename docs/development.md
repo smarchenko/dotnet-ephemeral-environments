@@ -258,6 +258,9 @@ The list is a **keyset iterator**, not numbered pages.
 - Order and seek are on (`created_at`, `id`), compared as one row (`(created_at, id) < (...)`) and backed by the index
   `ix_products_created_at_id`, so a deep page costs the same as the first one (one query), and products added while you
   page do not shift or repeat what you saw. `id` breaks ties of equal `created_at`.
+- One exception, going **newer**: if fewer than a page is left above the cursor (for example one product added while you
+  were reading), you get the full newest page instead. It repeats some of what you just saw; right for a list a person
+  reads, wrong for a client that must process each row exactly once.
 - Why not `page=N` (offset): it repeats rows while products are being added and reads everything it skips.
 - Web and widget: "Newest", "Newer", "Older", straight from the cursors; neither knows how the API pages. The
   server-side page redirects to the newest on a rejected cursor.

@@ -89,6 +89,25 @@ public sealed class ProductPagingTests : IClassFixture<PostgresFixture>, IDispos
         Assert.NotNull(back.OlderCursor);
     }
 
+    // Pages are anchored to positions, so going up after a product was added leaves a rest of one above. The reader
+    // wants "the newest" there: a full page of them, even if it repeats some of what was just read.
+    [Fact]
+    public async Task NewerCursor_ReachingTheTopWithLessThanAPage_ReturnsTheNewestPage()
+    {
+        var ids = await CreateAsync(4);
+        var first = await GetAsync("/products?limit=2");
+        var second = await FollowAsync(first.OlderCursor);
+        var added = (await CreateAsync(1))[0];
+
+        var back = await FollowAsync(second.NewerCursor);
+        var top = await FollowAsync(back.NewerCursor);
+
+        Assert.Equal([ids[3], ids[2]], Ids(back));
+        Assert.Equal([added, ids[3]], Ids(top));
+        Assert.Null(top.NewerCursor);
+        Assert.Equal([ids[2], ids[1]], Ids(await FollowAsync(top.OlderCursor)));
+    }
+
     [Fact]
     public async Task NewProducts_DoNotShiftTheOlderPage()
     {

@@ -11,7 +11,7 @@ namespace EphemeralEnvs.Application.Products;
 /// One page of products, newest first. Without a cursor: the newest <paramref name="Limit"/> (default
 /// <see cref="ProductPaging.DefaultLimit"/>). With a <paramref name="Cursor"/> from a previous page: the page it points
 /// to, in the size it carries. Keyset paging on (CreatedAt, Id): a page costs the same however deep it is, and
-/// products added meanwhile do not shift it.
+/// products added meanwhile do not shift it. Exception: going newer past the top gives the newest page, full.
 /// </summary>
 public sealed record GetProductsQuery(int? Limit = null, string? Cursor = null);
 
@@ -49,6 +49,13 @@ internal sealed class GetProductsHandler(IReadDb db) : IQueryHandler<GetProducts
             .Take(limit + 1)
             .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.CreatedAt))
             .ToListAsync(cancellationToken);
+
+        // Reading upwards reached the top with less than a page: the reader wants the newest ones, so give a full page of
+        // them (it repeats some of the page just left), not the rest of one or two added since.
+        if (upwards && rows.Count < limit)
+        {
+            return await HandleAsync(new GetProductsQuery(limit), cancellationToken);
+        }
 
         var more = rows.Count > limit;
         var page = rows.Take(limit).ToArray();

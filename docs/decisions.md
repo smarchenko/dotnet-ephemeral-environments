@@ -82,7 +82,7 @@ Decisions that still hold, one line each, with the date they were made. Details 
 
 - Paging (2026-12-04): keyset iterator on (`created_at`, `id`). `GET /products` returns
   `{ items, newerCursor, olderCursor }` (cursor `null` = nothing there); the opaque cursor carries direction, position and
-  page size; `limit` only on the first request. All paging logic is in the API (it reads limit + 1, no `COUNT`). Breaking
+  page size; `limit` only on the first request. Going newer with less than a page above returns the full newest page. All paging logic is in the API (it reads limit + 1, no `COUNT`). Breaking
   change of the array response, made while there is no `prod` and all clients are ours. The Web's heading no longer counts.
 
 ## Dependencies

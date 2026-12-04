@@ -64,6 +64,8 @@ running now (and the one we may roll back to) will do with the new schema.
   `{ "items": [...], "newerCursor": null, "olderCursor": "..." }`; every further request sends only `?cursor=...`.
 - A cursor is an opaque string carrying all it needs: direction, position (`created_at`, `id`) and page size. `null` =
   nothing in that direction. An unreadable cursor, a bad limit, or `limit` together with `cursor` -> 400.
+- Going newer with less than a page above the cursor returns the full newest page (some rows repeat) instead of the
+  short rest.
 - All paging logic is in the API: it reads one row more than the page (no `COUNT`), clients only pass cursors back.
 - This **changes the response** from an array to an object: a breaking change, made now, while there is no `prod` and all
   clients (Web, widget, Bruno, tests) are in this repo. (Changed 2026-12-04 from "plain product id, array response".)
