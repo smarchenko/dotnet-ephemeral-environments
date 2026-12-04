@@ -9,11 +9,15 @@
     <Project Path="src/EphemeralEnvs.ServiceDefaults/EphemeralEnvs.ServiceDefaults.csproj" />
     <Project Path="src/EphemeralEnvs.Web/EphemeralEnvs.Web.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/EphemeralEnvs.MigrationCheck/EphemeralEnvs.MigrationCheck.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EphemeralEnvs.Api.Tests/EphemeralEnvs.Api.Tests.csproj" />
     <Project Path="tests/EphemeralEnvs.ArchitectureTests/EphemeralEnvs.ArchitectureTests.csproj" />
     <Project Path="tests/EphemeralEnvs.DbTool.Tests/EphemeralEnvs.DbTool.Tests.csproj" />
     <Project Path="tests/EphemeralEnvs.Domain.Tests/EphemeralEnvs.Domain.Tests.csproj" />
+    <Project Path="tests/EphemeralEnvs.MigrationCheck.Tests/EphemeralEnvs.MigrationCheck.Tests.csproj" />
     <Project Path="tests/EphemeralEnvs.Web.Tests/EphemeralEnvs.Web.Tests.csproj" />
   </Folder>
 </Solution>

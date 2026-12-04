@@ -9,6 +9,7 @@
 .superpowers/
 .ee/
 tests/
+tools/
 docs/
 deploy/
 **/*.user

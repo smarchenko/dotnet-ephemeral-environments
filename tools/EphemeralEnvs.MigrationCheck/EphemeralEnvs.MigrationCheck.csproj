@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- PR check `migration-safety` (stage 4a): reads the EF operations of the migrations a branch adds.
+       Not shipped: it runs on a developer's machine and in CI. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EphemeralEnvs.MigrationCheck.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The migrations under test are the ones compiled from this checkout. -->
+    <ProjectReference Include="..\..\src\EphemeralEnvs.Data\EphemeralEnvs.Data.csproj" />
+  </ItemGroup>
+
+</Project>
