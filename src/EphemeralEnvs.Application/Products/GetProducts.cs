@@ -47,7 +47,7 @@ internal sealed class GetProductsHandler(IReadDb db) : IQueryHandler<GetProducts
         // One more than the page: it only says that there is more in the direction of reading (no COUNT query).
         var rows = await ordered
             .Take(limit + 1)
-            .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.CreatedAt))
+            .Select(p => new ProductDto(p.Id, p.Title, p.Price, p.CreatedAt))
             .ToListAsync(cancellationToken);
 
         // Reading upwards reached the top with less than a page: the reader wants the newest ones, so give a full page of
