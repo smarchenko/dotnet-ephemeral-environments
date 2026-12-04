@@ -1,15 +1,30 @@
 # dotnet-ephemeral-environments
 
-Branch-based deployment PoC: ephemeral preview environments per pull request for a .NET app.
+A .NET playground for practising how a team ships software safely, built in small stages.
 
-A proof of concept for **per-branch preview environments**: QA tests a feature directly from its
-branch / pull request in its own environment (Web + API + its own PostgreSQL database), instead of
-merging into shared dev/test/uat branches. The environment is created when a PR is opened, updated on
-every push and destroyed when the PR is closed.
+The goal is **per-branch preview environments**: QA tests a feature directly from its pull request, in its own
+environment (Web + API + its own PostgreSQL database), instead of merging into shared dev/test/uat branches. On the way
+there the repository collects what shipping safely needs. It is a proof of concept, kept as close to a real project as
+reasonable.
 
-The PoC is built in small stages: see the design spec
-[`docs/superpowers/specs/2026-11-11-branch-deployment-design.md`](docs/superpowers/specs/2026-11-11-branch-deployment-design.md)
-and the current progress in [`docs/STATUS.md`](docs/STATUS.md).
+## What is here
+
+| Topic | What you can see | Read |
+|---|---|---|
+| Environments per branch | One command deploys a branch as its own env with its own database, behind Traefik; list, reset, destroy. **Locally and by hand** | [environments.md](docs/environments.md) |
+| Safe schema changes | Two required PR checks that stop a migration the running version would not survive; a production-like env with a million rows, load and a deploy pause; what happened when a column was simply renamed. The safe rename (expand/contract) is in progress | [migrations.md](docs/migrations.md) |
+| Observability | OpenTelemetry traces, logs and metrics of every env in the Aspire Dashboard; a trace id next to error messages | [environments.md](docs/environments.md#telemetry-traces-logs-metrics) |
+| Resilience | Timeouts, retries, circuit breaker, database retries; a chaos switch and six experiments with measured results | [resilience.md](docs/resilience.md) |
+| Releasing | Feature flags per env; keyset paging with an opaque cursor | [flags](docs/environments.md#feature-flags), [paging](docs/development.md#product-list-paging) |
+| Testing and CI | xUnit with Testcontainers, architecture tests, a Bruno collection against a deployed env, GitHub Actions on every PR | [development.md](docs/development.md#tests) |
+
+The app itself is deliberately small: a product list with an ASP.NET Core MVC Web, a JS widget, a Web API (CQRS,
+EF Core) and PostgreSQL.
+
+## Not there yet
+
+Environments created and destroyed automatically from GitHub pull requests, a server to run them on, security scanning,
+Kubernetes, Azure DevOps. The roadmap and the current step are in [docs/STATUS.md](docs/STATUS.md).
 
 ## Prerequisites
 
@@ -22,8 +37,9 @@ and the current progress in [`docs/STATUS.md`](docs/STATUS.md).
   docker info --format '{{.OSType}}'   # must print: linux
   ```
 
+- **PowerShell 7.2+** for the scripts (`winget install Microsoft.PowerShell`, run them from `pwsh`)
 - Local .NET tools (`dotnet-ef`): `dotnet tool restore`
-- For the scripts (`deploy/*.ps1`): **PowerShell 7.2+** (`winget install Microsoft.PowerShell`, run them from `pwsh`)
+- **Node.js 24** for the Bruno collection and the `old-version-compat` check
 
 ## Quick start
 
@@ -51,7 +67,7 @@ Several environments side by side, one per branch:
 ```powershell
 ./deploy/deploy.ps1                       # the current branch as on disk -> http://<branch>.localhost:8080
 ./deploy/deploy.ps1 -Branch <other>       # another branch, your checkout untouched
-./deploy/deploy.ps1 -Flags ProductStats    # feature flags for this env (see Feature flags)
+./deploy/deploy.ps1 -Flags ProductStats    # feature flags for this env
 ./deploy/list.ps1                         # what runs where
 ./deploy/destroy.ps1 -Env <env>           # remove an env with its database
 ```
@@ -60,11 +76,10 @@ Several environments side by side, one per branch:
 
 | Document | What's inside |
 |---|---|
-| [docs/environments.md](docs/environments.md) | Envs: the `dev` env and step-by-step checks, the production env `prod` (data, load, pause), platform, `deploy` modes, feature flags (`-Flags`), env names, images, `list`/`destroy`/`db-*`, demo data, the Data Protection scale experiment, troubleshooting |
-| [docs/development.md](docs/development.md) | Development workflow (IDE + `dev` env, nothing to publish), API tests with Bruno (`tests/bruno`), CI and pull requests, IDE database connection, changing the model and migrations, adding demo data, running API/Web from the IDE and their configuration, feature flags (add, run with a flag, retire), tests, code quality |
-| [docs/migrations.md](docs/migrations.md) | Schema changes (stage 4a): the migration checks, what happened to the production env `prod`, measurements |
-| [docs/resilience.md](docs/resilience.md) | Resilience (stage R1): timeouts, retries and circuit breaker of the Web's calls, EF retries, the chaos switch, six experiments with measured results, lessons |
-| [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests, feature flag rules |
-| [docs/STATUS.md](docs/STATUS.md) | Current stage, next step, roadmap status |
-| [docs/decisions.md](docs/decisions.md) | Decisions that still hold |
-| [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (overall + per stage) |
+| [docs/environments.md](docs/environments.md) | Running envs: `dev`, `prod`, platform, deploy and `db-*` scripts, flags, telemetry, troubleshooting |
+| [docs/development.md](docs/development.md) | Workflow in the IDE, database and migrations, paging, flags, tests, Bruno, CI and pull requests, code quality |
+| [docs/migrations.md](docs/migrations.md) | Schema changes: the PR checks, what happened to `prod`, measurements |
+| [docs/resilience.md](docs/resilience.md) | Resilience: the pipeline, the chaos switch, experiments and lessons |
+| [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests |
+| [docs/STATUS.md](docs/STATUS.md), [docs/decisions.md](docs/decisions.md) | Current step and roadmap; decisions that still hold |
+| [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs, starting with the [overall design](docs/superpowers/specs/2026-11-11-branch-deployment-design.md) |
