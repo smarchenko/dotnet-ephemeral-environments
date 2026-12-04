@@ -12,10 +12,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [string] $Env
+    [string] $Env,
+
+    # Required for a production env (prod, production).
+    [switch] $Force
 )
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv { Invoke-EnvDestroy -Env $Env }
+Use-DockerEnv { Invoke-EnvDestroy -Env $Env -Force:$Force }

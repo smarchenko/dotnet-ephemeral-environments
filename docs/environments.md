@@ -11,6 +11,7 @@ Day-to-day development uses the same mechanism: your own env is called `dev` (se
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [The dev env](#the-dev-env)
+- [The production env `prod`](#the-production-env-prod)
 - [Platform](#platform)
 - [Deploy](#deploy)
 - [Env names](#env-names)
@@ -114,6 +115,47 @@ Docker:   dev.localhost:8080 -> dev-api.localhost  --+
 
 9. Telemetry: the trace id from step 8's message opens its trace in <http://localhost:18888> (see
    [Find a failed request](#find-a-failed-request)); a normal page load shows Web → API → Postgres in one trace.
+
+## The production env `prod`
+
+A long-running env that plays production (stage 4a). The names `prod` and `production` are treated as production by the
+scripts:
+
+| Command | On a production env |
+|---|---|
+| `deploy.ps1`, `db-update.ps1` | migrations as usual, **no seed** |
+| `db-update.ps1 -Restore`, `db-reset.ps1` | **refused**: production data is repaired forward, never recreated |
+| `destroy.ps1` | needs `-Force` |
+| Bruno collection | **never run it against `prod`**: it writes |
+
+Deploy it from an up-to-date `master` (the env belongs to the branch that deployed it):
+
+```powershell
+git switch master; git pull
+./deploy/deploy.ps1 -Env prod
+```
+
+**Data**, once, after the first deploy (1,000,000 products; add `-v count=100000` for fewer; a second run inserts
+nothing):
+
+```powershell
+$env:DOCKER_CONTEXT = 'desktop-linux'
+Get-Content -Raw deploy/prod-data.sql |
+    docker compose -p ee-platform -f deploy/platform/compose.yml exec -T postgres psql -U postgres -d ee_prod -v ON_ERROR_STOP=1
+```
+
+**Load**, in a second terminal: creates a product, reads it back and reads the first page, every 500 ms; prints each
+failed call and the totals every 10 s. Ctrl+C stops. It writes, so the table grows.
+
+```powershell
+./deploy/load.ps1 -Env prod
+```
+
+**See old code on the new schema:** `./deploy/deploy.ps1 -Env prod -PauseAfterMigrate` stops after the migrations while
+the previous version still serves, which is what a rolling update does in real production. Watch the load output and the
+telemetry dashboard (<http://localhost:18888>), then press Enter to roll out the new version. Ctrl+C at the prompt
+leaves the env like that: new schema, previous version. What a deploy breaks on its own, without any schema change, is
+in [migrations.md](migrations.md#baseline-what-a-deploy-does-by-itself-2026-12-04).
 
 ## Platform
 

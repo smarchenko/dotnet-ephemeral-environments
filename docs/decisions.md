@@ -85,6 +85,12 @@ Decisions that still hold, one line each, with the date they were made. Details 
   page size; `limit` only on the first request. Going newer with less than a page above returns the full newest page. All paging logic is in the API (it reads limit + 1, no `COUNT`). Breaking
   change of the array response, made while there is no `prod` and all clients are ours. The Web's heading no longer counts.
 
+## Production env
+
+- (2026-12-04) `prod` / `production` are production names for the scripts: no seed, no `db-reset` or `-Restore`,
+  `destroy` needs `-Force`. Data by `deploy/prod-data.sql` (by hand), traffic by `deploy/load.ps1`,
+  `deploy.ps1 -PauseAfterMigrate` holds old code on the new schema.
+
 ## Dependencies
 
 - Dependabot (2026-12-03): security updates stay on; their job fails for `tests/bruno` because `@usebruno/cli` (latest,
