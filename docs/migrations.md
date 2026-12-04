@@ -32,3 +32,31 @@ database error in its logs and in the telemetry dashboard.
 | `OFFSET 900000` | 92 ms | reads 900,051 rows |
 
 Loading the million rows took 4.3 s; the table with its indexes is 180 MB.
+
+### The rename that passed CI and broke `prod` (2026-12-04, PR #5)
+
+**The change:** `products.name` -> `title`, the domain property with it; the API contract unchanged. The migration is one
+`RenameColumn`: fast, no data touched.
+
+**What every check said:** CI green, 247 tests. The only thing that noticed the old column name was a test with raw SQL,
+updated in passing. Tests build the database and the code from the **same** commit, so they cannot see the problem.
+
+**What `prod` did** (`deploy.ps1 -Env prod -PauseAfterMigrate` under `load.ps1`), while paused, old code on the new
+schema:
+
+- 300+ failed calls, and they would not stop until the new version was rolled out;
+- the Web showed that the API has problems;
+- **`/health/ready` stayed green**: it only checks that the database answers, so the proxy kept sending traffic.
+
+**Why rolling the code back would not help** (reasoned, not tried): deploying the previous commit runs the *previous*
+migration bundle, which does not know the rename and so never runs its `Down`. The old code would meet the new column
+again. `Down` can only be run by the new bundle, by hand
+(`efbundle <the migration to go back to> --connection ...`): lossless for a rename, destructive for many other changes,
+and it opens the same window in reverse. Production rolls **forward**.
+
+**The repair** is a new migration, `RenameProductTitleToName`, with the code back to `Name`. The applied migration stays:
+removing its files (what `git revert` of the whole commit would do) would leave `prod`'s history table naming a
+migration the code no longer has. The repair is itself a breaking change for the version running at that moment.
+
+**The lesson:** while a release is rolling out (and after a rollback) two versions of the code share one schema. Every
+schema change has to leave the **previous** version working; "all tests pass" says nothing about that.

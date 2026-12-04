@@ -20,8 +20,9 @@ A PoC, but as close to a real project as reasonable.
   failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
 - Task 2 done: PR #3 merged.
 - Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
-- Task 4 (the breaking rename): code and migration in the working tree on `feature/rename-name-to-title`, tests green;
-  next the user: commit, PR, merge, then deploy `prod` with `-PauseAfterMigrate` under load (guided).
+- Task 4: rename (PR #5) broke `prod` as expected, written up in [migrations.md](migrations.md). Repair (new migration
+  back to `name`) in the working tree on `feature/revert-title-to-name`; the user: commit, PR, merge, deploy `prod`.
+  Then write plan part 2 (checks, expand/contract, Squawk).
 
 ## Roadmap
 
