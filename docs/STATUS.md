@@ -22,8 +22,9 @@ A PoC, but as close to a real project as reasonable.
 - Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
 - Task 4 done: rename (PR #5) broke `prod`, repair (PR #6) merged and deployed; written up in
   [migrations.md](migrations.md). Part 1 of stage 4a is complete.
-- Part 1 done (PRs #2-#7). [Plan part 2](superpowers/plans/2026-12-04-stage-4a-part2-expand-contract.md) (Tasks 5-12:
-  the two CI checks, expand, backfill, switch, stop writing, contract, Squawk) awaits the user's review.
+- Part 1 done (PRs #2-#7). [Plan part 2](superpowers/plans/2026-12-04-stage-4a-part2-expand-contract.md), inline.
+- Task 5 (`migration-safety`) in the working tree on `feature/migration-safety-check`, awaiting review/commit/PR; then
+  the user adds it to the required checks. Next: Task 6 (`old-version-compat`).
 
 ## Roadmap
 

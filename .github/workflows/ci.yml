@@ -24,3 +24,24 @@ jobs:
       # Testcontainers starts PostgreSQL on the runner's Docker.
       - name: Test
         run: dotnet test EphemeralEnvs.slnx -c Release --no-build
+
+  # Required check too (docs/migrations.md). Always reports: with no new migration it passes and says so.
+  migration-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the merge base with the target branch
+      - uses: actions/setup-dotnet@v6
+        if: github.event_name == 'pull_request'
+        with:
+          global-json-file: global.json
+      - name: New migrations keep the running version working
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: dotnet run --project tools/EphemeralEnvs.MigrationCheck -c Release -- --base "$BASE_SHA"
+      - name: Nothing to check outside a pull request
+        if: github.event_name != 'pull_request'
+        run: echo "Checked on the pull request."

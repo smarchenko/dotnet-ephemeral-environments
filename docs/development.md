@@ -528,7 +528,8 @@ gh pr create --base master            # or the "Compare & pull request" button o
 # merge after the checks are green, then: git switch master; git pull
 ```
 
-`.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `build-test` on
+`.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `migration-safety` checks the
+branch's new migrations ([migrations.md](migrations.md#migration-safety-static)). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors) and `dotnet test` (Testcontainers starts PostgreSQL on
 the runner). Nothing is deployed. Run the same locally:
 
@@ -543,7 +544,7 @@ dotnet test EphemeralEnvs.slnx -c Release --no-build
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
 Rulesets -> New branch ruleset**; enforcement **Active**; target **Include default branch**; turn on **Require a pull
-request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the check `build-test`.
+request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test` and `migration-safety`.
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 
 ## Code quality

@@ -5,6 +5,40 @@ The env `prod` plays production so that schema changes can be felt before they a
 [stage 4a spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md). The checklist of questions to ask
 before a schema change comes at the end of the stage.
 
+## The checks
+
+### `migration-safety` (static)
+
+A console tool (`tools/EphemeralEnvs.MigrationCheck`) reads the EF operations of the migrations a branch adds and asks
+of each: can it break the version that is running while it is applied, or the previous one after a rollback?
+
+```powershell
+dotnet run --project tools/EphemeralEnvs.MigrationCheck -- --base master    # before the commit works too
+```
+
+In CI it is the job `migration-safety` on every pull request. Exit 0 = safe or nothing to check, 1 = violation.
+
+| Allowed | Needs `[ContractMigration("reason")]` |
+|---|---|
+| create table; anything on a table created by this branch | drop or rename a table or column |
+| nullable column; `NOT NULL` column with a default | `NOT NULL` column without a default; nullable -> `NOT NULL` |
+| longer `varchar`, `varchar` -> `text`, `NOT NULL` -> nullable, nothing else changing | any other column change: type, precision, collation, default, computed, identity |
+| non-unique index; dropping an index or constraint | unique index; unique, check, foreign or primary key constraint |
+| | `migrationBuilder.Sql`, and any operation the tool does not know |
+
+More rules:
+
+- A migration with the attribute is a **contract step**: it must be the only new migration, and the branch must not
+  change anything under `src/` outside `EphemeralEnvs.Data`.
+- A migration that is already on the target branch must not be edited, renamed or deleted.
+
+**What it cannot see:** whether the attribute's reason is true (it is a promise); anything that is not in the
+migration (a changed query, a renamed enum value in a column, data written differently); locks and table rewrites
+(Squawk, later in this stage).
+
+Run on the rename that broke `prod`, it says: `RenameColumn products.name -> title: the running version still uses the
+old name. Instead: expand/contract...`.
+
 ## What happened to `prod`
 
 ### Baseline: what a deploy does by itself (2026-12-04)

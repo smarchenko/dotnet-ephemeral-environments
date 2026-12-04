@@ -91,6 +91,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
   `destroy` needs `-Force`. Data by `deploy/prod-data.sql` (by hand), traffic by `deploy/load.ps1`,
   `deploy.ps1 -PauseAfterMigrate` holds old code on the new schema.
 
+## Migration safety check
+
+- (2026-12-04) `tools/EphemeralEnvs.MigrationCheck` over EF operations; unknown = unsafe; the only safe type changes are
+  a longer `varchar` and `varchar` -> `text`; uncommitted and untracked files count (usable before a commit).
+
 ## Database password of an env
 
 - (2026-12-04) A re-deploy keeps the running password; new only on a first deploy and `db-reset`. Replaces "new on every
