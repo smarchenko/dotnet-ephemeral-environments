@@ -74,7 +74,7 @@ public sealed class ResiliencePageTests
             request => request.RequestUri!.AbsolutePath == "/products/stats",
             _ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(products, Json), Encoding.UTF8, "application/json"),
+                Content = new StringContent(JsonSerializer.Serialize(new ProductPageDto(products, null, null), Json), Encoding.UTF8, "application/json"),
             });
         // Minimum throughput high: the stats failures alone must not open the breaker under the products call.
         var settings = Fast(minimumThroughput: 100);

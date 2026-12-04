@@ -41,7 +41,7 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal("Pen", byId.Name);
         Assert.Equal(1.50m, byId.Price);
 
-        var all = await _client.GetFromJsonAsync<ProductDto[]>("/products");
+        var all = (await _client.GetFromJsonAsync<ProductPageDto>("/products"))?.Items;
         Assert.NotNull(all);
         Assert.Contains(all, p => p.Id == created.Id);
     }

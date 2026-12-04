@@ -22,8 +22,8 @@ Squawk) get **part 2**, written after Task 4: they depend on what `prod` shows a
 - TDD for code and script helpers. After each task: `docs/STATUS.md`, and the docs the task names; decisions to `docs/decisions.md`.
 - `DOCKER_CONTEXT=desktop-linux`; files LF; code, files and docs in English; build warnings are errors.
 - Production env names are `prod` and `production`, any casing (same as `SeedGuard`).
-- Paging: `limit` default 50, 1..200; `olderThan` / `newerThan` = product id; order (`created_at`, `id`) newest first;
-  response stays a `ProductDto[]`; no total count; API contract field names unchanged.
+- Paging (changed 2026-12-04, see the spec and Task 2): `{ items, newerCursor, olderCursor }`; `limit` (default 50,
+  1..200) only on the first request, then only `cursor`; order (`created_at`, `id`) newest first; no total count.
 
 ## Review Focus
 
@@ -56,6 +56,10 @@ Squawk) get **part 2**, written after Task 4: they depend on what `prod` shows a
   Linux (first run ever), diagnose with `gh run view --log-failed` and fix with systematic-debugging; ledger the cause.
 
 ### Task 2: Keyset paging
+
+> **Superseded in part (2026-12-04, user's review):** the cursor is an opaque string with direction, position and page
+> size; the response is `ProductPageDto(Items, NewerCursor, OlderCursor)`; all paging logic is in the API
+> (`GetProductsQuery(int? Limit, string? Cursor)`, `ProductCursor`). The Interfaces and link rules below are history.
 
 **Files:**
 - Create: `src/EphemeralEnvs.Contracts/ProductPaging.cs`, migration `AddProductsPagingIndex`,
@@ -131,10 +135,10 @@ Squawk) get **part 2**, written after Task 4: they depend on what `prod` shows a
   year; inserts nothing if such rows exist; ends with `ANALYZE products`. Run command (docs):
   `Get-Content -Raw deploy/prod-data.sql | docker compose -p ee-platform -f deploy/platform/compose.yml exec -T postgres psql -U postgres -d ee_prod -v ON_ERROR_STOP=1`.
 - [ ] **Step 6: `load.ps1`:** until Ctrl+C, each interval: `POST /products`, `GET /products/{id}` of it,
-  `GET /products?limit=50`, through `http://localhost:<proxy port>` with the env's API `Host` header, 5 s timeout. One line
+  `GET /products` (the first page), through `http://localhost:<proxy port>` with the env's API `Host` header, 5 s timeout. One line
   per failed call (time, method, path, status or error); totals ok/failed every 10 s.
 - [ ] **Step 7: Try it:** deploy `-Env prod`; run the data script twice. Expected: 1,000,000 rows, the second run inserts 0.
-  Record how long the load took. `EXPLAIN (ANALYZE)` the paging query for a deep `olderThan`: expected an index scan on
+  Record how long the load took. `EXPLAIN (ANALYZE)` the paging query for a deep cursor: expected an index scan on
   `ix_products_created_at_id`, milliseconds. `destroy.ps1 -Env prod` without `-Force`: refused.
 - [ ] **Step 8: Baseline:** with `load.ps1` running, redeploy `prod` with no schema change. Record the number and kind of
   failed requests in `docs/migrations.md` ("What happened to prod").

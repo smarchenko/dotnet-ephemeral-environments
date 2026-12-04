@@ -5,6 +5,9 @@ public sealed class StubApiHandler(Func<HttpRequestMessage, HttpResponseMessage>
 {
     public List<(HttpMethod Method, string Path, string Body)> Requests { get; } = [];
 
+    /// <summary>Path and query of every request, in order.</summary>
+    public List<string> Urls { get; } = [];
+
     /// <summary>Behaves like an API that cannot be reached.</summary>
     public static StubApiHandler Unreachable() => new(_ => throw new HttpRequestException("Connection refused"));
 
@@ -15,6 +18,7 @@ public sealed class StubApiHandler(Func<HttpRequestMessage, HttpResponseMessage>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        Urls.Add(request.RequestUri!.PathAndQuery);
         Requests.Add((request.Method, request.RequestUri!.AbsolutePath, body));
         return respond(request);
     }

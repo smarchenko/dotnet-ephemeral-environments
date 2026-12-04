@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 using EphemeralEnvs.Application.Abstractions;
 using EphemeralEnvs.Application.Products;
 using EphemeralEnvs.Contracts;
@@ -12,11 +14,25 @@ namespace EphemeralEnvs.Api.Controllers;
 [Route("products")]
 public sealed class ProductsController : ControllerBase
 {
+    /// <summary>
+    /// One page, newest first. Start with <paramref name="limit"/> (or nothing), then send back only a
+    /// <paramref name="cursor"/> from the answer: <c>olderCursor</c> or <c>newerCursor</c>; null = nothing there.
+    /// </summary>
     [HttpGet]
-    public Task<ProductDto[]> GetAll(
-        [FromServices] IQueryHandler<GetProductsQuery, ProductDto[]> getProducts,
-        CancellationToken cancellationToken) =>
-        getProducts.HandleAsync(new GetProductsQuery(), cancellationToken);
+    public async Task<ActionResult<ProductPageDto>> GetAll(
+        [FromServices] IQueryHandler<GetProductsQuery, ProductPageDto> getProducts,
+        CancellationToken cancellationToken,
+        [FromQuery, Range(1, ProductPaging.MaxLimit)] int? limit = null,
+        [FromQuery] string? cursor = null)
+    {
+        if (limit is not null && cursor is not null)
+        {
+            ModelState.AddModelError(nameof(limit), "The cursor already carries the page size: send only the cursor.");
+            return ValidationProblem(ModelState);
+        }
+
+        return await getProducts.HandleAsync(new GetProductsQuery(limit, cursor), cancellationToken);
+    }
 
     /// <summary>Behind the ProductStats flag: when it is off the endpoint does not exist (404).</summary>
     [HttpGet("stats")]

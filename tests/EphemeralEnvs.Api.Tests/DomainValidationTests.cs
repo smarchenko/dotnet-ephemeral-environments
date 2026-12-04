@@ -23,7 +23,7 @@ public sealed class DomainValidationTests(PostgresFixture postgres) : IClassFixt
         await using var factory = new ApiFactory(postgres.ConnectionString);
         await using var scope = factory.Services.CreateAsyncScope();
         var create = scope.ServiceProvider.GetRequiredService<ICommandHandler<CreateProductCommand, Guid>>();
-        var getAll = scope.ServiceProvider.GetRequiredService<IQueryHandler<GetProductsQuery, ProductDto[]>>();
+        var getAll = scope.ServiceProvider.GetRequiredService<IQueryHandler<GetProductsQuery, ProductPageDto>>();
         var before = await getAll.HandleAsync(new GetProductsQuery(), CancellationToken.None);
 
         var ex = await Assert.ThrowsAsync<DomainValidationException>(
@@ -31,7 +31,7 @@ public sealed class DomainValidationTests(PostgresFixture postgres) : IClassFixt
 
         Assert.Equal(nameof(Product.Price), ex.Field);
         var after = await getAll.HandleAsync(new GetProductsQuery(), CancellationToken.None);
-        Assert.Equal(before.Length, after.Length);
+        Assert.Equal(before.Items.Select(i => i.Id), after.Items.Select(i => i.Id));
     }
 
     [Fact]

@@ -15,6 +15,11 @@
     const statsBar = document.getElementById('product-stats');
     const content = document.getElementById('widget-content');
     const unavailable = 'API is unavailable';
+    const pager = {
+        newest: document.getElementById('pager-newest'),
+        newer: document.getElementById('pager-newer'),
+        older: document.getElementById('pager-older'),
+    };
 
     const statsUnavailable = 'Statistics are unavailable right now.';
     const featuresTimeoutMs = 2000;
@@ -123,9 +128,25 @@
         }
     };
 
-    const render = (products) => {
+    // The cursor of the page on screen (null = the newest). Cursors are the API's: sent back as they are.
+    let cursor = null;
+
+    const showPager = ({ items, newerCursor, olderCursor }) => {
+        const set = (button, target) => {
+            button.classList.toggle('d-none', !target);
+            button.dataset.cursor = target ?? '';
+        };
+        // Same rule as the server-side list: nothing newer = already the newest page, unless the page is empty.
+        pager.newest.classList.toggle('d-none', !(cursor && (newerCursor || items.length === 0)));
+        set(pager.newer, newerCursor);
+        set(pager.older, olderCursor);
+    };
+
+    const render = (page) => {
+        showPager(page);
+        const products = page.items;
         if (products.length === 0) {
-            const empty = cell('No products yet.', 'text-muted');
+            const empty = cell(cursor ? 'Nothing more here.' : 'No products yet.', 'text-muted');
             empty.colSpan = 3;
             const tr = document.createElement('tr');
             tr.append(empty);
@@ -144,8 +165,12 @@
 
     // The request starts at once; drawing waits for the layout (flags known), so nothing is drawn before its place.
     const loadProducts = async () => {
-        const { response, traceId } = await apiFetch('/products');
+        const asked = cursor;
+        const query = asked ? `?${new URLSearchParams({ cursor: asked })}` : '';
+        const { response, traceId } = await apiFetch(`/products${query}`);
         await layout;
+        // A slower answer to an earlier click must not overwrite the page asked for last.
+        if (asked !== cursor) return;
         if (!response) {
             showError([unavailable]);
             list.replaceChildren();
@@ -160,6 +185,16 @@
 
     // Products and stats in parallel; stats start as soon as the flags are known.
     const load = () => Promise.all([loadProducts(), layout.then(loadStats)]);
+
+    const goTo = (next) => {
+        cursor = next;
+        clearError();
+        return loadProducts();
+    };
+
+    pager.newest.addEventListener('click', () => goTo(null));
+    pager.newer.addEventListener('click', () => goTo(pager.newer.dataset.cursor));
+    pager.older.addEventListener('click', () => goTo(pager.older.dataset.cursor));
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -182,6 +217,8 @@
             return;
         }
         form.reset();
+        // The new product is the newest: show the page it is on.
+        cursor = null;
         await load();
     });
 

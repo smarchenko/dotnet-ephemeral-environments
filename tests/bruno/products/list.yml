@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/products"
+  url: "{{baseUrl}}/products?limit=3"
   auth: inherit
 
 runtime:
@@ -13,24 +13,27 @@ runtime:
     - expression: res.status
       operator: eq
       value: "200"
+    - expression: res.body.items.length
+      operator: eq
+      value: "3"
+    - expression: res.body.newerCursor
+      operator: isNull
+    - expression: res.body.olderCursor
+      operator: isString
   scripts:
+    - type: after-response
+      code: |-
+        // Used by "list older".
+        const page = res.getStatus() === 200 ? res.getBody() : undefined;
+        if (page && page.items.length > 0) {
+          bru.setVar("firstPage", page.items.map(p => p.id));
+          bru.setVar("lastCreatedAt", page.items[page.items.length - 1].createdAt);
+          bru.setVar("olderCursor", page.olderCursor);
+        }
     - type: tests
       code: |-
-        // At least the seeded five: runs leave products behind, so never assert the exact count.
-        const seeded = [
-          ["0196a000-0000-7000-8000-000000000001", "Notebook A5", 4.5],
-          ["0196a000-0000-7000-8000-000000000002", "Ballpoint pen", 1.2],
-          ["0196a000-0000-7000-8000-000000000003", "Desk lamp", 34.99],
-          ["0196a000-0000-7000-8000-000000000004", "USB-C cable 1 m", 9.9],
-          ["0196a000-0000-7000-8000-000000000005", "Coffee mug", 12]
-        ];
-
-        test("contains the seeded products", function () {
-          const products = res.getBody();
-          for (const [id, name, price] of seeded) {
-            const product = products.find(p => p.id === id);
-            expect(product, name).to.not.equal(undefined);
-            expect(product.name).to.equal(name);
-            expect(product.price).to.equal(price);
-          }
+        // At least the seeded five exist, so a page of 3 is full. The seeded ones are the oldest: "get seeded" reads one.
+        test("is newest first", function () {
+          const times = res.getBody().items.map(p => Date.parse(p.createdAt));
+          expect(times).to.deep.equal([...times].sort((a, b) => b - a));
         });

@@ -21,15 +21,28 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
     /// Product list fetched server-side. If the API fails, the page still renders with a friendly message.
     /// With the Web's ProductStats flag on, stats are fetched in parallel; their failure never hides the products.
     /// </summary>
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? cursor = null)
     {
         var aborted = HttpContext.RequestAborted;
         var statsTask = await features.IsEnabledAsync(FeatureFlags.ProductStats) ? LoadStatsAsync(aborted) : null;
         try
         {
-            var products = await api.GetProductsAsync(aborted);
+            var result = await api.GetProductsAsync(cursor, aborted);
             var (stats, statsMessage) = statsTask is null ? (null, null) : await statsTask;
-            return View(new HomeIndexModel(products, statsTask is not null, stats, statsMessage));
+            return result switch
+            {
+                GetProductsResult.Success { Page: var page } => View(
+                    new HomeIndexModel(page.Items, statsTask is not null, stats, statsMessage)
+                    {
+                        // Nothing newer = already the newest page. An empty page behind a cursor still needs a way out.
+                        ShowNewest = cursor is not null && (page.NewerCursor is not null || page.Items.Length == 0),
+                        NewerCursor = page.NewerCursor,
+                        OlderCursor = page.OlderCursor,
+                    }),
+                // A broken or outdated link: start again from the newest.
+                GetProductsResult.CursorRejected => RedirectToAction(nameof(Index)),
+                _ => throw new UnreachableException($"Unknown result {result.GetType().Name}."),
+            };
         }
         catch (Exception ex) when (ApiFailures.IsApiFailure(ex, aborted))
         {

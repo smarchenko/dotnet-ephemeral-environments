@@ -15,9 +15,11 @@ A PoC, but as close to a real project as reasonable.
   [development.md](development.md#api-tests-with-bruno). Committed (e657e52).
 - **Stage 4a (migration safety)**, includes minimal CI and 4c: [spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md)
   approved (2026-12-03). [Plan part 1](superpowers/plans/2026-12-03-stage-4a-part1-migration-safety.md), inline.
-- Task 1 (minimal CI) committed on `feature/add-minimal-ci` (7b0256e); the user pushes, opens the PR, protects
-  `master`, merges. GitHub issue [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say
-  `Part of #1`). Next: Task 2 (keyset paging).
+- Task 1 done: PR #2 merged, `build-test` green on GitHub, ruleset `protect-master` active. GitHub issue
+  [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say `Part of #1`). Dependabot's
+  failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
+- Task 2 (keyset paging) done in the working tree on `feature/keyset-paging`, awaiting review/commit/PR.
+  Next: Task 3 (env `prod`).
 
 ## Roadmap
 

@@ -78,6 +78,19 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Secrets (2026-12-03): read from `process.env` (git-ignored `.env` locally, the pipeline's secret as an environment
   variable in CI), not Bruno's secret variables (the CLI cannot see them); reports skip the token header.
 
+## Product list
+
+- Paging (2026-12-04): keyset iterator on (`created_at`, `id`). `GET /products` returns
+  `{ items, newerCursor, olderCursor }` (cursor `null` = nothing there); the opaque cursor carries direction, position and
+  page size; `limit` only on the first request. Going newer with less than a page above returns the full newest page. All paging logic is in the API (it reads limit + 1, no `COUNT`). Breaking
+  change of the array response, made while there is no `prod` and all clients are ours. The Web's heading no longer counts.
+
+## Dependencies
+
+- Dependabot (2026-12-03): security updates stay on; their job fails for `tests/bruno` because `@usebruno/cli` (latest,
+  4.4.0) pins vulnerable transitive packages. Accepted: dev tool, never shipped; revisit with a new Bruno release or in
+  stage 5b. Details: Security -> Dependabot alerts.
+
 ## Migration safety (stage 4a)
 
 - Expand/contract (2026-11-11): a .NET tool inspects the new migrations' EF operations against `main`; contract
