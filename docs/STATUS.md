@@ -20,9 +20,10 @@ A PoC, but as close to a real project as reasonable.
   failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
 - Task 2 done: PR #3 merged.
 - Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
-- Task 4: rename (PR #5) broke `prod` as expected, written up in [migrations.md](migrations.md). Repair (new migration
-  back to `name`) in the working tree on `feature/revert-title-to-name`; the user: commit, PR, merge, deploy `prod`.
-  Then write plan part 2 (checks, expand/contract, Squawk).
+- Task 4 done: rename (PR #5) broke `prod`, repair (PR #6) merged and deployed; written up in
+  [migrations.md](migrations.md). Part 1 of stage 4a is complete.
+- A re-deploy now keeps the DB password (in the working tree on `feature/keep-db-password`, awaiting commit). Next,
+  after that commit: plan part 2 (checks in CI, expand/backfill/switch/contract, Squawk).
 
 ## Roadmap
 

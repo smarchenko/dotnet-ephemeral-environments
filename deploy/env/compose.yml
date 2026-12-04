@@ -6,7 +6,7 @@
 #   EE_ENV          env name (normal form, see Get-EnvName)      EE_TAG       image tag: <sha12> or wt-<env>
 #   EE_DOMAIN       localhost locally                            EE_PROXY_PORT Traefik port (8080)
 #   EE_DB           database and role ee_<env> (dashes -> underscores, see ConvertTo-DbName)
-#   EE_DB_PASSWORD  password of that role (new on every deploy, never written to a file)
+#   EE_DB_PASSWORD  password of that role (kept while the env runs, never written to a file)
 #   EE_BRANCH, EE_COMMIT (<sha> or <sha>+dirty), EE_SOURCE (local = repo root, worktree = .ee/worktrees/<env>),
 #   EE_DEPLOYED_AT  labels read back by list/db-* scripts (the running env is the state)
 #   EE_DP_KEYS_PATH /keys = Data Protection keys shared by the web replicas; empty = per replica (-NoSharedKeys)

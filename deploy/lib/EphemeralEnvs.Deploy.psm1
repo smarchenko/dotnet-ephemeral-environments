@@ -407,7 +407,7 @@ function Get-RunningApiPassword {
     <#
     .SYNOPSIS
         The database password the env's running api uses (from its ConnectionStrings__Default), or $null.
-        Lets a re-deploy migrate with the current password before rotating it.
+        Lets a re-deploy keep that password.
     #>
     param([Parameter(Mandatory)] [string] $EnvName)
 
@@ -639,6 +639,12 @@ function Wait-OldVersionOnNewSchema([string] $EnvName, [bool] $OldVersionRunning
     Read-Host '    Press Enter to continue' | Out-Null
 }
 
+# A re-deploy keeps the password the running api uses: changing it while the previous containers still serve takes
+# their valid password away (28P01) until they are replaced. A new one only when nothing is running.
+function Get-DeployDbPassword([AllowEmptyString()] [AllowNull()] [string] $RunningPassword) {
+    if ($RunningPassword) { $RunningPassword } else { New-DbPassword }
+}
+
 function Invoke-EnvDeploy {
     <#
     .SYNOPSIS
@@ -727,13 +733,12 @@ function Invoke-EnvDeploy {
     # 4. Platform (Traefik + shared Postgres), started only if it is not running.
     Start-Platform
 
-    # 5. Role + database. A running api keeps its password until migrate and seed succeed (spec 4.5).
-    # The role is (re)set to that password: it is a no-op normally and repairs a role whose password drifted
-    # (an interrupted deploy or a failed db-reset), which would otherwise fail every later migrate.
-    $newPassword = New-DbPassword
+    # 5. Role + database. The role is (re)set to the password: a no-op normally, and it repairs a role whose password
+    # drifted (an interrupted deploy or a failed db-reset), which would otherwise fail every later migrate.
     $current = Get-RunningApiPassword -EnvName $envName
     if (-not (Test-DbRole -Db $db)) { $current = $null }
-    Set-EnvDatabase -Db $db -Password $(if ($current) { $current } else { $newPassword })
+    $password = Get-DeployDbPassword -RunningPassword $current
+    Set-EnvDatabase -Db $db -Password $password
 
     # 6. Migrations + demo data, before the apps change: a failure leaves the running version serving.
     $composeArgs = Get-EnvComposeArgs -EnvName $envName -ComposeFile $composeFile
@@ -742,31 +747,25 @@ function Invoke-EnvDeploy {
         EnvName = $envName; Tag = $tag; Branch = $branchName; Commit = $commitLabel; Source = $source; KeysPath = $keysPath
         FlagsLabel = $flagsLabel
     }
-    Set-EnvComposeVariables @variables -Password $(if ($current) { $current } else { $newPassword })
+    Set-EnvComposeVariables @variables -Password $password
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
     Invoke-EnvSeed -EnvName $envName -ComposeArgs $composeArgs
     if ($PauseAfterMigrate) { Wait-OldVersionOnNewSchema -EnvName $envName -OldVersionRunning ([bool] $current) }
 
-    # 7. Rotate the password only now.
-    if ($current) {
-        Write-Host '==> Rotate the database password' -ForegroundColor Cyan
-        Invoke-PlatformSql -Sql "ALTER ROLE `"$db`" PASSWORD '$newPassword';" | Out-Null
-    }
-
-    # 8. Apps with the new password (containers are recreated: new password, new deployed-at label).
-    Set-EnvComposeVariables @variables -Password $newPassword
+    # 7. The apps (containers are recreated: new code, new deployed-at label). Variables are set again for the label.
+    Set-EnvComposeVariables @variables -Password $password
     Invoke-Native "Start api x$ApiReplicas + web x$WebReplicas" {
         docker compose @composeArgs up --detach --wait --remove-orphans --scale "api=$ApiReplicas" --scale "web=$WebReplicas" api web
     }
 
-    # 9. Through Traefik, as a browser would.
+    # 8. Through Traefik, as a browser would.
     $proxy = "http://localhost:$env:EE_PROXY_PORT"
     $apiHost = "$envName-api.$env:EE_DOMAIN"
     $webHost = "$envName.$env:EE_DOMAIN"
     Wait-HttpOk -Url "$proxy/health/ready" -HostName $apiHost
     Wait-HttpOk -Url "$proxy/" -HostName $webHost
 
-    # 10. Where it is.
+    # 9. Where it is.
     $dashboard = if ($env:EE_DASHBOARD_PORT) { $env:EE_DASHBOARD_PORT } else { '8090' }
     $telemetry = if ($env:EE_OTEL_DASHBOARD_PORT) { $env:EE_OTEL_DASHBOARD_PORT } else { '18888' }
     Write-Host ''

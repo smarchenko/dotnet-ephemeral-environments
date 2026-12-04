@@ -4,7 +4,7 @@
     Applies new migrations and new seed sets to an environment's database; -Restore brings deleted demo data back.
 .DESCRIPTION
     Uses the env's deployed migrator image (ee/migrator:<tag> from its containers) and its current database
-    password; the apps keep running and the password is not rotated. Data changed by hand is never overwritten:
+    password; the apps keep running with the same password. Data changed by hand is never overwritten:
     seed only inserts rows whose key is missing. To get new code, deploy instead.
 .EXAMPLE
     ./deploy/db-update.ps1 -Env demo-x -Restore
