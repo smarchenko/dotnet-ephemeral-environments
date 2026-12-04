@@ -599,6 +599,46 @@ function Set-EnvDatabase([string] $Db, [string] $Password) {
     Invoke-PlatformSql -Sql ($lines -join "`n") | Out-Null
 }
 
+function Test-ProductionEnv {
+    <#
+    .SYNOPSIS
+        Whether the env is production: never seeded, never reset, destroyed only with -Force. The same names the
+        seed tool refuses (SeedGuard in EphemeralEnvs.DbTool).
+    #>
+    [OutputType([bool])]
+    param([Parameter(Mandatory)] [string] $EnvName)
+    $EnvName -in 'prod', 'production'
+}
+
+# The demo data step of deploy, db-update and db-reset: a production env's data is its own.
+function Invoke-EnvSeed([string] $EnvName, [string[]] $ComposeArgs, [switch] $Restore) {
+    if (Test-ProductionEnv -EnvName $EnvName) {
+        Write-Host "==> Production env '$EnvName': no seed data" -ForegroundColor Cyan
+        return
+    }
+    if ($Restore) {
+        Invoke-Native 'Seed demo data (restore deleted)' {
+            docker compose @ComposeArgs run --rm seed dotnet EphemeralEnvs.DbTool.dll seed --restore
+        }
+    }
+    else {
+        Invoke-Native 'Seed demo data' { docker compose @ComposeArgs run --rm seed }
+    }
+}
+
+# -PauseAfterMigrate: holds the window a rolling update has in real production, old code on the new schema.
+function Wait-OldVersionOnNewSchema([string] $EnvName, [bool] $OldVersionRunning) {
+    if (-not $OldVersionRunning) {
+        Write-Host "==> -PauseAfterMigrate: env '$EnvName' has no running version, nothing to observe" -ForegroundColor Yellow
+        return
+    }
+    Write-Host ''
+    Write-Host "==> Paused. The migrations are applied; the PREVIOUS version of '$EnvName' is still serving." -ForegroundColor Yellow
+    Write-Host '    Watch the load script and the telemetry dashboard. Enter = roll out the new version.' -ForegroundColor Yellow
+    Write-Host '    (Ctrl+C leaves it like this: new schema, previous version.)' -ForegroundColor Yellow
+    Read-Host '    Press Enter to continue' | Out-Null
+}
+
 function Invoke-EnvDeploy {
     <#
     .SYNOPSIS
@@ -617,7 +657,9 @@ function Invoke-EnvDeploy {
         [ValidateRange(1, 10)] [int] $WebReplicas = 1,
         [switch] $NoSharedKeys,
         # Feature flag overrides (ConvertTo-FlagOverrides); none = the appsettings.json defaults.
-        [string[]] $Flags = @()
+        [string[]] $Flags = @(),
+        # Wait for Enter after the migrations, while the previous version still serves (Wait-OldVersionOnNewSchema).
+        [switch] $PauseAfterMigrate
     )
     $root = Get-RepoRoot
 
@@ -702,7 +744,8 @@ function Invoke-EnvDeploy {
     }
     Set-EnvComposeVariables @variables -Password $(if ($current) { $current } else { $newPassword })
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
-    Invoke-Native 'Seed demo data' { docker compose @composeArgs run --rm seed }
+    Invoke-EnvSeed -EnvName $envName -ComposeArgs $composeArgs
+    if ($PauseAfterMigrate) { Wait-OldVersionOnNewSchema -EnvName $envName -OldVersionRunning ([bool] $current) }
 
     # 7. Rotate the password only now.
     if ($current) {
@@ -871,6 +914,9 @@ function Invoke-EnvDbUpdate {
         [switch] $Restore
     )
     $envName = Get-EnvName -Env $Env
+    if ($Restore -and (Test-ProductionEnv -EnvName $envName)) {
+        throw "Env '$envName' is production: it has no seed data to restore."
+    }
     $state = Get-EnvState -EnvName $envName
     Assert-EnvImages $state
     Start-Platform
@@ -878,14 +924,7 @@ function Invoke-EnvDbUpdate {
     $composeArgs = Get-EnvComposeArgs -EnvName $envName -ComposeFile $state.ComposeFile
     Set-EnvComposeVariablesFromState $state -Password $state.Password
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
-    if ($Restore) {
-        Invoke-Native 'Seed demo data (restore deleted)' {
-            docker compose @composeArgs run --rm seed dotnet EphemeralEnvs.DbTool.dll seed --restore
-        }
-    }
-    else {
-        Invoke-Native 'Seed demo data' { docker compose @composeArgs run --rm seed }
-    }
+    Invoke-EnvSeed -EnvName $envName -ComposeArgs $composeArgs -Restore:$Restore
     Write-Host ''
     Write-Host "Database $($state.Db) of env '$envName' is up to date." -ForegroundColor Green
 }
@@ -898,6 +937,9 @@ function Invoke-EnvDbReset {
     #>
     param([Parameter(Mandatory)] [string] $Env)
     $envName = Get-EnvName -Env $Env
+    if (Test-ProductionEnv -EnvName $envName) {
+        throw "Env '$envName' is production: its database is not recreated. Repair it forward (a new migration, a script)."
+    }
     $state = Get-EnvState -EnvName $envName
     Assert-EnvImages $state
     Start-Platform
@@ -910,7 +952,7 @@ function Invoke-EnvDbReset {
     $composeArgs = Get-EnvComposeArgs -EnvName $envName -ComposeFile $state.ComposeFile
     Set-EnvComposeVariablesFromState $state -Password $newPassword
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
-    Invoke-Native 'Seed demo data' { docker compose @composeArgs run --rm seed }
+    Invoke-EnvSeed -EnvName $envName -ComposeArgs $composeArgs
     Invoke-Native "Recreate api x$($state.ApiReplicas) + web x$($state.WebReplicas) with the new password" {
         docker compose @composeArgs up --detach --wait --force-recreate --remove-orphans `
             --scale "api=$($state.ApiReplicas)" --scale "web=$($state.WebReplicas)" api web
@@ -965,8 +1007,15 @@ function Invoke-EnvDestroy {
         wt-<env> images.
         Every step tolerates "already gone", so a half-deployed env can be destroyed too.
     #>
-    param([Parameter(Mandatory)] [string] $Env)
+    param(
+        [Parameter(Mandatory)] [string] $Env,
+        # Required for a production env: its data cannot be made again.
+        [switch] $Force
+    )
     $envName = Get-EnvName -Env $Env
+    if (-not $Force -and (Test-ProductionEnv -EnvName $envName)) {
+        throw "Env '$envName' is production and its data would be lost. If you mean it: add -Force."
+    }
     $db = ConvertTo-DbName -EnvName $envName
     $root = Get-RepoRoot
 
@@ -1045,4 +1094,4 @@ Invoke-Native, Use-DockerEnv, Invoke-PlatformCompose, Start-Platform, Invoke-Pla
 Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVariables, Invoke-EnvDeploy,
 Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy,
 Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
-ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner
+ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv

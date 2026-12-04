@@ -27,6 +27,7 @@ Projects, layers and the rules the architecture tests enforce. The overall desig
 | `tests/bruno/` | Bruno collection (YAML) + pinned CLI: black-box checks of a deployed env, see [development.md](development.md#api-tests-with-bruno) |
 | `src/*/Dockerfile` | Images of Api, Web and `migrator` (DbTool) (build context = repo root) |
 | `deploy/*.ps1`, `deploy/lib/`, `deploy/platform/`, `deploy/env/` | Envs, including the developer's `dev` env: scripts, their module (`EphemeralEnvs.Deploy.psm1`), platform compose (Traefik + shared Postgres), per-env compose (migrate → seed → api → web). See [environments.md](environments.md) |
+| `deploy/load.ps1`, `deploy/prod-data.sql` | Traffic against an env, and the data of the production env `prod` ([how](environments.md#the-production-env-prod)) |
 | `docs/` | Status, spec, plans |
 
 ## CQRS (one database, separate read and write models)

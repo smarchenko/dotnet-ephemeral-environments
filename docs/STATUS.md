@@ -18,8 +18,10 @@ A PoC, but as close to a real project as reasonable.
 - Task 1 done: PR #2 merged, `build-test` green on GitHub, ruleset `protect-master` active. GitHub issue
   [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say `Part of #1`). Dependabot's
   failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
-- Task 2 (keyset paging) done in the working tree on `feature/keyset-paging`, awaiting review/commit/PR.
-  Next: Task 3 (env `prod`).
+- Task 2 done: PR #3 merged.
+- Task 3 (env `prod`, data, load, pause, baseline: [migrations.md](migrations.md)) done in the working tree on
+  `feature/prod-env`, awaiting review/commit/PR; then the user creates `prod` from `master`. Next: Task 4 (the breaking
+  rename).
 
 ## Roadmap
 

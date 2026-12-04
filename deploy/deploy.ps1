@@ -13,6 +13,9 @@
     deploying another branch onto a taken name is refused unless -Force.
     Steps: images -> platform (Traefik + Postgres) -> database ee_<env> -> migrate -> seed -> new DB password ->
     api + web -> wait for /health/ready and / through Traefik. A failing migrate/seed leaves the running version up.
+    A production env (prod, production) is never seeded.
+    -PauseAfterMigrate  stop after migrate (and seed) and wait for Enter: the previous version is then serving on
+                   the new schema, which is what a rolling update does in real production.
     -Flags         feature flag overrides for this env (default: each app's appsettings.json). Name = on, Name=false
                    = off; Api:Name / Web:Name = only that app, else every app that declares it. Checked against the
                    deployed code before building; shown in list.ps1 (label ee.flags), kept by db-reset/db-update,
@@ -57,7 +60,9 @@ param(
     [switch] $NoSharedKeys,
 
     # Feature flag overrides: Name, Name=true|false, Api:Name, Web:Name=false (see the description).
-    [string[]] $Flags
+    [string[]] $Flags,
+
+    [switch] $PauseAfterMigrate
 )
 
 $ErrorActionPreference = 'Stop'
