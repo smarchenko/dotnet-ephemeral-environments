@@ -91,6 +91,12 @@ Decisions that still hold, one line each, with the date they were made. Details 
   `destroy` needs `-Force`. Data by `deploy/prod-data.sql` (by hand), traffic by `deploy/load.ps1`,
   `deploy.ps1 -PauseAfterMigrate` holds old code on the new schema.
 
+## Database password of an env
+
+- (2026-12-04) A re-deploy keeps the running password; new only on a first deploy and `db-reset`. Replaces "new on every
+  deploy" (stage 2 spec 4.5): rotating it while the previous containers served broke their new connections. Real
+  rotation (two overlapping credentials) is a topic for stage 6.
+
 ## Dependencies
 
 - Dependabot (2026-12-03): security updates stay on; their job fails for `tests/bruno` because `@usebruno/cli` (latest,

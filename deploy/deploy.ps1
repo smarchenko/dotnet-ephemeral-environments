@@ -11,8 +11,8 @@
                    your checkout is not touched.
     Env name: -Env, else the branch name normalized (feature/Add-X -> feature-add-x). One env = one branch:
     deploying another branch onto a taken name is refused unless -Force.
-    Steps: images -> platform (Traefik + Postgres) -> database ee_<env> -> migrate -> seed -> new DB password ->
-    api + web -> wait for /health/ready and / through Traefik. A failing migrate/seed leaves the running version up.
+    Steps: images -> platform (Traefik + Postgres) -> database ee_<env> -> migrate -> seed (database password: the running
+    api's, a new one only when nothing runs) -> api + web -> wait for /health/ready and / through Traefik. A failing migrate/seed leaves the running version up.
     A production env (prod, production) is never seeded.
     -PauseAfterMigrate  stop after migrate (and seed) and wait for Enter: the previous version is then serving on
                    the new schema, which is what a rolling update does in real production.

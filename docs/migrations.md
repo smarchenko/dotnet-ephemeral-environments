@@ -18,7 +18,7 @@ change, two runs:
 | 2 | 2 of ~810 | instant | `404` (list and read) |
 
 These come from **Traefik** while the containers are recreated (compose has no rolling update): no `500` from the
-application, and nothing from the password rotation. A migration problem looks different: `500` from the API, with the
+application, and nothing from the password rotation (the deploy still rotated it then). A migration problem looks different: `500` from the API, with the
 database error in its logs and in the telemetry dashboard.
 
 ### Keyset paging on a million rows (2026-12-04)
@@ -60,3 +60,14 @@ migration the code no longer has. The repair is itself a breaking change for the
 
 **The lesson:** while a release is rolling out (and after a rollback) two versions of the code share one schema. Every
 schema change has to leave the **previous** version working; "all tests pass" says nothing about that.
+
+### The repair deploy (2026-12-04, PR #6): a short window is still a window
+
+Seen while rolling out the repair: `500`, `42703: column p.title does not exist` on `GET /products`, from the version that
+was still running (column already renamed back). Seconds are enough for real requests to hit it; "our deploy is quick" is
+not a protection, a repair is as breaking as the change it repairs, and the window lasts as long as the roll-out does
+(or until someone steps in, if the new version never gets healthy).
+
+The same deploy also showed `28P01: password authentication failed` from the old version's readiness check: the deploy
+changes the database password **before** it recreates the containers. A secret is also something the running version
+depends on. Fixed the same day: a re-deploy keeps the password.

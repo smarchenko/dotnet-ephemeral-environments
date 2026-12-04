@@ -3,8 +3,8 @@
 .SYNOPSIS
     Shows how to connect to an environment's database, or opens psql on it.
 .DESCRIPTION
-    Prints connection strings for localhost:<EE_PLATFORM_DB_PORT> (5442): as the env role (the password is new on
-    every deploy, so the string is valid until the next deploy or db-reset) and as the superuser postgres.
+    Prints connection strings for localhost:<EE_PLATFORM_DB_PORT> (5442): as the env role (the password changes
+    with db-reset and with a deploy of an env that was not running, so the string is valid until then) and as the superuser postgres.
     -Psql opens psql on ee_<env> inside the platform Postgres container: no port and no password needed.
 .EXAMPLE
     ./deploy/db-connect.ps1 -Env demo-x

@@ -216,11 +216,11 @@ What a deploy does, in order:
 3. Start the platform if it is not running.
 4. Create the database and role `ee_<env>` if they do not exist (`REVOKE CONNECT ... FROM PUBLIC`: an env role
    cannot open another env's database).
-5. Run `migrate`, then `seed` (stage 1 migrator image) with the **current** password.
-6. Only after both succeeded: give the role a new random password.
-7. Start (or update) `api` and `web` with the new password and replica counts, remove containers that should
-   not be there.
-8. Wait until `/health/ready` (API) and `/` (Web) answer through Traefik, then print the URLs.
+5. Run `migrate`, then `seed` (stage 1 migrator image). The database password is the one the running `api` uses; a
+   new random one only when nothing is running (first deploy). A re-deploy never changes it: the previous version
+   still serves at this point and would lose its connection to the database.
+6. Start (or update) `api` and `web` with the replica counts, remove containers that should not be there.
+7. Wait until `/health/ready` (API) and `/` (Web) answer through Traefik, then print the URLs.
 
 Re-deploying an env **keeps its data**: migrations and new seed sets are applied, rows changed by hand stay.
 If `migrate` or `seed` fails, steps 6-7 do not run, so the running version keeps serving with its old password.
@@ -368,9 +368,9 @@ env, and running it twice is fine. The platform and other envs are not touched.
 ./deploy/db-reset.ps1 -Env <env>           # drop -> create -> migrate -> seed, new password, restart api + web
 ```
 
-- `db-connect` prints two strings: as the env role `ee_<env>` (the password changes on every deploy and
-  `db-reset`, so the string is valid until then) and as the superuser `postgres` (local only).
-- `db-update` uses the env's deployed migrator image and current password; the password is not rotated. Seed
+- `db-connect` prints two strings: as the env role `ee_<env>` (the password changes with `db-reset`, and with a
+  deploy of an env that was not running, so the string is valid until then) and as the superuser `postgres` (local only).
+- `db-update` uses the env's deployed migrator image and current password. Seed
   only inserts rows whose key is missing, so data changed by hand is never overwritten. For new code, deploy.
 - `db-reset` loses everything in `ee_<env>`. It brings the env back exactly as deployed: same images, replica
   counts, keys mode, feature flags and deploy time. Use it between test rounds.
