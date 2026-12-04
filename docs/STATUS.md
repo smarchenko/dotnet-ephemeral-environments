@@ -20,8 +20,9 @@ A PoC, but as close to a real project as reasonable.
   failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
 - Task 2 done: PR #3 merged.
 - Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
-- Task 4 (the breaking rename): code and migration in the working tree on `feature/rename-name-to-title`, tests green;
-  next the user: commit, PR, merge, then deploy `prod` with `-PauseAfterMigrate` under load (guided).
+- Task 4: rename (PR #5) broke `prod` as expected, written up in [migrations.md](migrations.md). Repair (new migration
+  back to `name`) in the working tree on `feature/revert-title-to-name`; the user: commit, PR, merge, deploy `prod`.
+  Then write plan part 2 (checks, expand/contract, Squawk).
 
 ## Roadmap
 
@@ -58,3 +59,6 @@ A PoC, but as close to a real project as reasonable.
   `lock (spans)` in `TracingTests`.
 - Stage 3: the missing-token message does not mention an empty value in `.env`; every non-dev env must pass `apiHost` too
   (could set `Host` only when defined); the `npm test` comment in `development.md` omits the skip flag.
+- Flaky on CI once (2026-12-04, PR of the revert): the in-memory span exporter got no span at all; root cause not found
+  (not reproduced in 25 local runs on 2 cores). The chaos test no longer needs it; `TracingTests` (and DbTool's) use the
+  same pattern and may flake the same way.
