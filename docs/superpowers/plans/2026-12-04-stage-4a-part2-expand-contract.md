@@ -175,7 +175,8 @@ small releases.
 
 - [ ] **Step 1: Failing test:** migrate a database to the previous migration, insert a row with `title IS NULL`, migrate
   to latest -> fails, column `name` still there, history unchanged.
-- [ ] **Step 2:** make `Title` required in the mapping; the scaffold has `AlterColumn title NOT NULL`; add
+- [ ] **Step 2:** make `Title` required in the mapping; the scaffold has `AlterColumn title NOT NULL` **with
+  `defaultValue: ""` — delete it** (Npgsql would first write '' into empty rows; the check forbids it); add
   `DropColumn name` **after** it by hand and `[ContractMigration("…")]`. Test PASS (one transaction: the failed
   `NOT NULL` keeps the column). `migration-safety` green because of the attribute; remove the attribute once locally and
   see it red.

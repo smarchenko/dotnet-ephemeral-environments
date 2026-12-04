@@ -44,6 +44,18 @@ public sealed class PullRequestRulesTests
         Assert.Empty(errors);
     }
 
+    // A promise cannot make this safe: the migration itself destroys data.
+    [Fact]
+    public void ForbiddenFinding_IsAnError_EvenWithTheAttribute()
+    {
+        var fill = Rename with { Forbidden = true };
+
+        var error = Assert.Single(PullRequestRules.Check([Contract("20260101000000_Tighten", fill)], []));
+
+        Assert.Contains("20260101000000_Tighten", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("[ContractMigration", error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ContractMigration_WithAnotherMigration_IsRefused()
     {

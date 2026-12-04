@@ -45,3 +45,40 @@ jobs:
       - name: Nothing to check outside a pull request
         if: github.event_name != 'pull_request'
         run: echo "Checked on the pull request."
+
+  # Required check too (docs/migrations.md). Always reports: with no new migration the script passes and says so.
+  old-version-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # A throwaway database of this job: its password is not a secret.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ee_compat
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the previous version is checked out from the merge base
+      - uses: actions/setup-dotnet@v6
+        if: github.event_name == 'pull_request'
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 24
+      - name: The previous version works on the new schema
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: >
+          ./tools/compat-check.ps1 -BaseRef $env:BASE_SHA
+          -ConnectionString 'Host=localhost;Port=5432;Database=ee_compat;Username=postgres;Password=postgres'
+      - name: Nothing to check outside a pull request
+        if: github.event_name != 'pull_request'
+        run: echo "Checked on the pull request."

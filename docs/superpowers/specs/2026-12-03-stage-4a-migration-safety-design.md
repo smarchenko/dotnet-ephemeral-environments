@@ -104,7 +104,8 @@ the working tree. Merge, then pull `master`, then deploy `prod`.
    contract PR may not touch DbTool.
 10. **Contract:** drop `name`, set `title` `NOT NULL`; a hand-written migration with `[ContractMigration("reason")]`.
     (EF scaffolds only the `NOT NULL` change: its snapshot lost the column in step 9, so the drop is added by hand,
-    after it, so that a missed backfill fails the migration before anything is dropped.)
+    after it, and the `defaultValue` EF adds is removed: with it the database fills empty rows silently; without it a
+    missed backfill fails the migration before anything is dropped.)
 11. **Squawk** warnings in CI, and the checklist document.
 
 For each of 6-10 the docs say which neighbouring versions work with the schema and where rollback stops being safe.

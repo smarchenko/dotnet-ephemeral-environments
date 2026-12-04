@@ -14,20 +14,26 @@ public sealed class GitChangesTests
         Assert.Equal([new('M', "docs/migrations.md"), new('D', "src/Old.cs"), new('A', "src/New.cs")], changes);
     }
 
+    // Ids, not file names: a migration may sit in a subfolder or in a file named anything.
     [Fact]
-    public void NewMigrationIds_AreTheAddedMigrationFiles_OldestFirst()
+    public void MigrationIds_AreReadFromTheAttribute_WhereverTheFileIs()
+    {
+        var ids = GitChanges.MigrationIds(
+            """
+            abc123:src/EphemeralEnvs.Data/Migrations/20260101000000_First.Designer.cs:    [Migration("20260101000000_First")]
+            src/EphemeralEnvs.Data/Migrations/Products/Odd.cs:[MigrationAttribute("20260202000000_Second"), DbContext(typeof(X))]
+            """);
+
+        Assert.Equal(["20260101000000_First", "20260202000000_Second"], ids.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void NewMigrationIds_AreTheCompiledOnesTheBaseDoesNotHave_OldestFirst()
     {
         var ids = GitChanges.NewMigrationIds(
-        [
-            new('A', Migrations + "20260202000000_Second.cs"),
-            new('A', Migrations + "20260101000000_First.cs"),
-            new('A', Migrations + "20260101000000_First.Designer.cs"),
-            new('M', Migrations + "20250101000000_Old.cs"),
-            new('M', Migrations + "AppDbContextModelSnapshot.cs"),
-            new('A', Migrations + "Helper.cs"),
-            new('A', "src/Elsewhere/20260101000000_NotAMigration.cs"),
-        ]);
+            compiled: ["20260303000000_Third", "20260101000000_First", "20260202000000_Second"],
+            onBase: new HashSet<string>(["20260101000000_First"], StringComparer.Ordinal));
 
-        Assert.Equal(["20260101000000_First", "20260202000000_Second"], ids);
+        Assert.Equal(["20260202000000_Second", "20260303000000_Third"], ids);
     }
 }

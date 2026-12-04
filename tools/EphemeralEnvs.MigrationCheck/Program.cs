@@ -14,9 +14,13 @@ if (args is not ["--base", var baseRef])
 }
 
 IReadOnlyList<ChangedFile> changes;
+IReadOnlySet<string> onBase;
 try
 {
-    changes = GitChanges.Since(GitChanges.RepositoryRoot(), baseRef);
+    var root = GitChanges.RepositoryRoot();
+    var mergeBase = GitChanges.MergeBase(root, baseRef);
+    changes = GitChanges.Since(root, mergeBase);
+    onBase = GitChanges.MigrationIdsAt(root, mergeBase);
 }
 catch (InvalidOperationException ex)
 {
@@ -34,14 +38,9 @@ var createdTables = new HashSet<string>(StringComparer.Ordinal);
 var migrations = new List<NewMigration>();
 var errors = new List<string>();
 
-foreach (var id in GitChanges.NewMigrationIds(changes))
+foreach (var id in GitChanges.NewMigrationIds(compiled.Keys, onBase))
 {
-    if (!compiled.TryGetValue(id, out var type))
-    {
-        errors.Add($"{id}: the file is new, but the built EphemeralEnvs.Data has no migration with this id.");
-        continue;
-    }
-
+    var type = compiled[id];
     var migration = (Migration)Activator.CreateInstance(type)!;
     migration.ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL";
     var findings = OperationClassifier.Classify(migration.UpOperations, createdTables);

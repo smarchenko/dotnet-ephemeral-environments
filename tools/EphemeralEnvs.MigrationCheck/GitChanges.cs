@@ -7,16 +7,16 @@ namespace EphemeralEnvs.MigrationCheck;
 internal static partial class GitChanges
 {
     /// <summary>
-    /// Committed and uncommitted changes plus untracked files, so a run before the commit sees the new migration too.
+    /// Committed and uncommitted changes plus untracked files, so a run before the commit sees them too.
     /// In CI the working tree is clean and this is the pull request's diff.
     /// </summary>
-    public static IReadOnlyList<ChangedFile> Since(string repositoryRoot, string baseRef)
-    {
-        var mergeBase = Git(repositoryRoot, "merge-base", baseRef, "HEAD").Trim();
-        return Parse(
+    public static IReadOnlyList<ChangedFile> Since(string repositoryRoot, string mergeBase) =>
+        Parse(
             Git(repositoryRoot, "diff", "--name-status", "--no-renames", mergeBase),
             Git(repositoryRoot, "ls-files", "--others", "--exclude-standard"));
-    }
+
+    public static string MergeBase(string repositoryRoot, string baseRef) =>
+        Git(repositoryRoot, "merge-base", baseRef, "HEAD").Trim();
 
     public static string RepositoryRoot() => Git(Environment.CurrentDirectory, "rev-parse", "--show-toplevel").Trim();
 
@@ -27,20 +27,28 @@ internal static partial class GitChanges
             .Concat(Lines(untracked).Select(path => new ChangedFile('A', path)))
             .ToList();
 
-    /// <summary>Ids of the added migrations, in the order they are applied.</summary>
-    public static IReadOnlyList<string> NewMigrationIds(IReadOnlyList<ChangedFile> changes) =>
-        changes
-            .Where(c => c.Status == 'A' && c.Path.StartsWith(PullRequestRules.MigrationsFolder, StringComparison.Ordinal))
-            .Select(c => MigrationFile().Match(c.Path[PullRequestRules.MigrationsFolder.Length..]))
-            .Where(m => m.Success)
-            .Select(m => m.Groups[1].Value)
-            .Order(StringComparer.Ordinal)
-            .ToList();
+    /// <summary>The migration ids the Data project had at <paramref name="commit"/>.</summary>
+    public static IReadOnlySet<string> MigrationIdsAt(string repositoryRoot, string commit) =>
+        // git grep exits 1 when nothing matches: a base without migrations.
+        MigrationIds(Git(
+            repositoryRoot, emptyExitCode: 1, "grep", "-h", "-E", @"Migration(Attribute)?\(", commit, "--", PullRequestRules.DataProject));
+
+    public static IReadOnlySet<string> MigrationIds(string grepOutput) =>
+        MigrationAttributeText().Matches(grepOutput).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Compiled migrations the base does not have, in the order they are applied. By id, not by file: a migration may
+    /// sit in any folder and any file of the project.
+    /// </summary>
+    public static IReadOnlyList<string> NewMigrationIds(IEnumerable<string> compiled, IReadOnlySet<string> onBase) =>
+        compiled.Where(id => !onBase.Contains(id)).Order(StringComparer.Ordinal).ToList();
 
     private static string[] Lines(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static string Git(string directory, params string[] arguments)
+    private static string Git(string directory, params string[] arguments) => Git(directory, emptyExitCode: 0, arguments);
+
+    private static string Git(string directory, int emptyExitCode, params string[] arguments)
     {
         var start = new ProcessStartInfo("git")
         {
@@ -58,12 +66,11 @@ internal static partial class GitChanges
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
 
-        return process.ExitCode == 0
+        return process.ExitCode == 0 || process.ExitCode == emptyExitCode
             ? output
             : throw new InvalidOperationException($"git {string.Join(' ', arguments)}: {error.Result.Trim()}");
     }
 
-    // 14-digit timestamp, name, .cs; not the .Designer.cs next to it.
-    [GeneratedRegex(@"^(\d{14}_\w+)\.cs$")]
-    private static partial Regex MigrationFile();
+    [GeneratedRegex(@"Migration(?:Attribute)?\(""(\d{14}_\w+)""")]
+    private static partial Regex MigrationAttributeText();
 }
