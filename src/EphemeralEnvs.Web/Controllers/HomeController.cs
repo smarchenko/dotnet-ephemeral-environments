@@ -34,7 +34,8 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
                 GetProductsResult.Success { Page: var page } => View(
                     new HomeIndexModel(page.Items, statsTask is not null, stats, statsMessage)
                     {
-                        ShowNewest = cursor is not null,
+                        // Nothing newer = already the newest page. An empty page behind a cursor still needs a way out.
+                        ShowNewest = cursor is not null && (page.NewerCursor is not null || page.Items.Length == 0),
                         NewerCursor = page.NewerCursor,
                         OlderCursor = page.OlderCursor,
                     }),

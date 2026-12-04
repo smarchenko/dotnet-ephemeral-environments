@@ -67,6 +67,16 @@ public sealed class ProductPagingPageTests
         Assert.Contains(">Newest<", html, StringComparison.Ordinal);
     }
 
+    // Nothing newer = this already is the newest page, even though a cursor led here: "Newest" would change nothing.
+    [Fact]
+    public async Task Index_CursorButNothingNewer_HasNoNewestLink()
+    {
+        var html = await GetOk(Api(new ProductPageDto(Two, null, "old-1")), "/?cursor=abc");
+
+        Assert.Contains(">Older<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Newest<", html, StringComparison.Ordinal);
+    }
+
     // Whatever is typed into the address bar reaches the API as one value, never as extra parameters.
     [Fact]
     public async Task Index_Cursor_IsEscaped()

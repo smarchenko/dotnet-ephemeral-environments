@@ -131,12 +131,13 @@
     // The cursor of the page on screen (null = the newest). Cursors are the API's: sent back as they are.
     let cursor = null;
 
-    const showPager = ({ newerCursor, olderCursor }) => {
+    const showPager = ({ items, newerCursor, olderCursor }) => {
         const set = (button, target) => {
             button.classList.toggle('d-none', !target);
             button.dataset.cursor = target ?? '';
         };
-        pager.newest.classList.toggle('d-none', !cursor);
+        // Same rule as the server-side list: nothing newer = already the newest page, unless the page is empty.
+        pager.newest.classList.toggle('d-none', !(cursor && (newerCursor || items.length === 0)));
         set(pager.newer, newerCursor);
         set(pager.older, olderCursor);
     };

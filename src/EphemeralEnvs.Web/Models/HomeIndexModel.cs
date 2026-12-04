@@ -17,7 +17,7 @@ public sealed record HomeIndexModel(
 
     public static bool IsNew(ProductDto product, DateTimeOffset now) => product.CreatedAt >= now - NewWindow;
 
-    /// <summary>The page was reached through a cursor: offer the way back to the newest products.</summary>
+    /// <summary>The page is not the newest one: offer the way back there.</summary>
     public bool ShowNewest { get; init; }
 
     /// <summary>The API's cursor to newer products; <c>null</c> = nothing newer.</summary>
