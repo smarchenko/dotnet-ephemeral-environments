@@ -99,9 +99,12 @@ the working tree. Merge, then pull `master`, then deploy `prod`.
    by the previous version have no `title`.
 8. **Switch:** read `title`, still write both.
 9. **Stop writing `name`:** the property leaves the model; the migration only makes `name` nullable (otherwise inserts
-   fail). EF scaffolds a `DropColumn` here: remove it by hand, the drop belongs to the next release.
+   fail). EF scaffolds a `DropColumn` here: remove it by hand, the drop belongs to the next release. The finished
+   backfill class is deleted here too: it reads `name`, so it would break a fresh database after the drop, and the
+   contract PR may not touch DbTool.
 10. **Contract:** drop `name`, set `title` `NOT NULL`; a hand-written migration with `[ContractMigration("reason")]`.
-    (EF has nothing to scaffold for the drop: its snapshot lost the column in step 9.)
+    (EF scaffolds only the `NOT NULL` change: its snapshot lost the column in step 9, so the drop is added by hand,
+    after it, so that a missed backfill fails the migration before anything is dropped.)
 11. **Squawk** warnings in CI, and the checklist document.
 
 For each of 6-10 the docs say which neighbouring versions work with the schema and where rollback stops being safe.

@@ -22,8 +22,8 @@ A PoC, but as close to a real project as reasonable.
 - Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
 - Task 4 done: rename (PR #5) broke `prod`, repair (PR #6) merged and deployed; written up in
   [migrations.md](migrations.md). Part 1 of stage 4a is complete.
-- A re-deploy now keeps the DB password (in the working tree on `feature/keep-db-password`, awaiting commit). Next,
-  after that commit: plan part 2 (checks in CI, expand/backfill/switch/contract, Squawk).
+- Part 1 done (PRs #2-#7). [Plan part 2](superpowers/plans/2026-12-04-stage-4a-part2-expand-contract.md) (Tasks 5-12:
+  the two CI checks, expand, backfill, switch, stop writing, contract, Squawk) awaits the user's review.
 
 ## Roadmap
 
