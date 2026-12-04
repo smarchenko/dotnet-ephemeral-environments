@@ -19,9 +19,9 @@ A PoC, but as close to a real project as reasonable.
   [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say `Part of #1`). Dependabot's
   failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
 - Task 2 done: PR #3 merged.
-- Task 3 (env `prod`, data, load, pause, baseline: [migrations.md](migrations.md)) done in the working tree on
-  `feature/prod-env`, awaiting review/commit/PR; then the user creates `prod` from `master`. Next: Task 4 (the breaking
-  rename).
+- Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
+- Task 4 (the breaking rename): code and migration in the working tree on `feature/rename-name-to-title`, tests green;
+  next the user: commit, PR, merge, then deploy `prod` with `-PauseAfterMigrate` under load (guided).
 
 ## Roadmap
 
