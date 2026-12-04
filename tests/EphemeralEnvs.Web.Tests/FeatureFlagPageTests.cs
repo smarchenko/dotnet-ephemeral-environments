@@ -124,23 +124,6 @@ public sealed partial class FeatureFlagPageTests
         Assert.Contains($"{NotAvailable}<", html, StringComparison.Ordinal);
     }
 
-    // Not flags any more: ProductCount was introduced, released and retired (situation H); the heading always counts.
-    [Fact]
-    public async Task Index_HeadingShowsCount()
-    {
-        var html = await GetIndex(Api());
-
-        Assert.Contains("<h1>Products (2)</h1>", html, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Index_ApiUnreachable_HeadingWithoutCount()
-    {
-        var html = await GetIndex(StubApiHandler.Unreachable());
-
-        Assert.Contains("<h1>Products</h1>", html, StringComparison.Ordinal);
-    }
-
     private static void AssertPageWithProducts(string html, string statsMessage)
     {
         Assert.Contains(statsMessage, html, StringComparison.Ordinal);
@@ -172,7 +155,7 @@ public sealed partial class FeatureFlagPageTests
     private static StubApiHandler Api(Func<HttpRequestMessage, HttpResponseMessage>? stats = null) => new(request =>
         request.RequestUri!.AbsolutePath == "/products/stats"
             ? (stats ?? (_ => new HttpResponseMessage(HttpStatusCode.NotFound)))(request)
-            : JsonResponse(Products));
+            : JsonResponse(new ProductPageDto(Products, null, null)));
 
     private static HttpResponseMessage JsonResponse<T>(T body) => new(HttpStatusCode.OK)
     {

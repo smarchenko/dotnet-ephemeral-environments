@@ -16,4 +16,13 @@ public sealed record HomeIndexModel(
     public static readonly TimeSpan NewWindow = TimeSpan.FromHours(24);
 
     public static bool IsNew(ProductDto product, DateTimeOffset now) => product.CreatedAt >= now - NewWindow;
+
+    /// <summary>The page was reached through a cursor: offer the way back to the newest products.</summary>
+    public bool ShowNewest { get; init; }
+
+    /// <summary>The API's cursor to newer products; <c>null</c> = nothing newer.</summary>
+    public string? NewerCursor { get; init; }
+
+    /// <summary>The API's cursor to older products; <c>null</c> = nothing older.</summary>
+    public string? OlderCursor { get; init; }
 }

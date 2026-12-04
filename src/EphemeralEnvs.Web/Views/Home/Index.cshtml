@@ -4,12 +4,9 @@
 @{
     ViewData["Title"] = "Products (server-side)";
     var now = DateTimeOffset.UtcNow;
-    // The count in the heading (was flag ProductCount: introduced, released, retired). None when the API failed:
-    // "(0)" would be wrong.
-    var heading = ViewData["Error"] is null ? $"Products ({Model.Products.Count})" : "Products";
 }
 
-<h1>@heading</h1>
+<h1>Products</h1>
 <p class="text-muted">Rendered on the server: the Web calls the API through <code>Api__InternalBaseUrl</code>.</p>
 
 @if (ViewData["Error"] is string error)
@@ -43,7 +40,11 @@ else
         </div>
     }
 
-    @if (Model.Products.Count == 0)
+    @if (Model.Products.Count == 0 && Model.ShowNewest)
+    {
+        <p>Nothing more here.</p>
+    }
+    else if (Model.Products.Count == 0)
     {
         <p>No products yet. Add one on the <a asp-action="Widget">Widget</a> page.</p>
     }
@@ -71,5 +72,23 @@ else
                 }
             </tbody>
         </table>
+    }
+
+    @if (Model.ShowNewest || Model.NewerCursor is not null || Model.OlderCursor is not null)
+    {
+        <nav class="d-flex gap-3" aria-label="Pages">
+            @if (Model.ShowNewest)
+            {
+                <a asp-action="Index">Newest</a>
+            }
+            @if (Model.NewerCursor is { } newer)
+            {
+                <a asp-action="Index" asp-route-cursor="@newer">Newer</a>
+            }
+            @if (Model.OlderCursor is { } older)
+            {
+                <a asp-action="Index" asp-route-cursor="@older">Older</a>
+            }
+        </nav>
     }
 }

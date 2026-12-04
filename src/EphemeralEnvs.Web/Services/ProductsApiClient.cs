@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 using EphemeralEnvs.Contracts;
 
@@ -7,10 +8,27 @@ namespace EphemeralEnvs.Web.Services;
 /// <summary>Typed client for the API, used server-side. BaseAddress and timeout are set in Program.cs.</summary>
 public sealed class ProductsApiClient(HttpClient http)
 {
-    /// <exception cref="HttpRequestException">API unreachable or returned a non-success status.</exception>
+    /// <summary>
+    /// GET /products: the newest page, or the one <paramref name="cursor"/> (from an earlier page) points to.
+    /// Only a 400 that blames the cursor is <see cref="GetProductsResult.CursorRejected"/>; any other 400 means our own
+    /// request is wrong, so it throws.
+    /// </summary>
+    /// <exception cref="HttpRequestException">API unreachable or returned another non-success status.</exception>
     /// <exception cref="TaskCanceledException">Timeout (or the request was aborted).</exception>
-    public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(CancellationToken ct) =>
-        await http.GetFromJsonAsync<ProductDto[]>(new Uri("products", UriKind.Relative), ct) ?? [];
+    public async Task<GetProductsResult> GetProductsAsync(string? cursor, CancellationToken ct)
+    {
+        var path = cursor is null ? "products" : $"products?cursor={Uri.EscapeDataString(cursor)}";
+        using var response = await http.GetAsync(new Uri(path, UriKind.Relative), ct);
+        if (response.StatusCode == HttpStatusCode.BadRequest && cursor is not null && await BlamesTheCursorAsync(response, ct))
+        {
+            return new GetProductsResult.CursorRejected();
+        }
+
+        response.EnsureSuccessStatusCode();
+        var page = await response.Content.ReadFromJsonAsync<ProductPageDto>(ct)
+            ?? throw new HttpRequestException("GET products returned an empty body.");
+        return new GetProductsResult.Success(page);
+    }
 
     /// <summary>GET /products/stats. <c>null</c> when the API answers 404 (its ProductStats flag is off).</summary>
     /// <exception cref="HttpRequestException">API unreachable or returned another non-success status.</exception>
@@ -42,5 +60,24 @@ public sealed class ProductsApiClient(HttpClient http)
 
         response.EnsureSuccessStatusCode();
         return CreateProductResult.Success;
+    }
+
+    /// <summary>The API's ValidationProblemDetails names the cursor. Anything unreadable does not.</summary>
+    private static async Task<bool> BlamesTheCursorAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if (response.Content.Headers.ContentType?.MediaType != "application/problem+json")
+        {
+            return false;
+        }
+
+        try
+        {
+            var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(ct);
+            return problem?.Errors.ContainsKey(ProductPaging.CursorField) == true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }

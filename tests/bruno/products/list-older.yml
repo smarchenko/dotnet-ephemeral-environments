@@ -1,0 +1,32 @@
+info:
+  name: list older
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/products?cursor={{olderCursor}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    # At least two of the five seeded remain after a first page of 3; the cursor carries the size.
+    - expression: res.body.items.length
+      operator: gte
+      value: "2"
+    - expression: res.body.newerCursor
+      operator: isString
+  scripts:
+    - type: tests
+      code: |-
+        test("continues after the first page without overlap", function () {
+          const firstPage = bru.getVar("firstPage");
+          const boundary = Date.parse(bru.getVar("lastCreatedAt"));
+          for (const product of res.getBody().items) {
+            expect(firstPage).to.not.include(product.id);
+            expect(Date.parse(product.createdAt)).to.be.at.most(boundary);
+          }
+        });

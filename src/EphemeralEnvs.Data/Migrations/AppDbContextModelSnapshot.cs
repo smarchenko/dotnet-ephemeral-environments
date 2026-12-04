@@ -66,6 +66,9 @@ namespace EphemeralEnvs.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_products_created_at_id");
+
                     b.ToTable("products", (string)null);
                 });
 #pragma warning restore 612, 618

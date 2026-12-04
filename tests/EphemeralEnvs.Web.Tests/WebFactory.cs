@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EphemeralEnvs.Web.Tests;
 
 /// <summary>
-/// Hosts the Web in memory. The API is replaced by <paramref name="apiHandler"/> (default: an empty product list).
+/// Hosts the Web in memory. The API is replaced by <paramref name="apiHandler"/> (default: an empty product page).
 /// Settings are applied via <c>UseSetting</c>, so they override appsettings.json like environment variables do.
 /// <paramref name="configureServices"/> can add or replace services for a single test.
 /// </summary>
@@ -35,7 +35,7 @@ public sealed partial class WebFactory(
 
         var handler = apiHandler ?? new StubApiHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent("[]", System.Text.Encoding.UTF8, "application/json"),
+            Content = new StringContent("""{"items":[],"newerCursor":null,"olderCursor":null}""", System.Text.Encoding.UTF8, "application/json"),
         });
         builder.ConfigureTestServices(services =>
         {

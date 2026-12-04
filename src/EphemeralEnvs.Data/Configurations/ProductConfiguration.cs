@@ -16,5 +16,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Name).HasColumnName("name").IsRequired().HasMaxLength(Product.NameMaxLength);
         builder.Property(p => p.Price).HasColumnName("price").HasColumnType($"numeric({Product.PricePrecision},{Product.PriceScale})");
         builder.Property(p => p.CreatedAt).HasColumnName("created_at");
+
+        // The order and the seek of GET /products (read backwards for newest first).
+        builder.HasIndex(p => new { p.CreatedAt, p.Id }).HasDatabaseName("ix_products_created_at_id");
     }
 }

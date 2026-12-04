@@ -192,7 +192,7 @@ Endpoints (errors are returned as ProblemDetails, `application/problem+json`):
 
 | Request | Result |
 |---|---|
-| `GET /products` | all products, newest first |
+| `GET /products` | one page, newest first (default 50); `limit` or `cursor`, see [Product list paging](#product-list-paging) |
 | `GET /products/{id}` | 200, or 404 if not found / not a GUID |
 | `POST /products` `{"name":"Pen","price":1.50}` | 201 + `Location: /products/{id}`; 400 if `name` is empty/whitespace/longer than 200 or `price` is not in 0.01 … 9999999999999999.99 or has more than 2 decimal places (`1.005` → 400, `1.500` is fine) |
 | `GET /products/stats` | count, average price, newest `CreatedAt`; **404** while flag `ProductStats` is off (`[FeatureGate]`; the operation is also hidden from Swagger) |
@@ -239,6 +239,28 @@ W3C `traceparent` header is continued). EF Core SQL commands are logged only in 
 their traces (see [Telemetry](#telemetry)).
 
 Resilience (retries, timeouts, breaker) and the experiments with the chaos switch: [resilience.md](resilience.md).
+
+## Product list paging
+
+The list is a **keyset iterator**, not numbered pages.
+
+```jsonc
+// GET /products            (or ?limit=3: 1..200, default 50)
+{ "items": [ /* newest first */ ], "newerCursor": null, "olderCursor": "b3w2Mzg..." }
+// GET /products?cursor=b3w2Mzg...
+{ "items": [ /* ... */ ], "newerCursor": "bnw2Mzg...", "olderCursor": null }
+```
+
+- A cursor is an opaque string: send it back as it is. It carries the direction, the position (`created_at`, `id`) and
+  the page size, so `limit` and `cursor` together are a 400, and so is a string that is not a cursor.
+- `null` = nothing in that direction: no link, no button. There is no total count and no `COUNT` query: the API reads one
+  row more than the page to know whether there is more.
+- Order and seek are on (`created_at`, `id`), compared as one row (`(created_at, id) < (...)`) and backed by the index
+  `ix_products_created_at_id`, so a deep page costs the same as the first one (one query), and products added while you
+  page do not shift or repeat what you saw. `id` breaks ties of equal `created_at`.
+- Why not `page=N` (offset): it repeats rows while products are being added and reads everything it skips.
+- Web and widget: "Newest", "Newer", "Older", straight from the cursors; neither knows how the API pages. The
+  server-side page redirects to the newest on a rejected cursor.
 
 ## Run the Web locally
 
@@ -435,7 +457,8 @@ npm test                               # bru run --env dev
 | `auth` | qa token present | `QA_TOKEN` is provided (see "Secrets" below) |
 | `health` | live, ready | 200, `Healthy` |
 | `features` | get features | 200, `productStats` is a boolean |
-| `products` | list, get seeded | the five seeded products by id, name and price |
+| `products` | list, list older | a page of 3, newest first, with `olderCursor`; following it continues without overlap |
+| `products` | get seeded | a seeded product by id: name and price |
 | `products` | get unknown, get not a guid | the API's 404 (`status` in the body, so a wrong host does not pass) |
 | `products` | create valid, get created | 201 with `Location`; the new product reads back (its id travels in the runtime variable `createdId`, so run them in order) |
 | `products` | create invalid | 400 with errors for `Name` and `Price` |

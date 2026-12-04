@@ -60,18 +60,20 @@ running now (and the one we may roll back to) will do with the new schema.
 
 `GET /products` returns every row, which no real application survives at this size.
 
-- A cursor (keyset) iterator, not numbered pages: `GET /products?limit=50` returns the newest; `&olderThan=<id>` or
-  `&newerThan=<id>` continues from a product the caller already has (the last or first of its page). `limit` at most 200;
-  an unknown id, both cursors or a bad limit -> 400. The response stays an array of the same objects, newest first, so
-  existing clients still parse it. No total count (counting a million rows on every request is its own problem); fewer
-  items than `limit` means the end.
+- A cursor (keyset) iterator, not numbered pages. `GET /products?limit=50` (1..200, default 50) returns the newest as
+  `{ "items": [...], "newerCursor": null, "olderCursor": "..." }`; every further request sends only `?cursor=...`.
+- A cursor is an opaque string carrying all it needs: direction, position (`created_at`, `id`) and page size. `null` =
+  nothing in that direction. An unreadable cursor, a bad limit, or `limit` together with `cursor` -> 400.
+- All paging logic is in the API: it reads one row more than the page (no `COUNT`), clients only pass cursors back.
+- This **changes the response** from an array to an object: a breaking change, made now, while there is no `prod` and all
+  clients (Web, widget, Bruno, tests) are in this repo. (Changed 2026-12-04 from "plain product id, array response".)
 - Order and seek by (`created_at`, `id`), with a matching index added by a migration in the same PR: a page costs the
   same however deep it is, and new rows arriving do not shift or repeat what was already shown.
 - Rejected: offset (`page=N`) repeats rows while products are being added and slows down with depth; streaming the whole
   list (`IAsyncEnumerable`) still reads a million rows.
 - Web product list and the JS widget show one page with "Newer" / "Older".
 - The Bruno `list` check no longer expects the seeded products on the first page (they are the oldest; `get seeded`
-  still reads one by id): it checks the limit, the order and that the next page (`olderThan`) continues without overlap.
+  still reads one by id): it checks the limit, the order and that following `olderCursor` continues without overlap.
 
 ### Process: one release = one branch and PR
 

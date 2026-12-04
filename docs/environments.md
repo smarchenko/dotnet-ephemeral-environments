@@ -254,6 +254,8 @@ life in three commits. To replay it, check out each commit (`git switch --detach
 | `3247a08` release | `true` | `Products (5)` | `-Flags ProductCount=false` -> `Products` (kill switch) |
 | `c5920ab` retire | gone (no flag, no check in code) | `Products (5)` | `-Flags ProductCount` -> `Unknown flag 'ProductCount'. Declared: ...` |
 
+(The count itself was removed later, when the list got paging: it would only have counted the page.)
+
 Release is a config change only, so it can be rolled back without a code change. Retire removes the check, the
 constant and the config entry together; the architecture test fails if the config entry is left behind (see
 [development.md](development.md#retire-a-flag)).

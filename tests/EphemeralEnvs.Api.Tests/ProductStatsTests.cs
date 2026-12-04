@@ -28,7 +28,7 @@ public sealed class ProductStatsTests(PostgresFixture postgres) : IClassFixture<
         await client.PostAsJsonAsync("/products", new CreateProductRequest { Name = "Dear", Price = 3.00m });
 
         // The class's database is shared by its tests: compare with the list, not with fixed numbers.
-        var list = await client.GetFromJsonAsync<ProductDto[]>("/products");
+        var list = (await client.GetFromJsonAsync<ProductPageDto>("/products"))?.Items;
         var stats = await client.GetFromJsonAsync<ProductStatsDto>("/products/stats");
 
         Assert.NotNull(list);
