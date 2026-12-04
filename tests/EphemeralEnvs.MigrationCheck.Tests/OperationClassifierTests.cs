@@ -100,6 +100,32 @@ public sealed class OperationClassifierTests
         Assert.StartsWith("DropTable", finding.Operation, StringComparison.Ordinal);
     }
 
+    // What EF scaffolds for "make it required": Npgsql first runs UPDATE ... SET title = '' WHERE title IS NULL, so a missed
+    // backfill is not an error but silent loss.
+    [Theory]
+    [InlineData("", null)]
+    [InlineData(null, "'x'")]
+    public void TighteningToNotNullWithADefault_IsForbidden(string? value, string? sql)
+    {
+        var operation = Alter("character varying(200)", "character varying(200)", wasNullable: true, nullable: false);
+        operation.DefaultValue = value;
+        operation.DefaultValueSql = sql;
+
+        var finding = Assert.Single(OperationClassifier.Classify([operation]));
+
+        Assert.True(finding.Forbidden);
+        Assert.Contains("defaultValue", finding.SafeAlternative, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TighteningToNotNullWithoutADefault_IsAnOrdinaryFinding()
+    {
+        var finding = Assert.Single(OperationClassifier.Classify(
+            [Alter("character varying(200)", "character varying(200)", wasNullable: true, nullable: false)]));
+
+        Assert.False(finding.Forbidden);
+    }
+
     // Raw SQL can touch any table, so a table created here does not excuse it.
     [Fact]
     public void RawSql_IsAFinding_EvenNextToANewTable()

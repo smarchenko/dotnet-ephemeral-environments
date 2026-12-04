@@ -96,6 +96,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - (2026-12-04) `tools/EphemeralEnvs.MigrationCheck` over EF operations; unknown = unsafe; the only safe type changes are
   a longer `varchar` and `varchar` -> `text`; uncommitted and untracked files count (usable before a commit).
 
+- (2026-12-04) `old-version-compat` = `tools/compat-check.ps1`: previous API + previous Bruno on the new schema, only
+  into a database named `*compat*`, which it drops and recreates. Migrations are new by id, not by file name. A `NOT
+  NULL` change with a default is forbidden even with `[ContractMigration]`. The ruleset requires up-to-date branches. Both checks compare with the PR's target branch (enough while every merge is
+  deployed before the next).
+
 ## Database password of an env
 
 - (2026-12-04) A re-deploy keeps the running password; new only on a first deploy and `db-reset`. Replaces "new on every

@@ -26,11 +26,18 @@ In CI it is the job `migration-safety` on every pull request. Exit 0 = safe or n
 | non-unique index; dropping an index or constraint | unique index; unique, check, foreign or primary key constraint |
 | | `migrationBuilder.Sql`, and any operation the tool does not know |
 
+**Forbidden even with the attribute:** nullable -> `NOT NULL` **with a default**. This is what EF scaffolds when a
+property becomes required, and the database then first writes the default into every empty row: a missed backfill is not
+an error but silently lost data. Delete `defaultValue` from the migration.
+
 More rules:
 
 - A migration with the attribute is a **contract step**: it must be the only new migration, and the branch must not
   change anything under `src/` outside `EphemeralEnvs.Data`.
 - A migration that is already on the target branch must not be edited, renamed or deleted.
+
+- "New" means a migration id (`[Migration("...")]`) the target branch does not have, wherever its file is.
+- `HasData`, table comments, extensions and sequences changes are unknown to the check, so they count as unsafe.
 
 **What it cannot see:** whether the attribute's reason is true (it is a promise); anything that is not in the
 migration (a changed query, a renamed enum value in a column, data written differently); locks and table rewrites
@@ -38,6 +45,41 @@ migration (a changed query, a renamed enum value in a column, data written diffe
 
 Run on the rename that broke `prod`, it says: `RenameColumn products.name -> title: the running version still uses the
 old name. Instead: expand/contract...`.
+
+### `old-version-compat` (the previous version, for real)
+
+`tools/compat-check.ps1` does not reason about the migration: it **runs the previous version on the new schema**.
+
+1. The merge base with the target branch, checked out into a temporary worktree.
+2. Its migrations and demo data into an empty database.
+3. This branch's migrations on top.
+4. The **previous** API started against it, checked by the **previous** Bruno collection (flags on).
+
+No new migration = nothing to check. In CI: job `old-version-compat`, with its own throwaway Postgres. Locally, with
+the platform running:
+
+```powershell
+./tools/compat-check.ps1 -BaseRef master -ConnectionString 'Host=localhost;Port=5442;Database=ee_compat;Username=postgres;Password=postgres'
+```
+
+The script **drops** the database and creates it again, so its name must contain `compat`. Node and the
+.NET SDK are needed; port 5136 must be free (`-Port` otherwise).
+
+On the rename that broke `prod`: 6 of 13 requests fail with `42703: column p.name does not exist`. On the paging index:
+12 of 12 pass.
+
+**What it cannot see:** anything the previous Bruno collection does not call; the Web, DbTool and background work;
+behaviour that needs a lot of data (locks, timeouts); the version before the previous one; **data written by the new
+version** that the old one reads after a rollback (the check only has rows the old version wrote).
+
+### What is the base?
+
+Both checks compare with the **target branch** of the pull request (`--base` / `-BaseRef`), as a stand-in for what is
+running. That holds while every merge is deployed before the next one, and while a pull request is **up to date with
+its target** when it merges: the checks do not run again when the target moves, so two green pull requests can break
+each other (one starts using a column the other drops). The ruleset's "Require branches to be up to date before
+merging" closes that. If releases are batched, compare with what is
+deployed (the release tag) instead: two migrations that are each safe can be unsafe when shipped together.
 
 ## What happened to `prod`
 

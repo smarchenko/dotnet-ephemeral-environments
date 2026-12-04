@@ -6,7 +6,11 @@ using Microsoft.EntityFrameworkCore.Migrations.Operations;
 namespace EphemeralEnvs.MigrationCheck;
 
 /// <summary>An operation that can break code running while the migration is applied, or the previous version after a rollback.</summary>
-internal sealed record Finding(string Operation, string Problem, string SafeAlternative);
+internal sealed record Finding(string Operation, string Problem, string SafeAlternative)
+{
+    /// <summary>The migration itself does damage: [ContractMigration] cannot excuse it.</summary>
+    public bool Forbidden { get; init; }
+}
 
 internal static partial class OperationClassifier
 {
@@ -92,6 +96,17 @@ internal static partial class OperationClassifier
     {
         var old = alter.OldColumn;
         var column = $"{alter.Table}.{alter.Name}";
+
+        if (old.IsNullable && !alter.IsNullable && (alter.DefaultValue is not null || alter.DefaultValueSql is not null))
+        {
+            return new(
+                $"AlterColumn {column} to NOT NULL with a default",
+                "the database first writes the default into every empty row, so a missed backfill is silent data loss, not an error",
+                "remove defaultValue/defaultValueSql from the migration (EF adds it by itself): then an empty row makes it fail")
+            {
+                Forbidden = true,
+            };
+        }
 
         if (old.IsNullable && !alter.IsNullable)
         {

@@ -23,8 +23,11 @@ A PoC, but as close to a real project as reasonable.
 - Task 4 done: rename (PR #5) broke `prod`, repair (PR #6) merged and deployed; written up in
   [migrations.md](migrations.md). Part 1 of stage 4a is complete.
 - Part 1 done (PRs #2-#7). [Plan part 2](superpowers/plans/2026-12-04-stage-4a-part2-expand-contract.md), inline.
-- Task 5 (`migration-safety`) in the working tree on `feature/migration-safety-check`, awaiting review/commit/PR; then
-  the user adds it to the required checks. Next: Task 6 (`old-version-compat`).
+- Task 5 done: PR #8 merged, `migration-safety` is a required check.
+- Task 6 (`old-version-compat`) in the working tree on `feature/old-version-compat`, with the fixes of the review of
+  both checks, awaiting review/commit/PR; then the required check, "up to date before merging", and the replay of the
+  rename (throwaway branch, PR closed unmerged). Next: Task 7 (expand).
+- `README.md` rewritten (what works vs. what is planned), in the working tree; the user commits it separately, after Task 6.
 
 ## Roadmap
 
@@ -64,3 +67,5 @@ A PoC, but as close to a real project as reasonable.
 - Flaky on CI once (2026-12-04, PR of the revert): the in-memory span exporter got no span at all; root cause not found
   (not reproduced in 25 local runs on 2 cores). The chaos test no longer needs it; `TracingTests` (and DbTool's) use the
   same pattern and may flake the same way.
+- Stage 4a checks (review): `HasData`/comments/extensions count as unsafe; actions pinned by tag, not SHA (stage 5b);
+  Pester tests are not in CI; the compat log excerpt is noisy.

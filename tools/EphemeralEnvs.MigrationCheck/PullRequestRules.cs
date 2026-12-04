@@ -21,9 +21,15 @@ internal static class PullRequestRules
                 + "leave it as it is and add a new migration.");
         }
 
+        foreach (var migration in migrations)
+        {
+            errors.AddRange(migration.Findings.Where(f => f.Forbidden)
+                .Select(f => $"{migration.Id}: {f.Operation}: {f.Problem}. Instead: {f.SafeAlternative}."));
+        }
+
         foreach (var migration in migrations.Where(m => !m.IsContract))
         {
-            errors.AddRange(migration.Findings.Select(finding =>
+            errors.AddRange(migration.Findings.Where(f => !f.Forbidden).Select(finding =>
                 $"{migration.Id}: {finding.Operation}: {finding.Problem}. Instead: {finding.SafeAlternative}. "
                 + "If this really is the contract step, mark the migration [ContractMigration(\"why it is safe now\")]."));
         }
