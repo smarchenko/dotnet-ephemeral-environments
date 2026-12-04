@@ -59,3 +59,6 @@ A PoC, but as close to a real project as reasonable.
   `lock (spans)` in `TracingTests`.
 - Stage 3: the missing-token message does not mention an empty value in `.env`; every non-dev env must pass `apiHost` too
   (could set `Host` only when defined); the `npm test` comment in `development.md` omits the skip flag.
+- Flaky on CI once (2026-12-04, PR of the revert): the in-memory span exporter got no span at all; root cause not found
+  (not reproduced in 25 local runs on 2 cores). The chaos test no longer needs it; `TracingTests` (and DbTool's) use the
+  same pattern and may flake the same way.

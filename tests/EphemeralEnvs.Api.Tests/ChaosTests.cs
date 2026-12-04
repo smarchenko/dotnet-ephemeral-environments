@@ -3,10 +3,12 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
+using EphemeralEnvs.Api.Chaos;
 
-using OpenTelemetry.Trace;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EphemeralEnvs.Api.Tests;
 
@@ -194,33 +196,25 @@ public sealed class ChaosTests
         Assert.Equal(0.5, (await Read(get)).GetProperty("failureRate").GetDouble());
     }
 
+    // The middleware alone, with a request activity of our own. Going through a host and an exporter relies on the
+    // process-wide ActivitySources, shared with tests running in parallel: on CI the exporter once got no span at all.
+    // That the API's server span reaches an exporter is TracingTests' job.
     [Fact]
     public async Task Chaos_InjectedFailure_IsTaggedOnSpan()
     {
-        var spans = new List<Activity>();
-        var traceId = ActivityTraceId.CreateRandom();
-        await using (var factory = new ApiFactory(
-            NoDb,
-            Enabled,
-            services => services.ConfigureOpenTelemetryTracerProvider(b => b.AddInMemoryExporter(spans))))
-        {
-            using var client = factory.CreateClient();
-            using var put = await Put(client, """{"failureRate":1}""");
+        var state = new ChaosState();
+        state.Set(new ChaosSettings { FailureRate = 1 });
+        var middleware = new ChaosMiddleware(_ => Task.CompletedTask, state, NullLogger<ChaosMiddleware>.Instance);
+        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Path = "/products";
+        context.Response.Body = new MemoryStream();
+        using var request = new Activity("request").Start();
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, Rel("/products"));
-            request.Headers.Add("traceparent", $"00-{traceId.ToHexString()}-{ActivitySpanId.CreateRandom().ToHexString()}-01");
-            using var response = await client.SendAsync(request);
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        }
+        await middleware.InvokeAsync(context);
 
-        // The factory is disposed: the providers have flushed, so the server span (it ends after the response) is in.
-        Activity server;
-        lock (spans)
-        {
-            server = Assert.Single(spans, s => s.TraceId == traceId && s.Kind == ActivityKind.Server);
-        }
-
-        Assert.Equal("failure", server.GetTagItem("chaos.injected"));
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
+        Assert.Equal("failure", request.GetTagItem(ChaosMiddleware.SpanTag));
     }
 
     private static Uri Rel(string path) => new(path, UriKind.Relative);
