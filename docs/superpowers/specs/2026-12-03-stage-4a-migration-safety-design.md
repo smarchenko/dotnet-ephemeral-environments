@@ -105,7 +105,8 @@ the working tree. Merge, then pull `master`, then deploy `prod`.
 10. **Contract:** drop `name`, set `title` `NOT NULL`; a hand-written migration with `[ContractMigration("reason")]`.
     (EF scaffolds only the `NOT NULL` change: its snapshot lost the column in step 9, so the drop is added by hand,
     after it, and the `defaultValue` EF adds is removed: with it the database fills empty rows silently; without it a
-    missed backfill fails the migration before anything is dropped.)
+    missed backfill fails the migration. Nothing is dropped then because PostgreSQL runs the migration as one
+    transaction, not because of the order of the operations: tested by swapping them, the test still passes.)
 11. **Squawk** warnings in CI, and the checklist document.
 
 For each of 6-10 the docs say which neighbouring versions work with the schema and where rollback stops being safe.

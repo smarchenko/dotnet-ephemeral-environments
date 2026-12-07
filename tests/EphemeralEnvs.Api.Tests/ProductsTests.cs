@@ -50,9 +50,9 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Contains(all, p => p.Id == created.Id);
     }
 
-    // Stop-writing step of the rename name -> title: new rows have a title and no name; the API still says "name".
+    // After the rename name -> title: the API still says "name"; the database has only the column `title`.
     [Fact]
-    public async Task Post_WritesTheTitleColumn_AndLeavesTheNameColumnEmpty()
+    public async Task Post_WritesTheTitleColumn()
     {
         var response = await _client.PostAsJsonAsync("/products", new CreateProductRequest { Name = "Tea", Price = 3m });
         var created = await response.Content.ReadFromJsonAsync<ProductDto>();
@@ -60,12 +60,9 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT name, title FROM products WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand("SELECT title FROM products WHERE id = @id", connection);
         command.Parameters.AddWithValue("id", created.Id);
-        await using var reader = await command.ExecuteReaderAsync();
-        Assert.True(await reader.ReadAsync());
-        Assert.True(reader.IsDBNull(0));
-        Assert.Equal("Tea", reader.GetString(1));
+        Assert.Equal("Tea", await command.ExecuteScalarAsync());
         Assert.Equal("Tea", created.Name);
     }
 

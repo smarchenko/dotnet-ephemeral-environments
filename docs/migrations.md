@@ -172,13 +172,26 @@ with the version before it. Rollback below means "deploy the previous release's 
 | 2 | **Backfill** (Task 8) | the same | the same, plus DbTool `backfill` after roll-out | yes: nothing it reads changed |
 | 3 | **Switch** (Task 9) | the same | reads `title` (the name if a row has none), still writes both | yes: `name` is still written, so the previous release reads correct rows |
 | 4 | **Stop writing** (Task 10) | `name` nullable, `title` | reads and writes only `title`; the backfill is deleted | **only to release 3**: it reads `title`. Release 2 and earlier read `name`, which new rows no longer have |
+| 5 | **Contract** (Task 11) | `title` NOT NULL, `name` dropped | the same code | **to nothing before it**: release 4 is the oldest that works |
+
+**Release 4, on `prod`** (2026-12-07, `-PauseAfterMigrate` under load): no error from the schema while the previous version
+(release 3) served on the column made nullable. Afterwards the share of rows without a `name` grows with the load: the new
+version does not write it. This is also how to tell that no old writer is left: `max(created_at) FILTER (WHERE name IS NOT
+NULL)` stops moving while `max(created_at)` keeps growing.
+
+Measured right after the deploy: last row with a name 13:46:29, last row 13:47:07, rows without a title 0. Only a minute
+had passed, so it is repeated after a few minutes of load before the next release.
+
+**Why the column cannot be dropped in the same release.** The deploy migrates first and replaces the containers after, so the
+previous version is still serving when the migration runs: a drop there is the failure of the plain rename again. It also
+ends the rollback: after the drop, releases 3 and earlier cannot run.
 
 **Release 3, on `prod`** (deployed by the user): the API answers with `title`. The fallback `Title ?? Name` is a belt for
 rows the previous release wrote without a title (a roll-out, a rollback). It is **temporary and has an exit condition**: it
 goes when no row can lack a title: `count(*) WHERE title IS NULL` is 0 and no version that does not write it is left.
 A made-up default in the column is not an alternative: it looks like real data and hides the gap.
 
-**Release 2, on `prod`** (2026-12-09): deployed with `-SkipBackfill`, then `backfill.ps1` (batch 5000, no pause) beside
+**Release 2, on `prod`** (2026-12-07): deployed with `-SkipBackfill`, then `backfill.ps1` (batch 5000, no pause) beside
 `load.ps1`. No failed request. What the load saw, one 10 s window each:
 
 | | no backfill | during the backfill | |
@@ -194,3 +207,17 @@ for a real system are a smaller `-BatchSize` and a `-BatchDelayMs`.
 **Release 1, on `prod`** (2026-12-07, `-PauseAfterMigrate` under `load.ps1`): no failed request while the previous version
 served on the new schema; only the usual recreate noise after Enter. Afterwards `title IS NULL` in 1,001,911 of
 1,002,003 rows: the 92 filled ones are what the load wrote with the new version. The rest wait for the backfill.
+
+**Release 5, the contract** (its own PR, `[ContractMigration]`): `title` NOT NULL, then `DropColumn name`.
+
+- EF scaffolded `AlterColumn title ... defaultValue: ""`. The check **forbids** this even with the attribute (the database
+  would first write `''` into every row without a title). It was removed by hand; `DropColumn` was added by hand (the EF
+  snapshot lost the column in release 4, so EF has nothing to drop).
+- Without the attribute `migration-safety` is red on both operations; with it both are listed as "(allowed)". The PR may
+  touch `src/` only inside `EphemeralEnvs.Data` (the check enforces it); tests and docs may change.
+- **What protects the data is atomicity, not order.** A row without a title makes `NOT NULL` fail, and PostgreSQL runs the
+  migration as one transaction, so the drop is rolled back with it. This was tested by putting `DropColumn` first: the test
+  still passes. (It would not hold for a non-transactional operation such as `CREATE INDEX CONCURRENTLY`, or if the two
+  were separate migrations.) `ContractMigrationTests` covers: a row without a title fails it and nothing is dropped;
+  with titles everywhere it applies; no default is left on `title`.
+- Mutations seen red: the attribute removed (static check); EF's `defaultValue` put back (all three tests).
