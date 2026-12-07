@@ -12,12 +12,12 @@
 \endif
 \timing on
 
--- The column names here are those before the stage 4a rename demo (name): this script runs once, before it.
+-- Writes the column title (the old column name is not written any more since the stage 4a rename).
 -- Spread back over time, 30 s apart (a million = about a year), prices between 1 and 1000.
-INSERT INTO products (id, name, price, created_at)
+INSERT INTO products (id, title, price, created_at)
 SELECT gen_random_uuid(), 'Prod item ' || n, round((random() * 999 + 1)::numeric, 2), now() - n * interval '30 seconds'
 FROM generate_series(1, :count) AS n
-WHERE NOT EXISTS (SELECT 1 FROM products WHERE name LIKE 'Prod item %');
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE title LIKE 'Prod item %');
 
 -- Fresh statistics, so the planner knows how big the table is now.
 ANALYZE products;

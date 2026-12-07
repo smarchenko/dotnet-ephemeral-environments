@@ -192,7 +192,8 @@ A backfill fills a new column of **old rows**, in a release of its own after the
 - Run by the deploy **after** the apps are up, by every env, production included (`seed` still refuses production).
   For a table where that takes long: `deploy.ps1 -SkipBackfill`, then `./deploy/backfill.ps1 -Env <env>`.
 - Delete the class in the release that drops the column it reads: a fresh database has no old rows, and the old column
-  is gone.
+  is gone. With none left `backfill` does nothing and succeeds (the deploy runs it after every release). The tool also
+  runs backfills registered in its host, which is how its tests have one of their own.
 
 ```powershell
 dotnet run --project src/EphemeralEnvs.DbTool -- backfill            # or: backfill 0001-product-title

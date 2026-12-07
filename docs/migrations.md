@@ -171,6 +171,12 @@ with the version before it. Rollback below means "deploy the previous release's 
 | 1 | **Expand** (PR of Task 7) | `name`, new `title` (nullable) | writes both, reads `name` | yes: it ignores `title` |
 | 2 | **Backfill** (Task 8) | the same | the same, plus DbTool `backfill` after roll-out | yes: nothing it reads changed |
 | 3 | **Switch** (Task 9) | the same | reads `title` (the name if a row has none), still writes both | yes: `name` is still written, so the previous release reads correct rows |
+| 4 | **Stop writing** (Task 10) | `name` nullable, `title` | reads and writes only `title`; the backfill is deleted | **only to release 3**: it reads `title`. Release 2 and earlier read `name`, which new rows no longer have |
+
+**Release 3, on `prod`** (deployed by the user): the API answers with `title`. The fallback `Title ?? Name` is a belt for
+rows the previous release wrote without a title (a roll-out, a rollback). It is **temporary and has an exit condition**: it
+goes when no row can lack a title: `count(*) WHERE title IS NULL` is 0 and no version that does not write it is left.
+A made-up default in the column is not an alternative: it looks like real data and hides the gap.
 
 **Release 2, on `prod`** (2026-12-09): deployed with `-SkipBackfill`, then `backfill.ps1` (batch 5000, no pause) beside
 `load.ps1`. No failed request. What the load saw, one 10 s window each:

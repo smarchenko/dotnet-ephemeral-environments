@@ -49,13 +49,13 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         var cs = await postgres.CreateDatabaseAsync();
         await InsertOldProductAsync(cs);
 
-        var exitCode = await DbToolCli.RunAsync(["backfill"], Config(cs, environmentName));
+        var exitCode = await DbToolCli.RunAsync(["backfill"], Config(cs, environmentName), WithTestBackfill);
 
         Assert.Equal(DbToolCli.Success, exitCode);
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
-        Assert.Equal("Old pen", (await db.Products.SingleAsync()).Title);
+        Assert.Equal(2.00m, (await db.Products.SingleAsync()).Price);
         var entry = await db.DbToolHistory.SingleAsync();
-        Assert.Equal(("0001-product-title", "backfill"), (entry.Name, entry.Kind));
+        Assert.Equal((PriceBackfill.JournalName, "backfill"), (entry.Name, entry.Kind));
     }
 
     [Fact]
@@ -66,19 +66,30 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         Assert.Equal(DbToolCli.Failure, await DbToolCli.RunAsync(["seed"], Config(cs, "prod")));
     }
 
+    // The deploy runs `backfill` after every release; once the last backfill is deleted there is nothing to run, and that is fine.
+    [Fact]
+    public async Task Cli_BackfillWithNothingToRun_Returns0()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+
+        Assert.Equal(DbToolCli.Success, await DbToolCli.RunAsync(["backfill"], Config(cs, "prod")));
+        await using var db = PostgresDatabaseFixture.CreateContext(cs);
+        Assert.Empty(await db.DbToolHistory.ToListAsync());
+    }
+
     [Fact]
     public async Task Cli_BackfillByName_RunsThatOne_AndAnUnknownNameIsAUsageError()
     {
         var cs = await postgres.CreateDatabaseAsync();
         await InsertOldProductAsync(cs);
 
-        Assert.Equal(DbToolCli.UsageError, await DbToolCli.RunAsync(["backfill", "no-such"], Config(cs)));
+        Assert.Equal(DbToolCli.UsageError, await DbToolCli.RunAsync(["backfill", "no-such"], Config(cs), WithTestBackfill));
         await using (var before = PostgresDatabaseFixture.CreateContext(cs))
         {
             Assert.Empty(await before.DbToolHistory.ToListAsync());
         }
 
-        Assert.Equal(DbToolCli.Success, await DbToolCli.RunAsync(["backfill", "0001-product-title"], Config(cs)));
+        Assert.Equal(DbToolCli.Success, await DbToolCli.RunAsync(["backfill", PriceBackfill.JournalName], Config(cs), WithTestBackfill));
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
         Assert.Single(await db.DbToolHistory.ToListAsync());
     }
@@ -103,7 +114,7 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         var config = Config(cs);
         config["Backfill:BatchDelayMs"] = milliseconds;
 
-        Assert.Equal(expected, await DbToolCli.RunAsync(["backfill"], config));
+        Assert.Equal(expected, await DbToolCli.RunAsync(["backfill"], config, WithTestBackfill));
     }
 
     [Theory]
@@ -240,12 +251,16 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         return false;
     }
 
-    /// <summary>A row as the release before the backfill left it: a name, no title.</summary>
+    // The tool runs the backfills of its own assembly and those registered in the host: the tests' own is registered.
+    private static void WithTestBackfill(Microsoft.Extensions.Hosting.IHostApplicationBuilder builder) =>
+        builder.Services.AddSingleton<EphemeralEnvs.DbTool.Backfills.IBackfill>(new PriceBackfill());
+
+    /// <summary>A row the test backfill still has to do: the price 1.00.</summary>
     private static async Task InsertOldProductAsync(string cs)
     {
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
         await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO products (id, name, price, created_at) VALUES (gen_random_uuid(), 'Old pen', 1.00, now())");
+            $"INSERT INTO products (id, title, price, created_at) VALUES (gen_random_uuid(), 'Old pen', 1.00, now())");
     }
 
     private static Dictionary<string, string?> Config(string? connectionString, string environmentName = "test") => new()

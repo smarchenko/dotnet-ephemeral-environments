@@ -14,33 +14,33 @@ namespace EphemeralEnvs.DbTool.Tests;
 [Collection(PostgresGroup.Name)]
 public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
 {
-    private const string JournalName = "0001-product-title";
+    private const string JournalName = PriceBackfill.JournalName;
 
     [Fact]
-    public async Task ProductTitle_CopiesTheNameIntoEmptyTitles_InBatches()
+    public async Task Backfill_UpdatesTheRowsToDo_InBatches()
     {
         var cs = await postgres.CreateDatabaseAsync();
         await InsertProductsAsync(cs, 12);
 
-        var results = await RunAsync(cs, new Backfill0001ProductTitle(), batchSize: 5);
+        var results = await RunAsync(cs, new PriceBackfill(), batchSize: 5);
 
         // 5 + 5 + 2; the batch after them is empty and ends the walk.
         Assert.Equal([new BackfillResult(JournalName, false, 12, 3)], results);
-        Assert.Equal(0, await CountAsync(cs, p => p.Title == null));
-        Assert.Equal(0, await CountAsync(cs, p => p.Title != p.Name));
+        Assert.Equal(0, await CountAsync(cs, p => p.Price == 1.00m));
+        Assert.Equal(12, await CountAsync(cs, p => p.Price == 2.00m));
     }
 
     [Fact]
-    public async Task ProductTitle_LeavesAFilledTitleAlone()
+    public async Task Backfill_LeavesARowThatIsAlreadyDoneAlone()
     {
         var cs = await postgres.CreateDatabaseAsync();
         await InsertProductsAsync(cs, 3);
-        await ExecuteAsync(cs, "UPDATE products SET title = 'edited by hand' WHERE name = 'Product 1'");
+        await ExecuteAsync(cs, "UPDATE products SET price = 3.00 WHERE title = 'Product 1'");
 
-        var results = await RunAsync(cs, new Backfill0001ProductTitle(), batchSize: 5);
+        var results = await RunAsync(cs, new PriceBackfill(), batchSize: 5);
 
         Assert.Equal(2, Assert.Single(results).Updated);
-        Assert.Equal(1, await CountAsync(cs, p => p.Title == "edited by hand"));
+        Assert.Equal(1, await CountAsync(cs, p => p.Price == 3.00m));
     }
 
     [Fact]
@@ -48,9 +48,9 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
     {
         var cs = await postgres.CreateDatabaseAsync();
         await InsertProductsAsync(cs, 4);
-        await RunAsync(cs, new Backfill0001ProductTitle(), batchSize: 5);
+        await RunAsync(cs, new PriceBackfill(), batchSize: 5);
 
-        var second = await RunAsync(cs, new Backfill0001ProductTitle(), batchSize: 5);
+        var second = await RunAsync(cs, new PriceBackfill(), batchSize: 5);
 
         Assert.Equal([new BackfillResult(JournalName, true, 0, 0)], second);
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
@@ -64,7 +64,7 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
         var cs = await postgres.CreateDatabaseAsync();
         await InsertProductsAsync(cs, 12);
         using var cancel = new CancellationTokenSource();
-        var interrupted = new CancelAfterFirstBatch(new Backfill0001ProductTitle(), cancel);
+        var interrupted = new CancelAfterFirstBatch(new PriceBackfill(), cancel);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(cs, interrupted, batchSize: 5, ct: cancel.Token));
 
@@ -73,12 +73,12 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
             Assert.Empty(await db.DbToolHistory.ToListAsync());
         }
 
-        Assert.Equal(7, await CountAsync(cs, p => p.Title == null));
+        Assert.Equal(7, await CountAsync(cs, p => p.Price == 1.00m));
 
-        var results = await RunAsync(cs, new Backfill0001ProductTitle(), batchSize: 5);
+        var results = await RunAsync(cs, new PriceBackfill(), batchSize: 5);
 
         Assert.Equal(7, Assert.Single(results).Updated);
-        Assert.Equal(0, await CountAsync(cs, p => p.Title == null));
+        Assert.Equal(0, await CountAsync(cs, p => p.Price == 1.00m));
         await using var after = PostgresDatabaseFixture.CreateContext(cs);
         Assert.Single(await after.DbToolHistory.ToListAsync());
     }
@@ -92,7 +92,7 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
         var delay = TimeSpan.FromMilliseconds(150);
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var results = await RunAsync(cs, new Backfill0001ProductTitle(), batchSize: 5, delay: delay);
+        var results = await RunAsync(cs, new PriceBackfill(), batchSize: 5, delay: delay);
         clock.Stop();
 
         Assert.Equal(3, Assert.Single(results).Batches);
@@ -101,22 +101,21 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
     }
 
     [Fact]
-    public async Task ProductTitle_CountsTheRowsStillToDo()
+    public async Task Backfill_CountsTheRowsStillToDo()
     {
         var cs = await postgres.CreateDatabaseAsync();
         await InsertProductsAsync(cs, 7);
-        await ExecuteAsync(cs, "UPDATE products SET title = name WHERE name IN ('Product 1', 'Product 2')");
+        await ExecuteAsync(cs, "UPDATE products SET price = 2.00 WHERE title IN ('Product 1', 'Product 2')");
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
 
-        Assert.Equal(5, await new Backfill0001ProductTitle().CountPendingAsync(db, CancellationToken.None));
+        Assert.Equal(5, await new PriceBackfill().CountPendingAsync(db, CancellationToken.None));
     }
 
+    // Each backfill is deleted in the release that drops the column it reads: none may be left over by default.
     [Fact]
-    public async Task Catalog_FindsTheShippedBackfill()
+    public void Catalog_IsEmptyWhenNothingIsShipped_SoDiscoveryNeedsNoBackfill()
     {
-        var found = BackfillCatalog.Discover(typeof(DbToolCli).Assembly);
-
-        Assert.Contains(found, b => b.Name == JournalName);
+        Assert.Empty(BackfillCatalog.Discover(typeof(DbToolCli).Assembly));
     }
 
     [Fact]
@@ -135,12 +134,12 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
         return await runner.RunAsync([backfill], batchSize, delay, ct);
     }
 
-    /// <summary>Rows as the previous release left them: a name, no title.</summary>
+    /// <summary>Rows still to do: the price the backfill changes.</summary>
     private static async Task InsertProductsAsync(string cs, int count)
     {
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO products (id, name, price, created_at)
+            INSERT INTO products (id, title, price, created_at)
             SELECT gen_random_uuid(), 'Product ' || n, 1.00, now() FROM generate_series(1, {count}) AS n
             """);
     }

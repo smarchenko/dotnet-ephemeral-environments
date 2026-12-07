@@ -30,8 +30,10 @@ A PoC, but as close to a real project as reasonable.
   1,002,003 rows ([migrations.md](migrations.md#the-rename-in-five-releases)).
 - Task 8 done: merged, run on `prod` (a million rows, no failures; under the backfill p95 20 -> 152 ms, max 60 -> 359 ms,
   see [migrations.md](migrations.md#the-rename-in-five-releases)).
-- Task 9 (switch: the API reads `title`, falling back to `name`) in the working tree on `feature/switch-to-title`,
-  awaiting review/commit/PR; then the user deploys `prod` under load. Next: Task 10 (stop writing `name`).
+- Task 9 done: merged (PR #14) and deployed to `prod`.
+- Task 10 (stop writing `name`: `title` only, `name` nullable, backfill deleted) in the working tree on
+  `feature/stop-writing-name`, awaiting review/commit/PR; then the user deploys `prod` under load (first check
+  `title IS NULL` = 0). Next: Task 11 (contract).
 
 ## Roadmap
 

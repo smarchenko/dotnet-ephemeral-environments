@@ -55,6 +55,6 @@ public sealed class DomainValidationTests(PostgresFixture postgres) : IClassFixt
     private sealed class RejectingHandler : ICommandHandler<CreateProductCommand, Guid>
     {
         public Task<Guid> HandleAsync(CreateProductCommand command, CancellationToken cancellationToken) =>
-            throw new DomainValidationException(nameof(Product.Name), "Rejected by the domain.");
+            throw new DomainValidationException("Name", "Rejected by the domain.");
     }
 }
