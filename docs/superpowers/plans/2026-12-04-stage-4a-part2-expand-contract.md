@@ -173,7 +173,7 @@ small releases.
 
 ### Task 11: Contract — drop `name`
 
-**Files:** `ProductConfiguration.cs`, migration `DropProductName`, `deploy/prod-data.sql` (insert `title`), docs
+**Files:** `ProductConfiguration.cs`, migration `DropProductName`, docs (`deploy/prod-data.sql` already inserts `title`: done in Task 10)
 
 - [ ] **Step 1: Failing test:** migrate a database to the previous migration, insert a row with `title IS NULL`, migrate
   to latest -> fails, column `name` still there, history unchanged.

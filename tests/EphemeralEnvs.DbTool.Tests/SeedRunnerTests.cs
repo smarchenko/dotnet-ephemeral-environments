@@ -35,16 +35,14 @@ public sealed class SeedRunnerTests(PostgresDatabaseFixture postgres)
     }
 
     [Fact]
-    public async Task Seed_WritesTheTitleTogetherWithTheName()
+    public async Task Seed_WritesTheTitle()
     {
         var cs = await postgres.CreateDatabaseAsync();
 
         await RunAsync(cs, [V1], SeedMode.Normal);
 
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
-        var rows = await db.Products.OrderBy(p => p.Name).Select(p => new { p.Name, p.Title }).ToListAsync();
-        Assert.Equal(["Ballpoint pen", "Notebook A5"], rows.Select(r => r.Title));
-        Assert.All(rows, row => Assert.Equal(row.Name, row.Title));
+        Assert.Equal(["Ballpoint pen", "Notebook A5"], await db.Products.OrderBy(p => p.Title).Select(p => p.Title).ToListAsync());
     }
 
     [Fact]
@@ -107,12 +105,12 @@ public sealed class SeedRunnerTests(PostgresDatabaseFixture postgres)
     {
         var cs = await postgres.CreateDatabaseAsync();
         await RunAsync(cs, [V1], SeedMode.Normal);
-        await ExecuteAsync(cs, $"UPDATE products SET name = 'Edited by QA' WHERE id = '{Id1}'");
+        await ExecuteAsync(cs, $"UPDATE products SET title = 'Edited by QA' WHERE id = '{Id1}'");
 
         await RunAsync(cs, [V1], restore ? SeedMode.Restore : SeedMode.Normal);
 
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
-        Assert.Equal("Edited by QA", (await db.Products.SingleAsync(p => p.Id == Id1)).Name);
+        Assert.Equal("Edited by QA", (await db.Products.SingleAsync(p => p.Id == Id1)).Title);
     }
 
     [Fact]

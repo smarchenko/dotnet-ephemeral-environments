@@ -2,8 +2,8 @@ namespace EphemeralEnvs.Domain;
 
 public sealed class Product
 {
-    /// <summary>Maximum length of <see cref="Name"/> (column <c>varchar(200)</c>).</summary>
-    public const int NameMaxLength = 200;
+    /// <summary>Maximum length of <see cref="Title"/> (column <c>varchar(200)</c>).</summary>
+    public const int TitleMaxLength = 200;
 
     /// <summary>Total digits of <see cref="Price"/> (column <c>numeric(18,2)</c>).</summary>
     public const int PricePrecision = 18;
@@ -17,24 +17,23 @@ public sealed class Product
     /// <summary>Largest value that fits <c>numeric(18,2)</c>.</summary>
     public const decimal MaxPrice = 9_999_999_999_999_999.99m;
 
-    public Product(string name, decimal price, DateTimeOffset createdAt)
-        : this(Guid.CreateVersion7(), name, price, createdAt)
+    public Product(string title, decimal price, DateTimeOffset createdAt)
+        : this(Guid.CreateVersion7(), title, price, createdAt)
     {
     }
 
-    private Product(Guid id, string name, decimal price, DateTimeOffset createdAt)
+    private Product(Guid id, string title, decimal price, DateTimeOffset createdAt)
     {
         if (id == Guid.Empty)
         {
             throw new DomainValidationException(nameof(Id), "Id is required.");
         }
 
-        EnsureValidName(name);
+        EnsureValidTitle(title);
         EnsureValidPrice(price);
 
         Id = id;
-        Name = name;
-        Title = name;
+        Title = title;
         Price = price;
         CreatedAt = createdAt;
     }
@@ -44,39 +43,38 @@ public sealed class Product
     /// Same rules as the constructor; normal code (the API) uses the constructor.
     /// Internal: visible only to EphemeralEnvs.DbTool and the domain tests (see the csproj).
     /// </summary>
-    internal static Product CreateSeeded(Guid id, string name, decimal price, DateTimeOffset createdAt) =>
-        new(id, name, price, createdAt);
+    internal static Product CreateSeeded(Guid id, string title, decimal price, DateTimeOffset createdAt) =>
+        new(id, title, price, createdAt);
 
     // Used by EF Core when materializing entities.
     private Product()
     {
-        Name = string.Empty;
+        Title = string.Empty;
     }
 
     public Guid Id { get; private set; }
 
-    public string Name { get; private set; }
-
     /// <summary>
-    /// The column <c>name</c> is becoming <c>title</c> (expand/contract, stage 4a). Written with <see cref="Name"/>;
-    /// the API reads it (falling back to the name for a row that has none).
+    /// What the API calls the product's <c>name</c>: the column <c>name</c> became <c>title</c> (stage 4a, see
+    /// docs/migrations.md). The column still allows empty values until the release that makes it required.
     /// </summary>
-    public string? Title { get; private set; }
+    public string Title { get; private set; }
 
     public decimal Price { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    private static void EnsureValidName(string name)
+    // The errors keep saying "Name": that is the field of the API contract, which the rename does not change.
+    private static void EnsureValidTitle(string title)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(title))
         {
-            throw new DomainValidationException(nameof(Name), "Name is required.");
+            throw new DomainValidationException("Name", "Name is required.");
         }
 
-        if (name.Length > NameMaxLength)
+        if (title.Length > TitleMaxLength)
         {
-            throw new DomainValidationException(nameof(Name), $"Name must be at most {NameMaxLength} characters.");
+            throw new DomainValidationException("Name", $"Name must be at most {TitleMaxLength} characters.");
         }
     }
 

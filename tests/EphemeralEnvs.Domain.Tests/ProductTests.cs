@@ -11,18 +11,9 @@ public sealed class ProductTests
         var product = new Product("Pen", 1.50m, Now);
 
         Assert.NotEqual(Guid.Empty, product.Id);
-        Assert.Equal("Pen", product.Name);
+        Assert.Equal("Pen", product.Title);
         Assert.Equal(1.50m, product.Price);
         Assert.Equal(Now, product.CreatedAt);
-    }
-
-    // Expand step of the rename name -> title: the new column is written together with the old one, read later.
-    [Fact]
-    public void Create_WritesTheTitleTogetherWithTheName()
-    {
-        var product = new Product("Pen", 1.50m, Now);
-
-        Assert.Equal("Pen", product.Title);
     }
 
     [Theory]
@@ -33,15 +24,15 @@ public sealed class ProductTests
     {
         var ex = Assert.Throws<DomainValidationException>(() => new Product(name!, 1m, Now));
 
-        Assert.Equal(nameof(Product.Name), ex.Field);
+        Assert.Equal("Name", ex.Field);
     }
 
     [Fact]
     public void Create_NameOfMaxLength_IsAllowed()
     {
-        var product = new Product(new string('a', Product.NameMaxLength), 1m, Now);
+        var product = new Product(new string('a', Product.TitleMaxLength), 1m, Now);
 
-        Assert.Equal(200, product.Name.Length);
+        Assert.Equal(200, product.Title.Length);
     }
 
     [Fact]
@@ -49,7 +40,7 @@ public sealed class ProductTests
     {
         var ex = Assert.Throws<DomainValidationException>(() => new Product(new string('a', 201), 1m, Now));
 
-        Assert.Equal(nameof(Product.Name), ex.Field);
+        Assert.Equal("Name", ex.Field);
     }
 
     [Theory]
@@ -112,7 +103,7 @@ public sealed class ProductTests
         var product = Product.CreateSeeded(SeedId, "Pen", 1.50m, Now);
 
         Assert.Equal(SeedId, product.Id);
-        Assert.Equal("Pen", product.Name);
+        Assert.Equal("Pen", product.Title);
         Assert.Equal(1.50m, product.Price);
         Assert.Equal(Now, product.CreatedAt);
     }
@@ -130,7 +121,7 @@ public sealed class ProductTests
     {
         var ex = Assert.Throws<DomainValidationException>(() => Product.CreateSeeded(SeedId, " ", 1m, Now));
 
-        Assert.Equal(nameof(Product.Name), ex.Field);
+        Assert.Equal("Name", ex.Field);
     }
 
     [Fact]
