@@ -3,7 +3,7 @@
 The env `prod` plays production so that schema changes can be felt before they are automated. How to run it:
 [environments.md](environments.md#the-production-env-prod). Design:
 [stage 4a spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md). The checklist of questions to ask
-before a schema change comes at the end of the stage.
+before a schema change is [the checklist](#the-checklist).
 
 ## The checks
 
@@ -41,7 +41,7 @@ More rules:
 
 **What it cannot see:** whether the attribute's reason is true (it is a promise); anything that is not in the
 migration (a changed query, a renamed enum value in a column, data written differently); locks and table rewrites
-(Squawk, later in this stage).
+([Squawk](#squawk-on-the-sql-warnings), below).
 
 Run on the rename that broke `prod`, it says: `RenameColumn products.name -> title: the running version still uses the
 old name. Instead: expand/contract...`.
@@ -80,6 +80,95 @@ its target** when it merges: the checks do not run again when the target moves, 
 each other (one starts using a column the other drops). The ruleset's "Require branches to be up to date before
 merging" closes that. If releases are batched, compare with what is
 deployed (the release tag) instead: two migrations that are each safe can be unsafe when shipped together.
+
+### Squawk on the SQL (warnings)
+
+`tools/squawk-check.ps1` generates the SQL EF makes for the **new** migrations (from the last one before them to the last new
+one: what the deploy runs) and gives it to [Squawk](https://github.com/sbdchd/squawk), pinned in `tools/squawk` (2.74.0, with a
+lockfile). It asks what the migration does to the database **while it runs**: locks that block reads or writes, a missing
+`lock_timeout`, an index not created `CONCURRENTLY`. In CI it is a step of `migration-safety`; the warnings show on the pull
+request and **never fail it**.
+
+```powershell
+./tools/squawk-check.ps1 -BaseRef master
+```
+
+It says, for example, of the contract migration: `adding-not-nullable-field` (setting a column `not null` blocks reads while
+the table is scanned), `ban-drop-column`, and a missing `lock_timeout` / `statement_timeout` (EF sets neither).
+
+## The checklist
+
+### Before a schema change
+
+1. **What does the version that is running now do with this?** And the one I may roll back to? Two versions share one
+   database while a release rolls out and after a rollback. "All tests pass" says nothing about that.
+2. **Is it only an addition?** If not, split it: each step is a release that works with the one before it.
+3. **How big is the table?** Statements that take a lock hold it for as long as they run (a scan, a rewrite). Time it on a
+   copy of the size you have. 3 million rows: `SET NOT NULL` 116 ms under an `ACCESS EXCLUSIVE` lock.
+4. **Can it wait for a lock?** `ACCESS EXCLUSIVE` queues behind any long transaction, and every later query queues behind it.
+   Fail instead of waiting: `SET lock_timeout = '5s'` before the DDL, and retry.
+5. **Who else reads the column?** Reports, other services, jobs. The checks here see only this repository's API.
+6. **When does the old thing go?** After every code that uses it is gone and you accept losing the rollback. Look at the
+   traces the old code leaves (rows written the old way stop appearing) instead of trusting a deploy log.
+
+### Recipes
+
+| Change | How | Watch out |
+|---|---|---|
+| Add a column | nullable, or `NOT NULL` with a default | an EF default for a required column fills old rows silently |
+| Rename a column or table | expand, write both, backfill, switch reads, stop writing, drop: five releases | never `RenameColumn` in one |
+| Make a column required | backfill first; then `CHECK (c IS NOT NULL) NOT VALID`, `VALIDATE CONSTRAINT`, `SET NOT NULL` (PostgreSQL 12+ skips the scan), drop the check. Measured on 3 million rows: 2 ms, 153 ms (writes continue), 2 ms, 2 ms | plain `SET NOT NULL` scans under a full lock; raw SQL in EF needs `[ContractMigration]` |
+| Drop a column | stop using it in one release, drop in a later one | metadata only (2 ms), but the old code breaks; the rollback ends |
+| Change a type | new column, copy, switch, drop the old; only a longer `varchar` or `varchar` to `text` is safe in place | a rewrite holds a full lock |
+| Add an index to a big table | `CREATE INDEX CONCURRENTLY` (it cannot run in a transaction) | a plain one blocks writes while it builds |
+| Add a unique or check constraint, a foreign key | clean the data and make the code respect it first; `NOT VALID` then `VALIDATE` | the running version's writes start to fail |
+
+### What each check catches and what it misses
+
+| | Catches | Misses |
+|---|---|---|
+| `build-test` | the new code against the new schema | the old code against it |
+| `migration-safety` | operations that break the running version; contract steps without a reason or not alone; edited merged migrations; a default filling empty rows | whether the reason is true; anything outside the migration (a changed query) |
+| `old-version-compat` | the previous API on the new schema, for real | what the previous Bruno collection does not call; other consumers; the version before the previous one; data written by the new version |
+| Squawk (warnings) | locks, a missing `lock_timeout`, a non-concurrent index, a `NOT NULL` scan | the running version; noise: for any migration it warns (once per file) about the missing timeouts, and it also cries wolf on safe steps: `ban-drop-not-null` on the stop-writing step, `prefer-text-field` on the expand step |
+| a person | whether "nobody reads it any more" is true | being tired |
+
+Run on the five migrations compared (the paging index, the rename, expand, stop writing, contract), `migration-safety` and Squawk agree on the dangerous ones (the rename, the drop) and answer
+different questions otherwise: the paging index is "safe" for the running version but Squawk rightly says it blocks writes;
+the safe stop-writing step and the expand step are false alarms for Squawk (`ban-drop-not-null`, `prefer-text-field`). Squawk cannot replace the tool: it knows
+nothing about the process rules (contract alone, an attribute with a reason, no edits to merged migrations). Which is why
+it stays a warning.
+
+### What went wrong on the way, and what it taught
+
+- **CI was green on the rename that broke `prod`.** The tests build both sides from one commit. The previous version
+  against the new schema is what had to be tested.
+- **Two safeguards that were not.** Finding migrations by file name missed one in a subfolder; ordering `NOT NULL` before
+  the drop was not what protected the data (the transaction is: swap them and the test still passes).
+- **A default is not a fix.** EF's `defaultValue: ""` turns a missed backfill into silent data loss; the check forbids it.
+- **A fallback needs an exit condition.** `Title ?? Name` was a belt for rows from the previous release, removed when
+  the name stopped being written.
+- **A backfill is a job, not a deploy step.** A million rows cost the traffic p95 20 -> 152 ms. Batch size and a pause
+  between batches are the knobs; progress has to be visible.
+- **A deploy has noise of its own** (`502/503/404` while containers are recreated): measure it first, or you blame the
+  migration for it.
+- **A secret is also something the running version depends on.** Rotating the database password before the old
+  containers were gone cut their new connections.
+- **A short window is still a window.** Seconds are enough for real requests to hit it.
+
+### Releases in order
+
+A release of this chain assumes the one before it **ran** on that database, backfill included. An env that skipped some
+(deployed before the expand, or with `-SkipBackfill` and no `backfill.ps1` after) cannot take the contract: it fails on
+`23502: column "title" ... contains null values`, the whole migration rolls back, nothing is lost, and the old version keeps
+serving. The backfill class is gone from `master` by then, so:
+
+- a **non-production** env: `./deploy/db-reset.ps1 -Env <env>` (or `destroy` and deploy again);
+- **production**: first fill the rows by hand, `UPDATE products SET title = name WHERE title IS NULL` (on a big table, in
+  batches), or deploy the releases in order (`0216be5` has the backfill) and run `backfill.ps1`.
+
+The same check belongs before **release 4**, which stopped using the name: `count(*) WHERE title IS NULL` must be 0, or a
+row without a title is answered with a null name.
 
 ## What happened to `prod`
 

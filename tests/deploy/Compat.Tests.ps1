@@ -49,3 +49,29 @@ Describe 'Assert-CompatDatabase' {
         { Assert-CompatDatabase -ConnectionString $ConnectionString } | Should -Throw '*compat*'
     }
 }
+
+# squawk-check.ps1 lints the SQL EF makes for the new migrations only: from the last one before them to the last new one.
+Describe 'Get-MigrationRange' {
+    It 'is empty when nothing is new' {
+        Get-MigrationRange -BaseIds '2026_a', '2026_b' -HeadIds '2026_a', '2026_b' | Should -BeNullOrEmpty
+    }
+
+    It 'goes from the last base migration to the last new one' {
+        $range = Get-MigrationRange -BaseIds '20260101_a', '20260201_b' -HeadIds '20260101_a', '20260201_b', '20260301_c', '20260401_d'
+
+        $range.From | Should -Be '20260201_b'
+        $range.To | Should -Be '20260401_d'
+    }
+
+    It 'starts from 0 when the base has no migration' {
+        (Get-MigrationRange -BaseIds @() -HeadIds '20260101_a').From | Should -Be '0'
+    }
+
+    # A branch cut earlier than a merged migration: the new one sorts before it. The range starts before the new one.
+    It 'starts before the first new migration, not after a later base one' {
+        $range = Get-MigrationRange -BaseIds '20260101_a', '20260501_late' -HeadIds '20260101_a', '20260501_late', '20260301_new'
+
+        $range.From | Should -Be '20260101_a'
+        $range.To | Should -Be '20260301_new'
+    }
+}

@@ -191,12 +191,13 @@ A backfill fills a new column of **old rows**, in a release of its own after the
   for each other (advisory lock).
 - Run by the deploy **after** the apps are up, by every env, production included (`seed` still refuses production).
   For a table where that takes long: `deploy.ps1 -SkipBackfill`, then `./deploy/backfill.ps1 -Env <env>`.
-- Delete the class in the release that drops the column it reads: a fresh database has no old rows, and the old column
-  is gone. With none left `backfill` does nothing and succeeds (the deploy runs it after every release). The tool also
+- Delete the class in the release **before** the one that drops the column it reads (the one that stops writing it): the
+  contract release may not change code outside `EphemeralEnvs.Data`, a fresh database has no old rows to fill, and the class
+  would fail once the column is gone. With none left `backfill` does nothing and succeeds (the deploy runs it after every release). The tool also
   runs backfills registered in its host, which is how its tests have one of their own.
 
 ```powershell
-dotnet run --project src/EphemeralEnvs.DbTool -- backfill            # or: backfill 0001-product-title
+dotnet run --project src/EphemeralEnvs.DbTool -- backfill            # or: backfill <name> (none is shipped now)
 ./deploy/backfill.ps1 -Env prod                                       # a deployed env, with progress
 ./deploy/backfill.ps1 -Env prod -BatchSize 1000 -BatchDelayMs 200     # gentler: smaller batches, a pause after each
 ```
@@ -562,7 +563,7 @@ gh pr create --base master            # or the "Compare & pull request" button o
 ```
 
 `.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `migration-safety` checks the
-branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); job `old-version-compat` runs the
+branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors) and `dotnet test` (Testcontainers starts PostgreSQL on
 the runner). Nothing is deployed. Run the same locally:

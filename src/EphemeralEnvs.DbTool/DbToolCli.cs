@@ -135,7 +135,7 @@ public static partial class DbToolCli
         catch (PostgresException ex) when (ex.SqlState is UndefinedTable or UndefinedColumn)
         {
             MarkFailed(activity, ex);
-            LogSchemaMissing(logger, ex);
+            LogSchemaMissing(logger, command.Name, ex);
             return Failure;
         }
 #pragma warning disable CA1031 // A deploy step must turn any failure into a non-zero exit code with a log line.
@@ -143,7 +143,7 @@ public static partial class DbToolCli
 #pragma warning restore CA1031
         {
             MarkFailed(activity, ex);
-            LogFailed(logger, ex);
+            LogFailed(logger, command.Name, ex);
             return Failure;
         }
     }
@@ -242,11 +242,11 @@ public static partial class DbToolCli
     [LoggerMessage(Level = LogLevel.Error, Message = "ConnectionStrings__Default is not set")]
     private static partial void LogNoConnectionString(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Seed failed: the schema is missing or out of date. Run the migrations (efbundle) before seeding")]
-    private static partial void LogSchemaMissing(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The {Command} failed: the schema is missing or out of date. Run the migrations (efbundle) first")]
+    private static partial void LogSchemaMissing(ILogger logger, string command, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Seed failed")]
-    private static partial void LogFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The {Command} failed")]
+    private static partial void LogFailed(ILogger logger, string command, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Backfill finished")]
     private static partial void LogBackfillDone(ILogger logger);

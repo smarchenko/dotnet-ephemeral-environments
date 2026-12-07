@@ -42,6 +42,17 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: dotnet run --project tools/EphemeralEnvs.MigrationCheck -c Release -- --base "$BASE_SHA"
+      # Squawk lints the SQL of the new migrations. Warnings only: they never fail the job (docs/migrations.md).
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 24
+      - name: Squawk on the SQL of the new migrations (warnings only)
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./tools/squawk-check.ps1 -BaseRef $env:BASE_SHA
       - name: Nothing to check outside a pull request
         if: github.event_name != 'pull_request'
         run: echo "Checked on the pull request."

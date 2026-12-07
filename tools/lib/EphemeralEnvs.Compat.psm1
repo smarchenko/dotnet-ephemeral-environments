@@ -11,6 +11,28 @@ function Get-MigrationIds {
         })
 }
 
+# The migration ids at a commit, or in the working tree (-Options '--untracked'): git grep exits 1 when nothing matches, so
+# only a higher exit code is a failure (it must not read as "no migrations").
+function Get-GitMigrationIds([string[]] $Options, [string] $Commit) {
+    $at = @($Commit | Where-Object { $_ })
+    $lines = @(git grep -h -E @Options -e 'Migration(Attribute)?\(' @at -- src/EphemeralEnvs.Data)
+    if ($LASTEXITCODE -gt 1) { throw "git grep failed (exit code $LASTEXITCODE)." }
+    Get-MigrationIds -GrepLines $lines
+}
+
+# The range of migrations to look at for the new ones: from the last migration before them (0 = from the start) to the last
+# new one. $null when nothing is new. Ids start with a sortable timestamp.
+function Get-MigrationRange {
+    param(
+        [AllowEmptyCollection()] [AllowNull()] [string[]] $BaseIds,
+        [AllowEmptyCollection()] [AllowNull()] [string[]] $HeadIds
+    )
+    $new = @($HeadIds | Where-Object { $_ -and $_ -cnotin $BaseIds } | Sort-Object -CaseSensitive)
+    if ($new.Count -eq 0) { return $null }
+    $before = @($BaseIds | Where-Object { $_ -and $_ -clt $new[0] } | Sort-Object -CaseSensitive)
+    [pscustomobject]@{ From = $(if ($before.Count) { $before[-1] } else { '0' }); To = $new[-1] }
+}
+
 # Whether the checkout has a migration the base does not.
 function Test-HasNewMigration {
     [OutputType([bool])]
@@ -35,4 +57,4 @@ function Assert-CompatDatabase {
     }
 }
 
-Export-ModuleMember -Function Get-MigrationIds, Test-HasNewMigration, Assert-CompatDatabase
+Export-ModuleMember -Function Get-MigrationIds, Get-GitMigrationIds, Get-MigrationRange, Test-HasNewMigration, Assert-CompatDatabase

@@ -610,6 +610,15 @@ function Test-ProductionEnv {
     $EnvName -in 'prod', 'production'
 }
 
+# What runs in production is a commit, not whatever lay on a disk: -Force or -Committed (a clean worktree) for a production env.
+function Assert-ProductionDeployIsClean([string] $EnvName, [bool] $Dirty, [switch] $Force) {
+    if (-not $Dirty -or -not (Test-ProductionEnv -EnvName $EnvName)) { return }
+    if (-not $Force) {
+        throw "Env '$EnvName' is production and the checkout has uncommitted changes. Commit them, or deploy what is committed: -Committed. (-Force deploys them anyway.)"
+    }
+    Write-Host "Env '$EnvName' is production: deploying uncommitted changes (-Force)." -ForegroundColor Yellow
+}
+
 # The demo data step of deploy, db-update and db-reset: a production env's data is its own.
 function Invoke-EnvSeed([string] $EnvName, [string[]] $ComposeArgs, [switch] $Restore) {
     if (Test-ProductionEnv -EnvName $EnvName) {
@@ -780,6 +789,7 @@ function Invoke-EnvDeploy {
         $source = 'local'
         $codeRoot = $root
         $dirty = [bool] (git -C $root status --porcelain)
+        Assert-ProductionDeployIsClean -EnvName $envName -Dirty $dirty -Force:$Force
     }
     else {
         $source = 'worktree'
@@ -1174,5 +1184,5 @@ Invoke-Native, Use-DockerEnv, Invoke-PlatformCompose, Start-Platform, Invoke-Pla
 Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVariables, Invoke-EnvDeploy,
 Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy,
 Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
-ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv, Test-ComposeHasService, Get-LatencySummary,
+ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv, Test-ComposeHasService, Assert-ProductionDeployIsClean, Get-LatencySummary,
 Format-LatencySummary, Format-BackfillLogLine, Invoke-EnvBackfillRun

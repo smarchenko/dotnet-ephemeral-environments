@@ -91,3 +91,22 @@ Describe 'pause after migrate' {
         Should -Invoke -ModuleName EphemeralEnvs.Deploy Read-Host -Times 0
     }
 }
+
+# What runs in production is a commit, not whatever lay on a disk: uncommitted changes are refused before anything is built.
+Describe 'Assert-ProductionDeployIsClean' {
+    It 'refuses uncommitted changes in a production env' {
+        { Assert-ProductionDeployIsClean -EnvName prod -Dirty $true } | Should -Throw '*-Committed*'
+    }
+
+    It 'lets -Force through' {
+        { Assert-ProductionDeployIsClean -EnvName prod -Dirty $true -Force 6>$null } | Should -Not -Throw
+    }
+
+    It 'allows a clean checkout in a production env' {
+        { Assert-ProductionDeployIsClean -EnvName prod -Dirty $false } | Should -Not -Throw
+    }
+
+    It 'does not mind uncommitted changes in another env' {
+        { Assert-ProductionDeployIsClean -EnvName dev -Dirty $true } | Should -Not -Throw
+    }
+}
