@@ -14,6 +14,8 @@
     Steps: images -> platform (Traefik + Postgres) -> database ee_<env> -> migrate -> seed (database password: the running
     api's, a new one only when nothing runs) -> api + web -> wait for /health/ready and / through Traefik. A failing migrate/seed leaves the running version up.
     A production env (prod, production) is never seeded.
+    -SkipBackfill       do not run the pending backfills at the end (./deploy/backfill.ps1 runs them later, with a
+                   batch size and a pause between batches of your choice).
     -PauseAfterMigrate  stop after migrate (and seed) and wait for Enter: the previous version is then serving on
                    the new schema, which is what a rolling update does in real production.
     -Flags         feature flag overrides for this env (default: each app's appsettings.json). Name = on, Name=false
@@ -62,7 +64,9 @@ param(
     # Feature flag overrides: Name, Name=true|false, Api:Name, Web:Name=false (see the description).
     [string[]] $Flags,
 
-    [switch] $PauseAfterMigrate
+    [switch] $PauseAfterMigrate,
+
+    [switch] $SkipBackfill
 )
 
 $ErrorActionPreference = 'Stop'

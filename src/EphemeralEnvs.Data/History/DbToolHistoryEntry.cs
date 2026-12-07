@@ -34,4 +34,5 @@ internal sealed class DbToolHistoryEntry
 internal static class DbToolHistoryKinds
 {
     public const string Seed = "seed";
+    public const string Backfill = "backfill";
 }

@@ -169,3 +169,8 @@ with the version before it. Rollback below means "deploy the previous release's 
 | # | Release | Schema | Code | Safe to roll back to the previous one? |
 |---|---|---|---|---|
 | 1 | **Expand** (PR of Task 7) | `name`, new `title` (nullable) | writes both, reads `name` | yes: it ignores `title` |
+| 2 | **Backfill** (Task 8) | the same | the same, plus DbTool `backfill` after roll-out | yes: nothing it reads changed |
+
+**Release 1, on `prod`** (2026-12-07, `-PauseAfterMigrate` under `load.ps1`): no failed request while the previous version
+served on the new schema; only the usual recreate noise after Enter. Afterwards `title IS NULL` in 1,001,911 of
+1,002,003 rows: the 92 filled ones are what the load wrote with the new version. The rest wait for the backfill.

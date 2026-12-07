@@ -101,6 +101,14 @@ Decisions that still hold, one line each, with the date they were made. Details 
   NULL` change with a default is forbidden even with `[ContractMigration]`. The ruleset requires up-to-date branches. Both checks compare with the PR's target branch (enough while every merge is
   deployed before the next).
 
+## Backfills
+
+- (2026-12-07, stage 4c merged into 4a) DbTool `backfill [name]`: classes in `Backfills/`, batches by primary key, one
+  transaction each, idempotent, journaled as `backfill` only when finished; run by the deploy after the apps are up, in
+  every env (production included, unlike `seed`). Delete a backfill in the release that drops the column it reads.
+  The deploy runs pending ones at its end by default; `-SkipBackfill` + `deploy/backfill.ps1` (batch size, pause between
+  batches, progress) for a long one. A deploy that waits for a long backfill is the wrong shape for a big table.
+
 ## Database password of an env
 
 - (2026-12-04) A re-deploy keeps the running password; new only on a first deploy and `db-reset`. Replaces "new on every

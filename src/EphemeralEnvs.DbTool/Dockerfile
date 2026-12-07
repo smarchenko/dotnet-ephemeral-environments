@@ -4,6 +4,7 @@
 # Contract (used by compose now, by branch environments and CI later; keep it stable):
 #   ./efbundle --connection "<connection string>"         apply EF Core migrations
 #   dotnet EphemeralEnvs.DbTool.dll seed [--restore]       demo data (non-production only)
+#   dotnet EphemeralEnvs.DbTool.dll backfill [name]        data migration of old rows (any env, production included)
 #   env: ConnectionStrings__Default, App__EnvironmentName   (for DbTool)
 # No ENTRYPOINT: the caller picks the command.
 

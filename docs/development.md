@@ -69,6 +69,7 @@ separate steps from the `migrator` image, the same locally (compose) and later i
 |---|---|---|
 | migrate | `./efbundle --connection "<connection string>"` | — |
 | seed | `dotnet EphemeralEnvs.DbTool.dll seed [--restore]` | `ConnectionStrings__Default`, `App__EnvironmentName` |
+| backfill | `dotnet EphemeralEnvs.DbTool.dll backfill [name]` | `ConnectionStrings__Default`, `Backfill__BatchSize` (5000) |
 
 The compose connection string has `GSS Encryption Mode=Disable`: there is no Kerberos here, and without it Npgsql in the
 Linux images logs `Cannot load library libgssapi_krb5.so.2`.
@@ -176,6 +177,37 @@ Run the seed from the host (e.g. under the debugger) against `ee_dev`:
 $env:ConnectionStrings__Default = 'Host=localhost;Port=5442;Database=ee_dev;Username=postgres;Password=postgres;Options=-c role=ee_dev'
 $env:App__EnvironmentName = 'dev'
 dotnet run --project src/EphemeralEnvs.DbTool -- seed            # or: seed --restore
+```
+
+### Backfills
+
+A backfill fills a new column of **old rows**, in a release of its own after the one that writes the column (stage 4a, see
+[migrations.md](migrations.md#the-rename-in-five-releases)). A class in `src/EphemeralEnvs.DbTool/Backfills` implementing
+`IBackfill`; found by itself, journaled in `__db_tool_history` (kind `backfill`) when finished.
+
+- It walks the table **by primary key** in batches (default 5000, one transaction each): locks stay short and every batch
+  is an index range however much is already done.
+- **Idempotent:** a run that was stopped starts again from the beginning and skips what is done. Two runs at once wait
+  for each other (advisory lock).
+- Run by the deploy **after** the apps are up, by every env, production included (`seed` still refuses production).
+  For a table where that takes long: `deploy.ps1 -SkipBackfill`, then `./deploy/backfill.ps1 -Env <env>`.
+- Delete the class in the release that drops the column it reads: a fresh database has no old rows, and the old column
+  is gone.
+
+```powershell
+dotnet run --project src/EphemeralEnvs.DbTool -- backfill            # or: backfill 0001-product-title
+./deploy/backfill.ps1 -Env prod                                       # a deployed env, with progress
+./deploy/backfill.ps1 -Env prod -BatchSize 1000 -BatchDelayMs 200     # gentler: smaller batches, a pause after each
+```
+
+The tool logs "rows to do" once, then after every batch the rows done of the total and the speed. `Backfill__BatchSize`
+(default 5000) and `Backfill__BatchDelayMs` (default 0) are its settings. On a million rows (local machine): 200 batches,
+28.6 s. To see what it does to the traffic, run `./deploy/load.ps1 -Env <env>` beside it: every 10 s it prints the
+latency (average, p95, maximum) of its calls. The rows left, from another terminal:
+
+```powershell
+$env:DOCKER_CONTEXT = 'desktop-linux'
+docker compose -p ee-platform -f deploy/platform/compose.yml exec -T postgres psql -U postgres -d ee_prod -tAc "SELECT count(*) FROM products WHERE title IS NULL"
 ```
 
 ## Run the API locally

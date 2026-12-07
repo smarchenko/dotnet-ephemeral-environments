@@ -626,6 +626,75 @@ function Invoke-EnvSeed([string] $EnvName, [string[]] $ComposeArgs, [switch] $Re
     }
 }
 
+# Whether a compose file defines the service: a commit from before a service existed deploys with its own file.
+function Test-ComposeHasService([AllowEmptyString()] [string] $ComposeText, [string] $Service) {
+    $ComposeText -match "(?m)^  $([regex]::Escape($Service)):\s*$"
+}
+
+# Pending backfills (DbTool `backfill`), after the apps are rolled out: a backfill fills what the release before
+# could not, and must not start while a version that does not write the new column is still serving.
+function Invoke-EnvBackfill([string] $ComposeFile, [string[]] $ComposeArgs) {
+    if (-not (Test-ComposeHasService -ComposeText (Get-Content -Raw $ComposeFile) -Service 'backfill')) {
+        Write-Host '==> This code has no backfill service: no backfills' -ForegroundColor Cyan
+        return
+    }
+    Invoke-Native 'Run pending backfills' { docker compose @ComposeArgs run --rm backfill }
+}
+
+# How long the calls of load.ps1 take: the average, the 95th percentile (nearest rank) and the maximum.
+function Get-LatencySummary([AllowEmptyCollection()] [double[]] $Milliseconds) {
+    $sorted = @($Milliseconds | Sort-Object)
+    if ($sorted.Count -eq 0) { return [pscustomobject]@{ Count = 0; AverageMs = 0.0; P95Ms = 0.0; MaxMs = 0.0 } }
+    $rank = [Math]::Max(1, [int][Math]::Ceiling(0.95 * $sorted.Count))
+    [pscustomobject]@{
+        Count = $sorted.Count; AverageMs = ($sorted | Measure-Object -Average).Average; P95Ms = $sorted[$rank - 1]; MaxMs = $sorted[-1]
+    }
+}
+
+function Format-LatencySummary($Summary) {
+    if ($Summary.Count -eq 0) { return 'no calls' }
+    '{0} calls, avg {1} ms, p95 {2} ms, max {3} ms' -f $Summary.Count, [Math]::Round($Summary.AverageMs), [Math]::Round($Summary.P95Ms), [Math]::Round($Summary.MaxMs)
+}
+
+# One line of the DbTool's JSON log as a person wants it: its own messages and every warning or error; the rest (the
+# database commands EF logs) is hidden. Text that is not JSON (a crash) is shown as it is.
+function Format-BackfillLogLine([string] $Line) {
+    if (-not $Line.StartsWith('{')) { return $Line }
+    try { $entry = $Line | ConvertFrom-Json } catch { return $Line }
+    if ($entry.Category -like 'EphemeralEnvs.DbTool*' -or $entry.LogLevel -in 'Warning', 'Error', 'Critical') { $entry.Message }
+}
+
+# Runs the pending backfills of a deployed env on their own (deploy -SkipBackfill left them): the deploy does not wait
+# for them, and batch size and pause between batches can be chosen to fit the traffic. 0 = the tool's default.
+function Invoke-EnvBackfillRun {
+    param(
+        [Parameter(Mandatory)] [string] $Env,
+        [string] $Name,
+        [ValidateRange(0, 1000000)] [int] $BatchSize = 0,
+        [ValidateRange(0, 60000)] [int] $BatchDelayMs = 0
+    )
+    $envName = Get-EnvName -Env $Env
+    $state = Get-EnvState -EnvName $envName
+    Assert-EnvImages $state
+    Start-Platform
+
+    if (-not (Test-ComposeHasService -ComposeText (Get-Content -Raw $state.ComposeFile) -Service 'backfill')) {
+        throw "The code of env '$envName' has no backfill service. Deploy it again from a commit that has one."
+    }
+    $composeArgs = Get-EnvComposeArgs -EnvName $envName -ComposeFile $state.ComposeFile
+    Set-EnvComposeVariablesFromState $state -Password $state.Password
+
+    $overrides = @()
+    if ($BatchSize -gt 0) { $overrides += '-e', "Backfill__BatchSize=$BatchSize" }
+    if ($BatchDelayMs -gt 0) { $overrides += '-e', "Backfill__BatchDelayMs=$BatchDelayMs" }
+    $command = if ($Name) { @('dotnet', 'EphemeralEnvs.DbTool.dll', 'backfill', $Name) } else { @() }
+
+    Invoke-Native "Run backfills of '$envName'$(if ($Name) { " ($Name)" })" {
+        docker compose @composeArgs run --rm @overrides backfill @command 2>&1 |
+            ForEach-Object { $line = Format-BackfillLogLine -Line "$_"; if ($line) { Write-Host "$(Get-Date -Format 'HH:mm:ss')  $line" } }
+    }
+}
+
 # -PauseAfterMigrate: holds the window a rolling update has in real production, old code on the new schema.
 function Wait-OldVersionOnNewSchema([string] $EnvName, [bool] $OldVersionRunning) {
     if (-not $OldVersionRunning) {
@@ -665,7 +734,9 @@ function Invoke-EnvDeploy {
         # Feature flag overrides (ConvertTo-FlagOverrides); none = the appsettings.json defaults.
         [string[]] $Flags = @(),
         # Wait for Enter after the migrations, while the previous version still serves (Wait-OldVersionOnNewSchema).
-        [switch] $PauseAfterMigrate
+        [switch] $PauseAfterMigrate,
+        # Leave the backfills to ./deploy/backfill.ps1: for a table where they take long enough to matter.
+        [switch] $SkipBackfill
     )
     $root = Get-RepoRoot
 
@@ -765,7 +836,15 @@ function Invoke-EnvDeploy {
     Wait-HttpOk -Url "$proxy/health/ready" -HostName $apiHost
     Wait-HttpOk -Url "$proxy/" -HostName $webHost
 
-    # 9. Where it is.
+    # 9. Backfills, only now that the apps of this release are the ones serving.
+    if ($SkipBackfill) {
+        Write-Host "==> -SkipBackfill: pending backfills stay for ./deploy/backfill.ps1 -Env $envName" -ForegroundColor Yellow
+    }
+    else {
+        Invoke-EnvBackfill -ComposeFile $composeFile -ComposeArgs $composeArgs
+    }
+
+    # 10. Where it is.
     $dashboard = if ($env:EE_DASHBOARD_PORT) { $env:EE_DASHBOARD_PORT } else { '8090' }
     $telemetry = if ($env:EE_OTEL_DASHBOARD_PORT) { $env:EE_OTEL_DASHBOARD_PORT } else { '18888' }
     Write-Host ''
@@ -924,6 +1003,7 @@ function Invoke-EnvDbUpdate {
     Set-EnvComposeVariablesFromState $state -Password $state.Password
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
     Invoke-EnvSeed -EnvName $envName -ComposeArgs $composeArgs -Restore:$Restore
+    Invoke-EnvBackfill -ComposeFile $state.ComposeFile -ComposeArgs $composeArgs
     Write-Host ''
     Write-Host "Database $($state.Db) of env '$envName' is up to date." -ForegroundColor Green
 }
@@ -957,6 +1037,7 @@ function Invoke-EnvDbReset {
             --scale "api=$($state.ApiReplicas)" --scale "web=$($state.WebReplicas)" api web
     }
     Wait-HttpOk -Url "http://localhost:$env:EE_PROXY_PORT/health/ready" -HostName "$envName-api.$env:EE_DOMAIN"
+    Invoke-EnvBackfill -ComposeFile $state.ComposeFile -ComposeArgs $composeArgs
     Write-Host ''
     Write-Host "Database $($state.Db) of env '$envName' reset: schema from all migrations, demo data from all seed sets." -ForegroundColor Green
 }
@@ -1093,4 +1174,5 @@ Invoke-Native, Use-DockerEnv, Invoke-PlatformCompose, Start-Platform, Invoke-Pla
 Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVariables, Invoke-EnvDeploy,
 Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy,
 Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
-ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv
+ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv, Test-ComposeHasService, Get-LatencySummary,
+Format-LatencySummary, Format-BackfillLogLine, Invoke-EnvBackfillRun
