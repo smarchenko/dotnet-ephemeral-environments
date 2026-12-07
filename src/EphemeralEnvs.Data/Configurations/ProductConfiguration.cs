@@ -13,9 +13,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
-        // The column `title` is nullable until the release that makes it required: the previous version still inserts
-        // rows without it. (The old column `name` is no longer mapped: nothing reads or writes it.)
-        builder.Property(p => p.Title).HasColumnName("title").IsRequired(false).HasMaxLength(Product.TitleMaxLength);
+        // Required: the contract step of the rename name -> title (docs/migrations.md) made the column NOT NULL.
+        builder.Property(p => p.Title).HasColumnName("title").IsRequired().HasMaxLength(Product.TitleMaxLength);
         builder.Property(p => p.Price).HasColumnName("price").HasColumnType($"numeric({Product.PricePrecision},{Product.PriceScale})");
         builder.Property(p => p.CreatedAt).HasColumnName("created_at");
 

@@ -59,6 +59,7 @@ namespace EphemeralEnvs.Data.Migrations
                         .HasColumnName("price");
 
                     b.Property<string>("Title")
+                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");

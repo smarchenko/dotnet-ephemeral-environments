@@ -31,9 +31,10 @@ A PoC, but as close to a real project as reasonable.
 - Task 8 done: merged, run on `prod` (a million rows, no failures; under the backfill p95 20 -> 152 ms, max 60 -> 359 ms,
   see [migrations.md](migrations.md#the-rename-in-five-releases)).
 - Task 9 done: merged (PR #14) and deployed to `prod`.
-- Task 10 (stop writing `name`: `title` only, `name` nullable, backfill deleted) in the working tree on
-  `feature/stop-writing-name`, awaiting review/commit/PR; then the user deploys `prod` under load (first check
-  `title IS NULL` = 0). Next: Task 11 (contract).
+- Task 10 done: merged and deployed to `prod` (release 4), no errors, rows without `name` growing.
+- Task 11 (contract: `title NOT NULL`, `DropColumn name`, `[ContractMigration]`; only `EphemeralEnvs.Data` under `src/`) in
+  the working tree on `feature/drop-name-column`, awaiting review/commit/PR; then the user deploys `prod` under load. Next:
+  Task 12 (Squawk, the checklist), then the final review of stage 4a.
 
 ## Roadmap
 
