@@ -24,10 +24,10 @@ A PoC, but as close to a real project as reasonable.
   [migrations.md](migrations.md). Part 1 of stage 4a is complete.
 - Part 1 done (PRs #2-#7). [Plan part 2](superpowers/plans/2026-12-04-stage-4a-part2-expand-contract.md), inline.
 - Task 5 done: PR #8 merged, `migration-safety` is a required check.
-- Task 6 (`old-version-compat`) in the working tree on `feature/old-version-compat`, with the fixes of the review of
-  both checks, awaiting review/commit/PR; then the required check, "up to date before merging", and the replay of the
-  rename (throwaway branch, PR closed unmerged). Next: Task 7 (expand).
-- `README.md` rewritten (what works vs. what is planned), in the working tree; the user commits it separately, after Task 6.
+- Task 6 done: PRs #9, #10; both checks required; the replay (PR #11, closed) went red in both, on Linux too.
+  The ruleset is complete (the user's screenshot, 2026-12-07): three required checks and "up to date before merging".
+- Task 7 (expand: nullable `title`, written with `name`) in the working tree on `feature/expand-product-title`,
+  awaiting review/commit/PR; then the user deploys `prod` under load and reports the counts. Next: Task 8 (backfill).
 
 ## Roadmap
 

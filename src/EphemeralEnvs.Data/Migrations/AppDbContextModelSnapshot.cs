@@ -64,6 +64,11 @@ namespace EphemeralEnvs.Data.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("price");
 
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt", "Id")

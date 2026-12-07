@@ -35,6 +35,19 @@ public sealed class SeedRunnerTests(PostgresDatabaseFixture postgres)
     }
 
     [Fact]
+    public async Task Seed_WritesTheTitleTogetherWithTheName()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+
+        await RunAsync(cs, [V1], SeedMode.Normal);
+
+        await using var db = PostgresDatabaseFixture.CreateContext(cs);
+        var rows = await db.Products.OrderBy(p => p.Name).Select(p => new { p.Name, p.Title }).ToListAsync();
+        Assert.Equal(["Ballpoint pen", "Notebook A5"], rows.Select(r => r.Title));
+        Assert.All(rows, row => Assert.Equal(row.Name, row.Title));
+    }
+
+    [Fact]
     public async Task Seed_ConcurrentRuns_OneAppliesOthersSkip()
     {
         // Two deploys of one environment may overlap (e.g. db-update while up is seeding): none may fail.

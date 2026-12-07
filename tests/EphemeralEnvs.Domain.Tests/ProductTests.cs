@@ -16,6 +16,15 @@ public sealed class ProductTests
         Assert.Equal(Now, product.CreatedAt);
     }
 
+    // Expand step of the rename name -> title: the new column is written together with the old one, read later.
+    [Fact]
+    public void Create_WritesTheTitleTogetherWithTheName()
+    {
+        var product = new Product("Pen", 1.50m, Now);
+
+        Assert.Equal("Pen", product.Title);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

@@ -147,3 +147,25 @@ not a protection, a repair is as breaking as the change it repairs, and the wind
 The same deploy also showed `28P01: password authentication failed` from the old version's readiness check: the deploy
 changes the database password **before** it recreates the containers. A secret is also something the running version
 depends on. Fixed the same day: a re-deploy keeps the password.
+
+### The same rename, with the checks (2026-12-07, demo PR #11, closed unmerged)
+
+The rename of PR #5 was proposed again on a throwaway branch.
+
+| Job | Result |
+|---|---|
+| `build-test` | **green**: 299 tests, as the first time |
+| `migration-safety` | **red**: `RenameColumn products.name -> title ... expand/contract` |
+| `old-version-compat` | **red**, on the Linux runner: 6 of 13 requests of the previous collection fail, `42703: column p.name does not exist` |
+
+The second one is the proof that the previous version cannot live with the change. The job's annotation only says
+"Process completed with exit code 1": the reason is in the log.
+
+## The rename in five releases
+
+`products.name` becomes `title` without a failed request caused by the schema (stage 4a, issue #1). Each release must work
+with the version before it. Rollback below means "deploy the previous release's code, schema stays".
+
+| # | Release | Schema | Code | Safe to roll back to the previous one? |
+|---|---|---|---|---|
+| 1 | **Expand** (PR of Task 7) | `name`, new `title` (nullable) | writes both, reads `name` | yes: it ignores `title` |

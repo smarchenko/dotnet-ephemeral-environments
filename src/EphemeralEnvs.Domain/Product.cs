@@ -34,6 +34,7 @@ public sealed class Product
 
         Id = id;
         Name = name;
+        Title = name;
         Price = price;
         CreatedAt = createdAt;
     }
@@ -55,6 +56,12 @@ public sealed class Product
     public Guid Id { get; private set; }
 
     public string Name { get; private set; }
+
+    /// <summary>
+    /// The column <c>name</c> is becoming <c>title</c> (expand/contract, stage 4a). Written with <see cref="Name"/>
+    /// since this release; empty in rows written before it until the backfill. Not read yet.
+    /// </summary>
+    public string? Title { get; private set; }
 
     public decimal Price { get; private set; }
 
