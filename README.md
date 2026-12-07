@@ -12,7 +12,7 @@ reasonable.
 | Topic | What you can see | Read |
 |---|---|---|
 | Environments per branch | One command deploys a branch as its own env with its own database, behind Traefik; list, reset, destroy. **Locally and by hand** | [environments.md](docs/environments.md) |
-| Safe schema changes | Two required PR checks that stop a migration the running version would not survive; a production-like env with a million rows, load and a deploy pause; what happened when a column was simply renamed. The safe rename (expand/contract) is in progress | [migrations.md](docs/migrations.md) |
+| Safe schema changes | Two required PR checks that stop a migration the running version would not survive; a production-like env with a million rows, load and a deploy pause; what happened when a column was simply renamed. The safe rename (expand/contract) done in five releases | [migrations.md](docs/migrations.md) |
 | Observability | OpenTelemetry traces, logs and metrics of every env in the Aspire Dashboard; a trace id next to error messages | [environments.md](docs/environments.md#telemetry-traces-logs-metrics) |
 | Resilience | Timeouts, retries, circuit breaker, database retries; a chaos switch and six experiments with measured results | [resilience.md](docs/resilience.md) |
 | Releasing | Feature flags per env; keyset paging with an opaque cursor | [flags](docs/environments.md#feature-flags), [paging](docs/development.md#product-list-paging) |
@@ -78,7 +78,7 @@ Several environments side by side, one per branch:
 |---|---|
 | [docs/environments.md](docs/environments.md) | Running envs: `dev`, `prod`, platform, deploy and `db-*` scripts, flags, telemetry, troubleshooting |
 | [docs/development.md](docs/development.md) | Workflow in the IDE, database and migrations, paging, flags, tests, Bruno, CI and pull requests, code quality |
-| [docs/migrations.md](docs/migrations.md) | Schema changes: the PR checks, what happened to `prod`, measurements |
+| [docs/migrations.md](docs/migrations.md) | Schema changes: the PR checks, **the checklist**, the rename in five releases on `prod`, measurements |
 | [docs/resilience.md](docs/resilience.md) | Resilience: the pipeline, the chaos switch, experiments and lessons |
 | [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests |
 | [docs/STATUS.md](docs/STATUS.md), [docs/decisions.md](docs/decisions.md) | Current step and roadmap; decisions that still hold |

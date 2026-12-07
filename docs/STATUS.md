@@ -31,10 +31,10 @@ A PoC, but as close to a real project as reasonable.
 - Task 8 done: merged, run on `prod` (a million rows, no failures; under the backfill p95 20 -> 152 ms, max 60 -> 359 ms,
   see [migrations.md](migrations.md#the-rename-in-five-releases)).
 - Task 9 done: merged (PR #14) and deployed to `prod`.
-- Task 10 done: merged and deployed to `prod` (release 4), no errors, rows without `name` growing.
-- Task 11 (contract: `title NOT NULL`, `DropColumn name`, `[ContractMigration]`; only `EphemeralEnvs.Data` under `src/`) in
-  the working tree on `feature/drop-name-column`, awaiting review/commit/PR; then the user deploys `prod` under load. Next:
-  Task 12 (Squawk, the checklist), then the final review of stage 4a.
+- Task 11 done: contract merged and deployed to `prod` (release 5), fast, no errors; the `name` column is gone.
+- Task 12 (Squawk on the SQL of new migrations, warnings only; the checklist in [migrations.md](migrations.md#the-checklist))
+  in the working tree on `feature/squawk`, awaiting review/commit/PR. That closes stage 4a: next the final review of the
+  stage (a subagent, if the user asks), then the issue #1 checklist.
 
 ## Roadmap
 
@@ -48,7 +48,7 @@ A PoC, but as close to a real project as reasonable.
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
-| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a **in progress** (4c is part of it: backfill built, Task 8); 4b not started |
+| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a **done** after Task 12 merges (with 4c: the backfill); 4b not started |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |

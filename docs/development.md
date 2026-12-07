@@ -562,7 +562,7 @@ gh pr create --base master            # or the "Compare & pull request" button o
 ```
 
 `.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `migration-safety` checks the
-branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); job `old-version-compat` runs the
+branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors) and `dotnet test` (Testcontainers starts PostgreSQL on
 the runner). Nothing is deployed. Run the same locally:

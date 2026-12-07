@@ -109,6 +109,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
   The deploy runs pending ones at its end by default; `-SkipBackfill` + `deploy/backfill.ps1` (batch size, pause between
   batches, progress) for a long one. A deploy that waits for a long backfill is the wrong shape for a big table.
 
+- (2026-12-07) Squawk 2.74.0 (pinned with a lockfile, not the day-old 2.75.0) on the SQL of the new migrations, **warnings
+  only**: it answers a different question (what the migration does to the database while it runs) and is noisy (a missing
+  `lock_timeout` on every statement, `ban-drop-not-null` on the safe stop-writing step). It does not replace
+  `migration-safety`: no process rules. Verdicts compared on all five migrations in migrations.md.
+
 ## Database password of an env
 
 - (2026-12-04) A re-deploy keeps the running password; new only on a first deploy and `db-reset`. Replaces "new on every

@@ -1,0 +1,8 @@
+{
+  "name": "ephemeral-envs-squawk",
+  "private": true,
+  "description": "Squawk, the PostgreSQL migration linter, pinned (see docs/migrations.md): used by tools/squawk-check.ps1",
+  "devDependencies": {
+    "squawk-cli": "2.74.0"
+  }
+}

@@ -48,18 +48,9 @@ Set-Location $root
 $base = "$(git merge-base $BaseRef HEAD)".Trim()
 if (-not $base) { throw "No merge base of '$BaseRef' and HEAD." }
 
-# git grep exits 1 when nothing matches; any other failure must not read as "no migrations".
-# Options go before the pattern, the commit after it.
-function Get-GrepLines([string[]] $Options, [string] $Commit) {
-    $at = @($Commit | Where-Object { $_ })
-    $lines = @(git grep -h -E @Options -e 'Migration(Attribute)?\(' @at -- src/EphemeralEnvs.Data)
-    if ($LASTEXITCODE -gt 1) { throw "git grep failed (exit code $LASTEXITCODE)." }
-    $lines
-}
-
 # --untracked: a migration that is not committed yet counts, so the check works before the commit.
-$baseIds = Get-MigrationIds -GrepLines (Get-GrepLines -Commit $base)
-$headIds = Get-MigrationIds -GrepLines (Get-GrepLines -Options '--untracked')
+$baseIds = Get-GitMigrationIds -Commit $base
+$headIds = Get-GitMigrationIds -Options '--untracked'
 if (-not $headIds) { throw 'No migration found in this checkout: the check cannot tell what is new.' }
 if (-not (Test-HasNewMigration -BaseIds $baseIds -HeadIds $headIds)) {
     Write-Host "No new migrations compared with ${BaseRef}: nothing to check." -ForegroundColor Green
