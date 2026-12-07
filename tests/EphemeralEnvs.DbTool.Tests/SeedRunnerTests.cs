@@ -94,12 +94,12 @@ public sealed class SeedRunnerTests(PostgresDatabaseFixture postgres)
     {
         var cs = await postgres.CreateDatabaseAsync();
         await RunAsync(cs, [V1], SeedMode.Normal);
-        await ExecuteAsync(cs, $"UPDATE products SET name = 'Edited by QA' WHERE id = '{Id1}'");
+        await ExecuteAsync(cs, $"UPDATE products SET title = 'Edited by QA' WHERE id = '{Id1}'");
 
         await RunAsync(cs, [V1], restore ? SeedMode.Restore : SeedMode.Normal);
 
         await using var db = PostgresDatabaseFixture.CreateContext(cs);
-        Assert.Equal("Edited by QA", (await db.Products.SingleAsync(p => p.Id == Id1)).Name);
+        Assert.Equal("Edited by QA", (await db.Products.SingleAsync(p => p.Id == Id1)).Title);
     }
 
     [Fact]

@@ -18,8 +18,8 @@ public sealed class ContractTests
     [Fact]
     public void ProductNameAttribute_MatchesDomain()
     {
-        Assert.Equal(Product.NameMaxLength, ProductNameAttribute.MaxLength);
-        Assert.Equal(Product.NameMaxLength, new ProductNameAttribute().MaximumLength);
+        Assert.Equal(Product.TitleMaxLength, ProductNameAttribute.MaxLength);
+        Assert.Equal(Product.TitleMaxLength, new ProductNameAttribute().MaximumLength);
     }
 
     [Fact]
