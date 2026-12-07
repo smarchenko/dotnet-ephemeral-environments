@@ -170,6 +170,20 @@ with the version before it. Rollback below means "deploy the previous release's 
 |---|---|---|---|---|
 | 1 | **Expand** (PR of Task 7) | `name`, new `title` (nullable) | writes both, reads `name` | yes: it ignores `title` |
 | 2 | **Backfill** (Task 8) | the same | the same, plus DbTool `backfill` after roll-out | yes: nothing it reads changed |
+| 3 | **Switch** (Task 9) | the same | reads `title` (the name if a row has none), still writes both | yes: `name` is still written, so the previous release reads correct rows |
+
+**Release 2, on `prod`** (2026-12-09): deployed with `-SkipBackfill`, then `backfill.ps1` (batch 5000, no pause) beside
+`load.ps1`. No failed request. What the load saw, one 10 s window each:
+
+| | no backfill | during the backfill | |
+|---|---|---|---|
+| calls | 55 | 51 | |
+| average | 10 ms | 28 ms | x2.8 |
+| p95 | 20 ms | 152 ms | x7.6 |
+| maximum | 60 ms | 359 ms | x6 |
+
+Nothing broke, but the traffic felt it: a million rows at full speed is not free even in short transactions. The knobs
+for a real system are a smaller `-BatchSize` and a `-BatchDelayMs`.
 
 **Release 1, on `prod`** (2026-12-07, `-PauseAfterMigrate` under `load.ps1`): no failed request while the previous version
 served on the new schema; only the usual recreate noise after Enter. Afterwards `title IS NULL` in 1,001,911 of

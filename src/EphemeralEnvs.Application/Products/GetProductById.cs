@@ -14,6 +14,8 @@ internal sealed class GetProductByIdHandler(IReadDb db) : IQueryHandler<GetProdu
     public Task<ProductDto?> HandleAsync(GetProductByIdQuery query, CancellationToken cancellationToken) =>
         db.Products
             .Where(p => p.Id == query.Id)
-            .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.CreatedAt))
+            // Switch step of the rename name -> title: the title, and the name for a row the previous release wrote
+            // without one (while this release rolled out, or after a rollback). The fallback goes when the name does.
+            .Select(p => new ProductDto(p.Id, p.Title ?? p.Name, p.Price, p.CreatedAt))
             .SingleOrDefaultAsync(cancellationToken);
 }

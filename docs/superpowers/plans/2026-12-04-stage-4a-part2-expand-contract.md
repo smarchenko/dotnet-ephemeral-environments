@@ -154,7 +154,9 @@ small releases.
 
 - [ ] **Step 1: Failing test:** API test where `title` and `name` differ in the database (raw SQL) -> response `name` is
   the title.
-- [ ] **Step 2:** project `Title`; still write both; no migration (`has-pending-model-changes` clean). Tests PASS.
+- [ ] **Step 2:** project `Title ?? Name` (the name covers a row written by the previous release without a title:
+  the roll-out and a rollback both produce them); still write both; no migration (`has-pending-model-changes` clean).
+  Tests PASS. The fallback is removed in Task 10, with the property.
 - [ ] **Step 3: Docs** (rollback to Task 7/8 code: safe), STATUS; stop. User: PR, merge, deploy.
 
 ### Task 10: Stop writing `name`
