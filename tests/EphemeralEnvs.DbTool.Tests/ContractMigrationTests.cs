@@ -7,12 +7,16 @@ using Npgsql;
 namespace EphemeralEnvs.DbTool.Tests;
 
 /// <summary>
-/// The last migration of the rename name -> title (the contract step): `title` becomes required, `name` is dropped. The order
-/// is the safety: a row that still has no title must make it fail before anything is dropped.
+/// The contract step of the rename name -> title: `title` becomes required, `name` is dropped. A row that still has no title
+/// must fail it with nothing dropped: PostgreSQL runs the migration as one transaction (the order of its two operations does
+/// not matter, see docs/migrations.md). Pinned to its migration by id: a migration added later must not move these tests.
 /// </summary>
 [Collection(PostgresGroup.Name)]
 public sealed class ContractMigrationTests(PostgresDatabaseFixture postgres)
 {
+    private const string BeforeTheContract = "20261207131439_MakeProductNameNullable";
+    private const string TheContract = "20261207135027_DropProductName";
+
     [Fact]
     public async Task ARowWithoutATitle_FailsTheMigration_AndNothingIsDropped()
     {
@@ -57,14 +61,12 @@ public sealed class ContractMigrationTests(PostgresDatabaseFixture postgres)
         Assert.Null(Assert.Single(defaults));
     }
 
-    /// <summary>A database migrated up to the migration before the last one: both columns exist.</summary>
+    /// <summary>A database migrated up to the migration before the contract: both columns exist.</summary>
     private async Task<(string Cs, IReadOnlyList<string> Applied, string Last)> DatabaseBeforeTheContractAsync()
     {
         var cs = await postgres.CreateDatabaseAsync(migrate: false);
-        await using var db = PostgresDatabaseFixture.CreateContext(cs);
-        var all = db.Database.GetMigrations().ToList();
-        await MigrateToAsync(cs, all[^2]);
-        return (cs, await AppliedAsync(cs), all[^1]);
+        await MigrateToAsync(cs, BeforeTheContract);
+        return (cs, await AppliedAsync(cs), TheContract);
     }
 
     private static async Task MigrateToAsync(string cs, string target)

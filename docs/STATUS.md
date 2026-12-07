@@ -76,3 +76,5 @@ A PoC, but as close to a real project as reasonable.
   same pattern and may flake the same way.
 - Stage 4a checks (review): `HasData`/comments/extensions count as unsafe; actions pinned by tag, not SHA (stage 5b);
   Pester tests are not in CI; the compat log excerpt is noisy.
+- Stage 4a final review: a deploy that is not `-Committed` to a production env is refused; a non-production env whose
+  `title` was never backfilled needs `db-reset` before the contract ([migrations.md](migrations.md#releases-in-order)).

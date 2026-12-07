@@ -39,7 +39,7 @@ Kubernetes, Azure DevOps. The roadmap and the current step are in [docs/STATUS.m
 
 - **PowerShell 7.2+** for the scripts (`winget install Microsoft.PowerShell`, run them from `pwsh`)
 - Local .NET tools (`dotnet-ef`): `dotnet tool restore`
-- **Node.js 24** for the Bruno collection and the `old-version-compat` check
+- **Node.js 24** for the Bruno collection, the `old-version-compat` check and Squawk
 
 ## Quick start
 

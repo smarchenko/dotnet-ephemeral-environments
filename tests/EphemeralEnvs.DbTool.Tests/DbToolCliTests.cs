@@ -157,6 +157,20 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         Assert.Contains(logs.Errors, m => m.Contains("Run the migrations", StringComparison.Ordinal));
     }
 
+    // The message names the command that failed: a backfill that fails is not a "seed" failure.
+    [Fact]
+    public async Task Cli_BackfillOnAnUnmigratedDatabase_Returns1_AndNamesTheBackfill()
+    {
+        var cs = await postgres.CreateDatabaseAsync(migrate: false);
+        var logs = new CollectingLoggerProvider();
+
+        Assert.Equal(DbToolCli.Failure, await DbToolCli.RunAsync(["backfill"], Config(cs), b => { WithTestBackfill(b); logs.AddTo(b); }));
+
+        var error = Assert.Single(logs.Errors, m => m.Contains("Run the migrations", StringComparison.Ordinal));
+        Assert.Contains("backfill failed", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Seed", error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Cli_SchemaBehind_Returns1_AndSaysRunMigrations()
     {

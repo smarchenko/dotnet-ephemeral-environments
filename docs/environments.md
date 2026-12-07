@@ -126,6 +126,8 @@ scripts:
 | `deploy.ps1`, `db-update.ps1` | migrations as usual, **no seed** |
 | `db-update.ps1 -Restore`, `db-reset.ps1` | **refused**: production data is repaired forward, never recreated |
 | `destroy.ps1` | needs `-Force` |
+| `deploy.ps1` with uncommitted changes | **refused** (`-Committed`, or `-Force`): production runs a commit |
+| `platform.ps1 down -RemoveData` | **no guard**: it drops the databases of **all** envs, `prod` included |
 | Bruno collection | **never run it against `prod`**: it writes |
 
 Deploy it from an up-to-date `master` (the env belongs to the branch that deployed it):

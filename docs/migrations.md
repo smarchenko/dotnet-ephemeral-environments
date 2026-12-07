@@ -3,7 +3,7 @@
 The env `prod` plays production so that schema changes can be felt before they are automated. How to run it:
 [environments.md](environments.md#the-production-env-prod). Design:
 [stage 4a spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md). The checklist of questions to ask
-before a schema change comes at the end of the stage.
+before a schema change is [the checklist](#the-checklist).
 
 ## The checks
 
@@ -41,7 +41,7 @@ More rules:
 
 **What it cannot see:** whether the attribute's reason is true (it is a promise); anything that is not in the
 migration (a changed query, a renamed enum value in a column, data written differently); locks and table rewrites
-(Squawk, later in this stage).
+([Squawk](#squawk-on-the-sql-warnings), below).
 
 Run on the rename that broke `prod`, it says: `RenameColumn products.name -> title: the running version still uses the
 old name. Instead: expand/contract...`.
@@ -130,12 +130,12 @@ the table is scanned), `ban-drop-column`, and a missing `lock_timeout` / `statem
 | `build-test` | the new code against the new schema | the old code against it |
 | `migration-safety` | operations that break the running version; contract steps without a reason or not alone; edited merged migrations; a default filling empty rows | whether the reason is true; anything outside the migration (a changed query) |
 | `old-version-compat` | the previous API on the new schema, for real | what the previous Bruno collection does not call; other consumers; the version before the previous one; data written by the new version |
-| Squawk (warnings) | locks, a missing `lock_timeout`, a non-concurrent index, a `NOT NULL` scan | the running version; noise: it warns about every statement for the missing timeouts and about the safe relaxing step (`ban-drop-not-null`) |
+| Squawk (warnings) | locks, a missing `lock_timeout`, a non-concurrent index, a `NOT NULL` scan | the running version; noise: for any migration it warns (once per file) about the missing timeouts, and it also cries wolf on safe steps: `ban-drop-not-null` on the stop-writing step, `prefer-text-field` on the expand step |
 | a person | whether "nobody reads it any more" is true | being tired |
 
-Run on our five migrations, `migration-safety` and Squawk agree on the dangerous ones (the rename, the drop) and answer
+Run on the five migrations compared (the paging index, the rename, expand, stop writing, contract), `migration-safety` and Squawk agree on the dangerous ones (the rename, the drop) and answer
 different questions otherwise: the paging index is "safe" for the running version but Squawk rightly says it blocks writes;
-the safe stop-writing step is a false alarm for Squawk (`ban-drop-not-null`). Squawk cannot replace the tool: it knows
+the safe stop-writing step and the expand step are false alarms for Squawk (`ban-drop-not-null`, `prefer-text-field`). Squawk cannot replace the tool: it knows
 nothing about the process rules (contract alone, an attribute with a reason, no edits to merged migrations). Which is why
 it stays a warning.
 
@@ -155,6 +155,20 @@ it stays a warning.
 - **A secret is also something the running version depends on.** Rotating the database password before the old
   containers were gone cut their new connections.
 - **A short window is still a window.** Seconds are enough for real requests to hit it.
+
+### Releases in order
+
+A release of this chain assumes the one before it **ran** on that database, backfill included. An env that skipped some
+(deployed before the expand, or with `-SkipBackfill` and no `backfill.ps1` after) cannot take the contract: it fails on
+`23502: column "title" ... contains null values`, the whole migration rolls back, nothing is lost, and the old version keeps
+serving. The backfill class is gone from `master` by then, so:
+
+- a **non-production** env: `./deploy/db-reset.ps1 -Env <env>` (or `destroy` and deploy again);
+- **production**: first fill the rows by hand, `UPDATE products SET title = name WHERE title IS NULL` (on a big table, in
+  batches), or deploy the releases in order (`0216be5` has the backfill) and run `backfill.ps1`.
+
+The same check belongs before **release 4**, which stopped using the name: `count(*) WHERE title IS NULL` must be 0, or a
+row without a title is answered with a null name.
 
 ## What happened to `prod`
 
