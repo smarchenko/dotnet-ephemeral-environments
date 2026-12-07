@@ -58,8 +58,8 @@ public sealed class Product
     public string Name { get; private set; }
 
     /// <summary>
-    /// The column <c>name</c> is becoming <c>title</c> (expand/contract, stage 4a). Written with <see cref="Name"/>
-    /// since this release; empty in rows written before it until the backfill. Not read yet.
+    /// The column <c>name</c> is becoming <c>title</c> (expand/contract, stage 4a). Written with <see cref="Name"/>;
+    /// the API reads it (falling back to the name for a row that has none).
     /// </summary>
     public string? Title { get; private set; }
 

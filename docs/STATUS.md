@@ -28,9 +28,10 @@ A PoC, but as close to a real project as reasonable.
   The ruleset is complete (the user's screenshot, 2026-12-07): three required checks and "up to date before merging".
 - Task 7 done: merged (PR #12) and deployed to `prod`; no failures in the pause; `title IS NULL` in 1,001,911 of
   1,002,003 rows ([migrations.md](migrations.md#the-rename-in-five-releases)).
-- Task 8 (backfill, stage 4c) in the working tree on `feature/backfill-product-title`, awaiting review/commit/PR; then
-  the user deploys `prod` with `-SkipBackfill`, runs `backfill.ps1` next to `load.ps1` and reports the latency, failures
-  and the course of `title IS NULL` down to 0. Next: Task 9 (switch).
+- Task 8 done: merged, run on `prod` (a million rows, no failures; under the backfill p95 20 -> 152 ms, max 60 -> 359 ms,
+  see [migrations.md](migrations.md#the-rename-in-five-releases)).
+- Task 9 (switch: the API reads `title`, falling back to `name`) in the working tree on `feature/switch-to-title`,
+  awaiting review/commit/PR; then the user deploys `prod` under load. Next: Task 10 (stop writing `name`).
 
 ## Roadmap
 

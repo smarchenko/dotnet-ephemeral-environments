@@ -67,6 +67,47 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
         Assert.Equal(("Tea", "Tea"), (reader.GetString(0), reader.GetString(1)));
     }
 
+    // Switch step of the rename name -> title: the API still answers with "name", now taken from the title column.
+    [Fact]
+    public async Task Get_ReturnsTheTitleColumn_AsName_ById_AndInTheList()
+    {
+        var id = await InsertAsync(name: "the old name", title: "the new title", createdAt: "2300-01-01");
+
+        var byId = await _client.GetFromJsonAsync<ProductDto>($"/products/{id}");
+        var list = await _client.GetFromJsonAsync<ProductPageDto>("/products?limit=1");
+
+        Assert.Equal("the new title", byId?.Name);
+        Assert.Equal((id, "the new title"), (list!.Items[0].Id, list.Items[0].Name));
+    }
+
+    // Rows the previous release wrote while this one rolled out (or after a rollback) have no title yet.
+    [Fact]
+    public async Task Get_FallsBackToTheName_WhenTheTitleIsEmpty()
+    {
+        var id = await InsertAsync(name: "only a name", title: null, createdAt: "2310-01-01");
+
+        var byId = await _client.GetFromJsonAsync<ProductDto>($"/products/{id}");
+        var list = await _client.GetFromJsonAsync<ProductPageDto>("/products?limit=1");
+
+        Assert.Equal("only a name", byId?.Name);
+        Assert.Equal((id, "only a name"), (list!.Items[0].Id, list.Items[0].Name));
+    }
+
+    private async Task<Guid> InsertAsync(string name, string? title, string createdAt)
+    {
+        var id = Guid.CreateVersion7();
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO products (id, name, title, price, created_at) VALUES (@id, @name, @title, 1.00, @at::timestamptz)", connection);
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("name", name);
+        command.Parameters.AddWithValue("title", (object?)title ?? DBNull.Value);
+        command.Parameters.AddWithValue("at", createdAt);
+        await command.ExecuteNonQueryAsync();
+        return id;
+    }
+
     [Fact]
     public async Task Post_EmptyName_Returns400ProblemDetails()
     {
