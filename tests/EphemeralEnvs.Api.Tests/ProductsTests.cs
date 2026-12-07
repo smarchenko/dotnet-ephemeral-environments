@@ -4,17 +4,21 @@ using System.Text.Json;
 
 using EphemeralEnvs.Contracts;
 
+using Npgsql;
+
 namespace EphemeralEnvs.Api.Tests;
 
 public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private const string ProblemJson = "application/problem+json";
 
+    private readonly string _connectionString;
     private readonly ApiFactory _factory;
     private readonly HttpClient _client;
 
     public ProductsTests(PostgresFixture postgres)
     {
+        _connectionString = postgres.ConnectionString;
         _factory = new ApiFactory(postgres.ConnectionString);
         _client = _factory.CreateClient();
     }
@@ -44,6 +48,23 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
         var all = (await _client.GetFromJsonAsync<ProductPageDto>("/products"))?.Items;
         Assert.NotNull(all);
         Assert.Contains(all, p => p.Id == created.Id);
+    }
+
+    // Expand step of the rename name -> title: both columns are written, the API still answers with "name".
+    [Fact]
+    public async Task Post_WritesTheTitleColumnTogetherWithTheName()
+    {
+        var response = await _client.PostAsJsonAsync("/products", new CreateProductRequest { Name = "Tea", Price = 3m });
+        var created = await response.Content.ReadFromJsonAsync<ProductDto>();
+        Assert.NotNull(created);
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT name, title FROM products WHERE id = @id", connection);
+        command.Parameters.AddWithValue("id", created.Id);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(("Tea", "Tea"), (reader.GetString(0), reader.GetString(1)));
     }
 
     [Fact]
