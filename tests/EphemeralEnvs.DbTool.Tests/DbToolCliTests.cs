@@ -39,6 +39,73 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         Assert.Equal("0001-products", (await db.DbToolHistory.SingleAsync()).Name);
     }
 
+    // A production env has no seed data, but it does get its backfills: they are how it gets its own data migrated.
+    [Theory]
+    [InlineData("prod")]
+    [InlineData("production")]
+    [InlineData("test")]
+    public async Task Cli_Backfill_Returns0_AlsoInAProductionEnv(string environmentName)
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        await InsertOldProductAsync(cs);
+
+        var exitCode = await DbToolCli.RunAsync(["backfill"], Config(cs, environmentName));
+
+        Assert.Equal(DbToolCli.Success, exitCode);
+        await using var db = PostgresDatabaseFixture.CreateContext(cs);
+        Assert.Equal("Old pen", (await db.Products.SingleAsync()).Title);
+        var entry = await db.DbToolHistory.SingleAsync();
+        Assert.Equal(("0001-product-title", "backfill"), (entry.Name, entry.Kind));
+    }
+
+    [Fact]
+    public async Task Cli_Seed_IsStillRefusedInAProductionEnv()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+
+        Assert.Equal(DbToolCli.Failure, await DbToolCli.RunAsync(["seed"], Config(cs, "prod")));
+    }
+
+    [Fact]
+    public async Task Cli_BackfillByName_RunsThatOne_AndAnUnknownNameIsAUsageError()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        await InsertOldProductAsync(cs);
+
+        Assert.Equal(DbToolCli.UsageError, await DbToolCli.RunAsync(["backfill", "no-such"], Config(cs)));
+        await using (var before = PostgresDatabaseFixture.CreateContext(cs))
+        {
+            Assert.Empty(await before.DbToolHistory.ToListAsync());
+        }
+
+        Assert.Equal(DbToolCli.Success, await DbToolCli.RunAsync(["backfill", "0001-product-title"], Config(cs)));
+        await using var db = PostgresDatabaseFixture.CreateContext(cs);
+        Assert.Single(await db.DbToolHistory.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Cli_BackfillBatchSize_IsConfigurable_AndMustBePositive()
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        var config = Config(cs);
+        config["Backfill:BatchSize"] = "0";
+
+        Assert.Equal(DbToolCli.UsageError, await DbToolCli.RunAsync(["backfill"], config));
+    }
+
+    [Theory]
+    [InlineData("-1", DbToolCli.UsageError)]
+    [InlineData("0", DbToolCli.Success)]
+    [InlineData("20", DbToolCli.Success)]
+    public async Task Cli_BackfillBatchDelay_CannotBeNegative(string milliseconds, int expected)
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        var config = Config(cs);
+        config["Backfill:BatchDelayMs"] = milliseconds;
+
+        Assert.Equal(expected, await DbToolCli.RunAsync(["backfill"], config));
+    }
+
     [Theory]
     [InlineData]
     [InlineData("migrate")]
@@ -113,6 +180,25 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         Assert.All(db, s => Assert.True(IsUnder(s, seed, spans), $"{s.DisplayName} is not under the seed span"));
     }
 
+    // The span is named after the command and carries only what belongs to it: seed.mode means something for seed only.
+    [Theory]
+    [InlineData("seed", true)]
+    [InlineData("seed --restore", true)]
+    [InlineData("backfill", false)]
+    public async Task Cli_Command_IsOneSpanNamedAfterIt_WithSeedModeOnlyForSeed(string command, bool seedMode)
+    {
+        var cs = await postgres.CreateDatabaseAsync();
+        var spans = new List<Activity>();
+
+        var exitCode = await DbToolCli.RunAsync(command.Split(' '), Config(cs),
+            b => b.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddInMemoryExporter(spans)));
+
+        Assert.Equal(DbToolCli.Success, exitCode);
+        var span = Assert.Single(spans, s => s.Source.Name == DbToolCli.ActivitySourceName);
+        Assert.Equal(command.Split(' ')[0], span.DisplayName);
+        Assert.Equal(seedMode, span.GetTagItem("seed.mode") is not null);
+    }
+
     // A started host installs ConsoleLifetime: Ctrl+C / SIGTERM (docker stop) then only request a graceful stop,
     // which the seed does not observe, so a hanging seed could not be interrupted; it also prints lifetime lines.
     [Fact]
@@ -152,6 +238,14 @@ public sealed class DbToolCliTests(PostgresDatabaseFixture postgres)
         }
 
         return false;
+    }
+
+    /// <summary>A row as the release before the backfill left it: a name, no title.</summary>
+    private static async Task InsertOldProductAsync(string cs)
+    {
+        await using var db = PostgresDatabaseFixture.CreateContext(cs);
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO products (id, name, price, created_at) VALUES (gen_random_uuid(), 'Old pen', 1.00, now())");
     }
 
     private static Dictionary<string, string?> Config(string? connectionString, string environmentName = "test") => new()

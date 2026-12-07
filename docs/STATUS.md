@@ -26,8 +26,11 @@ A PoC, but as close to a real project as reasonable.
 - Task 5 done: PR #8 merged, `migration-safety` is a required check.
 - Task 6 done: PRs #9, #10; both checks required; the replay (PR #11, closed) went red in both, on Linux too.
   The ruleset is complete (the user's screenshot, 2026-12-07): three required checks and "up to date before merging".
-- Task 7 (expand: nullable `title`, written with `name`) in the working tree on `feature/expand-product-title`,
-  awaiting review/commit/PR; then the user deploys `prod` under load and reports the counts. Next: Task 8 (backfill).
+- Task 7 done: merged (PR #12) and deployed to `prod`; no failures in the pause; `title IS NULL` in 1,001,911 of
+  1,002,003 rows ([migrations.md](migrations.md#the-rename-in-five-releases)).
+- Task 8 (backfill, stage 4c) in the working tree on `feature/backfill-product-title`, awaiting review/commit/PR; then
+  the user deploys `prod` with `-SkipBackfill`, runs `backfill.ps1` next to `load.ps1` and reports the latency, failures
+  and the course of `title IS NULL` down to 0. Next: Task 9 (switch).
 
 ## Roadmap
 
@@ -41,7 +44,7 @@ A PoC, but as close to a real project as reasonable.
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
-| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | |
+| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a **in progress** (4c is part of it: backfill built, Task 8); 4b not started |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |

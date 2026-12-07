@@ -1,6 +1,6 @@
 # One ephemeral environment (Web + API, database in the platform Postgres). Project ee-<env>; use
 # ./deploy/deploy.ps1 (docs/environments.md), which sets the EE_* variables below and runs, in order:
-#   compose run --rm migrate -> compose run --rm seed -> compose up -d --wait api web
+#   compose run --rm migrate -> compose run --rm seed -> compose up -d --wait api web -> compose run --rm backfill
 # The script takes this file from the deployed code (local checkout or worktree), so a branch that changes it is
 # deployed with its own version.
 #   EE_ENV          env name (normal form, see Get-EnvName)      EE_TAG       image tag: <sha12> or wt-<env>
@@ -46,6 +46,16 @@ services:
   seed:
     <<: *migrator
     command: ["dotnet", "EphemeralEnvs.DbTool.dll", "seed"]
+    environment:
+      ConnectionStrings__Default: *db-connection
+      App__EnvironmentName: ${EE_ENV}
+      OTEL_EXPORTER_OTLP_ENDPOINT: *otlp-endpoint
+
+  # Pending backfills (stage 4a): data migrations of old rows. Run AFTER the apps of the release are up (the deploy
+  # script does it), by every env, production included. A compose file without this service (older commits) is fine.
+  backfill:
+    <<: *migrator
+    command: ["dotnet", "EphemeralEnvs.DbTool.dll", "backfill"]
     environment:
       ConnectionStrings__Default: *db-connection
       App__EnvironmentName: ${EE_ENV}

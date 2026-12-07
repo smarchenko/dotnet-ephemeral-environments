@@ -220,7 +220,12 @@ What a deploy does, in order:
    new random one only when nothing is running (first deploy). A re-deploy never changes it: the previous version
    still serves at this point and would lose its connection to the database.
 6. Start (or update) `api` and `web` with the replica counts, remove containers that should not be there.
-7. Wait until `/health/ready` (API) and `/` (Web) answer through Traefik, then print the URLs.
+7. Wait until `/health/ready` (API) and `/` (Web) answer through Traefik.
+8. Run the pending **backfills** (`backfill` service; also after `db-update` and `db-reset`): data migrations of old
+   rows, only now that the apps of this release are the ones serving. Production envs get them too. A commit from
+   before backfills existed has no such service in its compose file and the step is skipped. Then print the URLs.
+   `deploy.ps1 -SkipBackfill` leaves them for **`./deploy/backfill.ps1 -Env <env>`**, which runs them on their own
+   with progress (`-BatchSize`, `-BatchDelayMs`): the way to run a long one next to `load.ps1`.
 
 Re-deploying an env **keeps its data**: migrations and new seed sets are applied, rows changed by hand stay.
 If `migrate` or `seed` fails, steps 6-7 do not run, so the running version keeps serving with its old password.

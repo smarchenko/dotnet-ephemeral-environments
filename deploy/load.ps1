@@ -3,7 +3,8 @@
     Steady traffic against an env, through Traefik, to see what a deploy does to users.
 .DESCRIPTION
     Every interval: creates a product, reads it back, reads the newest page of the list. Prints a line for every
-    failed call and the totals every 10 seconds (and at the end). Runs until Ctrl+C. It WRITES: use it on envs whose
+    failed call and, every 10 seconds (and at the end), the totals and how long the calls of that window took (average,
+    95th percentile, maximum): what a deploy or a backfill does to the traffic. Runs until Ctrl+C. It WRITES: use it on envs whose
     data you may grow.
 .EXAMPLE
     ./deploy/load.ps1 -Env prod
@@ -32,6 +33,7 @@ $apiHost = "$envName-api.$domain"
 
 $script:ok = 0
 $script:failed = 0
+$script:window = [Collections.Generic.List[double]]::new()
 
 # The response, or $null after reporting the failure.
 function Invoke-Call([string] $Method, [string] $Path, [string] $Body) {
@@ -39,6 +41,7 @@ function Invoke-Call([string] $Method, [string] $Path, [string] $Body) {
         Method = $Method; Uri = "$base$Path"; Headers = @{ Host = $apiHost }; TimeoutSec = 5; SkipHttpErrorCheck = $true
     }
     if ($Body) { $request += @{ Body = $Body; ContentType = 'application/json' } }
+    $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         $response = Invoke-WebRequest @request
         $problem = if ($response.StatusCode -ge 400) { "HTTP $($response.StatusCode)" }
@@ -46,6 +49,7 @@ function Invoke-Call([string] $Method, [string] $Path, [string] $Body) {
     catch {
         $problem = $_.Exception.Message
     }
+    $script:window.Add($watch.Elapsed.TotalMilliseconds)
     if ($problem) {
         $script:failed++
         Write-Host "$(Get-Date -Format 'HH:mm:ss.fff')  $Method $Path  $problem" -ForegroundColor Red
@@ -57,7 +61,9 @@ function Invoke-Call([string] $Method, [string] $Path, [string] $Body) {
 
 function Write-Totals {
     $color = if ($script:failed) { 'Yellow' } else { 'Green' }
-    Write-Host "$(Get-Date -Format 'HH:mm:ss')  totals: $($script:ok) ok, $($script:failed) failed" -ForegroundColor $color
+    $latency = Format-LatencySummary -Summary (Get-LatencySummary -Milliseconds $script:window.ToArray())
+    $script:window.Clear()
+    Write-Host "$(Get-Date -Format 'HH:mm:ss')  totals: $($script:ok) ok, $($script:failed) failed | since the last line: $latency" -ForegroundColor $color
 }
 
 Write-Host "Load on http://$apiHost (via $base), every $IntervalMs ms. Ctrl+C stops."
