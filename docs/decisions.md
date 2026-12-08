@@ -150,6 +150,8 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Errors of oasdiff fail the check, warnings do not (`--fail-on ERR`, its own severities). A break is allowed by a line
   with a reason in `docs/api/breaking-allowed.txt` that the pull request adds (counted against the base, so it is spent
   after the merge). oasdiff 1.41.0, not the then 3 days old 1.42.0.
+- A request field the API demands carries `[Required]` (2026-12-08): without "required" in the document a rename passes
+  the check. For `name` with `AllowEmptyStrings`, so `[ProductName]` stays the only message for an empty one.
 
 ## Open topics
 

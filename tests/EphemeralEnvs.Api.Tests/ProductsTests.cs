@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 using EphemeralEnvs.Contracts;
@@ -106,6 +107,23 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
         var response = await _client.PostAsJsonAsync("/products", new CreateProductRequest { Name = "   ", Price = 1m });
 
         await AssertValidationProblemAsync(response, "Name");
+    }
+
+    [Theory]
+    [InlineData("""{"price":1}""", "Name")]
+    [InlineData("""{"name":"","price":1}""", "Name")]
+    [InlineData("""{"name":"Pen"}""", "Price")]
+    public async Task Post_MissingField_ReportsOneError(string json, string field)
+    {
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _client.PostAsync(new Uri("/products", UriKind.Relative), content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
+        Assert.Equal(field, error.Name);
+        Assert.Single(error.Value.EnumerateArray());
     }
 
     [Fact]

@@ -175,6 +175,20 @@ Describe 'api-contract-check.ps1' {
         $result.Output | Should -BeLike '*no-such-branch*'
     }
 
+    It 'annotates why it could not run, not only the exit code' {
+        $repository = New-Repository
+        Write-Exceptions $repository $removed
+        $actions = $env:GITHUB_ACTIONS
+        try {
+            $env:GITHUB_ACTIONS = 'true'
+            $result = Invoke-Check $repository
+        }
+        finally { $env:GITHUB_ACTIONS = $actions }
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -BeLike '*::error title=API contract::Line 1:*has no reason*'
+    }
+
     It 'annotates the break in GitHub Actions' {
         $repository = New-Repository
         Write-Document $repository '/kept'
