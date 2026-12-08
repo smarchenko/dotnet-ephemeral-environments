@@ -147,6 +147,9 @@ Decisions that still hold, one line each, with the date they were made. Details 
   (nor a committed one: ~14 MB per version in history, unreviewable): Docker is already required everywhere.
 - The API speaks JSON only (2026-12-08): `text/plain`, `text/json` and `application/*+json` removed from the MVC
   formatters, before the check exists, so no exception is needed; each media type repeated every reported change.
+- Errors of oasdiff fail the check, warnings do not (`--fail-on ERR`, its own severities). A break is allowed by a line
+  with a reason in `docs/api/breaking-allowed.txt` that the pull request adds (counted against the base, so it is spent
+  after the merge). oasdiff 1.41.0, not the then 3 days old 1.42.0.
 
 ## Open topics
 

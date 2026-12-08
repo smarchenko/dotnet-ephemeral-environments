@@ -1,4 +1,4 @@
-# Breaking changes of the API that are allowed on purpose (docs/development.md#api-contract-snapshot).
+# Breaking changes of the API that are allowed on purpose (docs/api-contract.md).
 #
 # An entry is one change exactly as the check prints it, with the reason on the line right above:
 #

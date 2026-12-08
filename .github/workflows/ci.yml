@@ -65,6 +65,25 @@ jobs:
         if: github.event_name != 'pull_request'
         run: echo "Checked on the pull request."
 
+  # Required check too (docs/api-contract.md). Always reports: with an unchanged contract the script passes and says so.
+  api-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the merge base with the target branch
+      # No build: the committed docs/api/openapi.json is compared (build-test verifies that it is fresh).
+      - name: The API does not break its clients
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./tools/api-contract-check.ps1 -BaseRef $env:BASE_SHA
+      - name: Nothing to check outside a pull request
+        if: github.event_name != 'pull_request'
+        run: echo "Checked on the pull request."
+
   # Required check too (docs/migrations.md). Always reports: with no new migration the script passes and says so.
   old-version-compat:
     runs-on: ubuntu-latest

@@ -77,6 +77,7 @@ Describe 'api-contract-check.ps1' {
         $result.ExitCode | Should -Be 1
         ($result.Output -split "`r?`n") | Should -Contain "    $removed"
         $result.Output | Should -BeLike '*breaking-allowed.txt*'
+        $result.Output | Should -BeLike '*docs/api-contract.md*'
     }
 
     It 'passes when the head allows the break with a reason, and shows what was allowed' {
