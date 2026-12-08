@@ -53,9 +53,9 @@ GET /products/{id} removed the required property `name` from the response with t
 
 A green check is not proof that no client breaks. It reads the document, so it knows only what the document says.
 
-- **A renamed or removed field of a request passes** (a warning only) while the document does not mark it required.
-  `POST /products` is like that today: `name` and `price` are required by validation, not in the schema, so renaming one
-  is green here and a `400` for an old client.
+- **A renamed or removed field of a request passes** (a warning only) when the document does not mark it required. So
+  **an input the API demands gets `[Required]`**, not only a validation attribute (`CreateProductRequest`). Renaming an
+  optional field stays green, and the server silently ignores what an old client still sends.
 - **Responses the document does not describe**: `POST /products` is documented as `200` (it answers `201`), and the `400`
   and `404` answers are not listed.
 - **Behaviour**: ordering, defaults, validation rules that are not in the schema, headers, a value that starts to be

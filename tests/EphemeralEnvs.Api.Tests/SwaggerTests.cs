@@ -36,8 +36,12 @@ public sealed class SwaggerTests
         using var client = factory.CreateClient();
 
         using var doc = JsonDocument.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)));
-        var properties = doc.RootElement.GetProperty("components").GetProperty("schemas")
-            .GetProperty(nameof(CreateProductRequest)).GetProperty("properties");
+        var schema = doc.RootElement.GetProperty("components").GetProperty("schemas")
+            .GetProperty(nameof(CreateProductRequest));
+        var properties = schema.GetProperty("properties");
+
+        // Without "required" a renamed or removed field is not a breaking change for the contract check.
+        Assert.Equal(["name", "price"], schema.GetProperty("required").EnumerateArray().Select(r => r.GetString()));
 
         Assert.Equal(ProductNameAttribute.MaxLength, properties.GetProperty("name").GetProperty("maxLength").GetInt32());
         Assert.Equal(0.01m, properties.GetProperty("price").GetProperty("minimum").GetDecimal());

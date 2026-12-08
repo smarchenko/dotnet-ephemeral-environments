@@ -130,6 +130,11 @@ A client that is running now (or cached in a browser) can fail on this (docs/api
   2. if the break is intended, add each line above to $allowed, with "# reason: <why>" right above it.
 "@
 }
+catch {
+    # On the pull request page a thrown error shows only as "exit code 1": say why there too.
+    if ($inActions) { Write-Annotation 'error' $_.Exception.Message }
+    throw
+}
 finally {
     [Console]::OutputEncoding = $encoding
     if ($work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }

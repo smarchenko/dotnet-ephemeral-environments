@@ -12,14 +12,11 @@ A PoC, but as close to a real project as reasonable.
 ## Now
 
 - **Stage 4a closed** (2026-12-07): migration safety lived through, with 4c (backfill) inside it. Issue #1 closed; PRs #2-#17. What it taught: [migrations.md](migrations.md#the-checklist).
-- **Stage 4b (API contract safety, oasdiff)**, plan approved, executed inline
-  ([spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md),
-  [plan](superpowers/plans/2026-12-07-stage-4b-api-contract-safety.md), 5 tasks). **Task 1** (OpenAPI snapshot)
-  and **Task 2** (oasdiff image, JSON-only API) merged
-  (#18, #19), **Task 3** (exceptions file, #20), **Task 4** (check script, #21). On `feature/api-contract-ci`: **Task 5**
-  (CI job `api-contract`, [api-contract.md](api-contract.md)) done, **awaiting the user's review/commit**.
-  User's actions after the merge: demo PR `demo/breaking-api-change` (closed unmerged), add `api-contract` to the ruleset.
-  **Open question:** mark `name`/`price` of `POST /products` required (a renamed request field passes today).
+- **Stage 4b (API contract safety, oasdiff) done** (2026-12-08): PRs #18-#22, demo PR #23 seen red, then green with
+  exceptions, closed unmerged; `api-contract` is a required check ([how to use](api-contract.md),
+  [spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md)).
+  Follow-ups (`[Required]` on `POST /products`, failure annotation) done on `feature/api-contract-followups`,
+  **awaiting the user's review/commit**.
 - After 4b (the user picks): 5a/5b CI and supply chain, or 6a/6b a server and previews from GitHub.
 
 ## Roadmap
@@ -34,7 +31,7 @@ A PoC, but as close to a real project as reasonable.
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
-| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b built, last PR and demo open ([how to use](api-contract.md)) |
+| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |
@@ -62,5 +59,7 @@ A PoC, but as close to a real project as reasonable.
   same pattern and may flake the same way.
 - Stage 4a checks (review): `HasData`/comments/extensions count as unsafe; actions pinned by tag, not SHA (stage 5b);
   Pester tests are not in CI; the compat log excerpt is noisy.
+- Stage 4b: `{"name":null}` on `POST /products` answers the same "required" message twice (was so before); `POST` is
+  documented as `200` (it answers `201`), `400`/`404` are not described.
 - Stage 4a final review: a deploy that is not `-Committed` to a production env is refused; a non-production env whose
   `title` was never backfilled needs `db-reset` before the contract ([migrations.md](migrations.md#releases-in-order)).

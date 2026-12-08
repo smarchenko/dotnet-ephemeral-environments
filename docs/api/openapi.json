@@ -152,6 +152,10 @@
   "components": {
     "schemas": {
       "CreateProductRequest": {
+        "required": [
+          "name",
+          "price"
+        ],
         "type": "object",
         "properties": {
           "name": {

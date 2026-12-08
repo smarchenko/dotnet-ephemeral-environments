@@ -7,3 +7,8 @@
 #
 # (written here without the leading "#   "). It allows that change only, and only in the pull request that adds it:
 # after the merge it does nothing. To allow the same change again, add one more entry with its own reason.
+
+# reason: not a new demand: POST /products always answered 400 without a name; only the document now says it
+POST /products the request property `name` became required
+# reason: not a new demand: POST /products always answered 400 without a price (0 is below the minimum); only the document now says it
+POST /products the request property `price` became required
