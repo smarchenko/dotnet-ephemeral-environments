@@ -176,7 +176,7 @@
       "ProductDto": {
         "required": [
           "id",
-          "name",
+          "title",
           "price",
           "createdAt"
         ],
@@ -186,7 +186,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "name": {
+          "title": {
             "type": "string"
           },
           "price": {

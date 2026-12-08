@@ -1,3 +1,3 @@
 namespace EphemeralEnvs.Contracts;
 
-public sealed record ProductDto(Guid Id, string Name, decimal Price, DateTimeOffset CreatedAt);
+public sealed record ProductDto(Guid Id, [property: System.Text.Json.Serialization.JsonPropertyName("title")] string Name, decimal Price, DateTimeOffset CreatedAt);
