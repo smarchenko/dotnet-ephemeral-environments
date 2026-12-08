@@ -22,9 +22,10 @@ Projects, layers and the rules the architecture tests enforce. The overall desig
 | `tests/EphemeralEnvs.Domain.Tests` | Domain unit tests (invariants), no Docker |
 | `tests/EphemeralEnvs.ArchitectureTests` | Architecture rules (layers, CQRS, domain, contracts), no Docker |
 | `tests/EphemeralEnvs.Web.Tests` | Web tests (in-memory Web, API replaced by a stub), no Docker |
-| `tests/deploy/` | Pester tests of the deploy module, no Docker |
+| `tests/deploy/` | Pester tests of the scripts in `deploy/` and `tools/`; only `ApiContract*` need Docker |
 | `tools/EphemeralEnvs.MigrationCheck/` | PR check `migration-safety` ([migrations.md](migrations.md#migration-safety-static)); tests in `tests/EphemeralEnvs.MigrationCheck.Tests/` |
 | `tools/compat-check.ps1`, `tools/lib/` | PR check `old-version-compat` ([migrations.md](migrations.md#old-version-compat-the-previous-version-for-real)) |
+| `tools/api-contract-check.ps1`, `docs/api/` | PR check `api-contract`: the committed OpenAPI document and the breaks allowed on purpose ([api-contract.md](api-contract.md)) |
 | `.github/workflows/` | CI of pull requests and `master`, see [development.md](development.md#ci-and-pull-requests) |
 | `tests/bruno/` | Bruno collection (YAML) + pinned CLI: black-box checks of a deployed env, see [development.md](development.md#api-tests-with-bruno) |
 | `src/*/Dockerfile` | Images of Api, Web and `migrator` (DbTool) (build context = repo root) |

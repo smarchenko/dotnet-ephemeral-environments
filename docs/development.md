@@ -564,16 +564,12 @@ with the change. CI builds again and fails (job `build-test`) when the committed
 - Hot reload (`dotnet watch`) does not rewrite it: a normal build does.
 - Docker images are published with `OpenApiGenerateDocuments=false`.
 
-Does the change break clients of `master`? (Docker needed; build the API first, uncommitted changes count.)
+Does the change break clients of `master`? (Docker needed.) What fails, how to allow a break on purpose and what the
+check does not see: [api-contract.md](api-contract.md).
 
 ```powershell
 ./tools/api-contract-check.ps1 -BaseRef master
 ```
-
-It compares the snapshot with the one at the merge base, using oasdiff, and fails (exit 1) on breaking changes, printing
-each as a line. A break made on purpose is allowed by adding that line, with a `# reason:` right above it, to
-`docs/api/breaking-allowed.txt` (format in the file's header); it counts only in the pull request that adds it. Not in
-CI yet (stage 4b, next step).
 
 ## CI and pull requests
 
@@ -589,7 +585,8 @@ gh pr create --base master            # or the "Compare & pull request" button o
 
 `.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `migration-safety` checks the
 branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
-previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)). Job `build-test` on
+previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)); job
+`api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
 matches the code, and `dotnet test` (Testcontainers starts PostgreSQL on
 the runner). Nothing is deployed. Run the same locally:
@@ -605,7 +602,7 @@ dotnet test EphemeralEnvs.slnx -c Release --no-build
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
 Rulesets -> New branch ruleset**; enforcement **Active**; target **Include default branch**; turn on **Require a pull
-request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety` and `old-version-compat`, and tick **Require branches to be up to date
+request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat` and `api-contract`, and tick **Require branches to be up to date
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 

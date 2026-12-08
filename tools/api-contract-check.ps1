@@ -5,7 +5,7 @@
     Compares docs/api/openapi.json (written by every build of the API) with the copy at the merge base of -BaseRef and
     HEAD, using oasdiff in Docker. The question is what a client that is running now will do with the new API.
     A break made on purpose is allowed by an entry in docs/api/breaking-allowed.txt that this branch adds; the format is
-    in the header of that file. Uncommitted changes count, so it can run before a commit (build the API first).
+    in the header of that file, what the check sees in docs/api-contract.md. Uncommitted changes count, so it can run before a commit (build the API first).
     Exit code 0 = passes (or the base has no snapshot yet), 1 = breaking changes that are not allowed. A check that could
     not run (git, Docker, an unreadable file) stops with an error, never with 0.
 .EXAMPLE
@@ -125,7 +125,7 @@ try {
     }
     Write-Host @"
 
-A client that is running now (or cached in a browser) can fail on this. Either:
+A client that is running now (or cached in a browser) can fail on this (docs/api-contract.md). Either:
   1. make the change compatible: add instead of changing, keep the old field while a client may use it; or
   2. if the break is intended, add each line above to $allowed, with "# reason: <why>" right above it.
 "@
