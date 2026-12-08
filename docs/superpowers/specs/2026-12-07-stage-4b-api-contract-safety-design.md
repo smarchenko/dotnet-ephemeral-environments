@@ -84,8 +84,8 @@ GET /old API path removed without deprecation
   lines (verified: a shortened line does not match), so an exception allows that change and nothing else.
 - Every entry needs a `# reason:` line right above it with some text; an entry without one, or a malformed file, **fails the
   check** (fail closed).
-- **Valid for the PR that adds it only:** the effective exceptions are the entries that are in the head's file and not in
-  the base's. After the merge an entry does nothing, and the same break later needs a new entry and a new reason. Nothing
+- **Valid for the PR that adds it only:** the effective exceptions are the entries the head adds (by number of occurrences,
+  so the same change can be allowed again by one more entry). After the merge an entry does nothing, and the same break later needs a new entry and a new reason. Nothing
   to clean up, nothing that quietly allows a later break.
 - The script turns the effective entries into oasdiff's `--err-ignore` file (a temporary file).
 

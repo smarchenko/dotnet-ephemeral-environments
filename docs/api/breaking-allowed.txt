@@ -1,0 +1,9 @@
+# Breaking changes of the API that are allowed on purpose (docs/development.md#api-contract-snapshot).
+#
+# An entry is one change exactly as the check prints it, with the reason on the line right above:
+#
+#   # reason: nobody calls GET /old any more
+#   GET /old API path removed without deprecation
+#
+# (written here without the leading "#   "). It allows that change only, and only in the pull request that adds it:
+# after the merge it does nothing. To allow the same change again, add one more entry with its own reason.

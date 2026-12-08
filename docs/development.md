@@ -472,7 +472,7 @@ Run:
 pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
 ```
 
-`tests/deploy/ApiContract.Tests.ps1` runs the real oasdiff image (pinned by digest in
+`tests/deploy/ApiContract.Tests.ps1` (the exceptions file, oasdiff) runs the real oasdiff image (pinned by digest in
 `tools/lib/EphemeralEnvs.ApiContract.psm1`), so it **needs Docker**; the others do not.
 
 `dotnet test` does not run them. Keep `.ps1`/`.psm1` files **ASCII-only**: Windows PowerShell 5.1 reads BOM-less
@@ -563,7 +563,8 @@ with the change. CI builds again and fails (job `build-test`) when the committed
   `Infrastructure/ContractDocument` fixes the inputs: environment `contract-snapshot`, every feature flag on, `/chaos` off.
 - Hot reload (`dotnet watch`) does not rewrite it: a normal build does.
 - Docker images are published with `OpenApiGenerateDocuments=false`.
-- The PR check that compares it with the target branch is stage 4b, not there yet.
+- The PR check that compares it with the target branch is stage 4b, not there yet. A break made on purpose will be
+  allowed by an entry with a reason in `docs/api/breaking-allowed.txt` (format in the file's header).
 
 ## CI and pull requests
 
