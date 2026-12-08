@@ -9,8 +9,8 @@
 # after the merge it does nothing. To allow the same change again, add one more entry with its own reason.
 # reason: demo allow the change
 GET /products removed the required property `items/items/name` from the response with the `200` status
-# reason: demo allow the change
 
+# reason: demo allow the change
 POST /products removed the required property `name` from the response with the `200` status
 
 # reason: demo allow the change
