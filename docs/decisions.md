@@ -137,6 +137,13 @@ Decisions that still hold, one line each, with the date they were made. Details 
   Stage 4c (backfill) is part of this stage.
 - Backfill (2026-11-16): post-deploy data migration as DbTool `backfill <name>` in the migrator image (stage 4c).
 
+## API contract safety (stage 4b)
+
+- The contract is a committed `docs/api/openapi.json` (2026-12-07), compared with the target branch by oasdiff on the PR.
+- It is written **by every build of the API**, not by a test and a script (2026-12-08): a stale-snapshot test only made
+  the author regenerate without looking; the review happens in the PR diff and in the oasdiff check. CI keeps the one
+  guarantee that matters: the committed file matches the code.
+
 ## Open topics
 
 - QA access to previews (auth), cost and limits, a shared staging env: decide at the stage that needs them.

@@ -12,6 +12,12 @@ const string readyTag = "ready";
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The build runs this file to write docs/api/openapi.json: fixed settings, the same document on every machine.
+if (ContractDocument.IsBeingGenerated)
+{
+    builder.Configuration.AddInMemoryCollection(ContractDocument.Settings());
+}
+
 // JSON logs with TraceId/SpanId (shared with the Web; OpenTelemetry joins in stage O1).
 builder.AddServiceDefaults();
 

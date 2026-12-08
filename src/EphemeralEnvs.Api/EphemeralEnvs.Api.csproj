@@ -3,10 +3,17 @@
   <PropertyGroup>
     <!-- Only direct references are visible to the code: Data (DbContext) stays hidden behind Application. -->
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <!-- Every build writes the API contract to docs/api/openapi.json (docs/development.md#api-contract-snapshot). -->
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../docs/api</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>build</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
   </ItemGroup>
@@ -18,5 +25,30 @@
     <!-- Only for DomainValidationException (mapped to 400). Controllers must not use domain entities (ArchitectureTests). -->
     <ProjectReference Include="..\EphemeralEnvs.Domain\EphemeralEnvs.Domain.csproj" />
   </ItemGroup>
+
+  <!-- The package skips generation while this DLL is unchanged, but a change in Contracts (a doc comment) can change the
+       document without it: forget the previous run, so every build writes the file. -->
+  <Target Name="AlwaysGenerateOpenApiDocument" BeforeTargets="GenerateOpenApiDocuments">
+    <Delete Files="$(_OpenApiDocumentsCache)" />
+  </Target>
+
+  <!-- Descriptions come from XML comments with the line breaks of the machine; CI (Linux) compares the bytes. -->
+  <UsingTask TaskName="NormalizeEscapedNewLines" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Path ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // In the JSON text the break is the two escapes backslash-r backslash-n; also end the file with a newline.
+        var text = System.IO.File.ReadAllText(Path);
+        var normalized = text.Replace(@"\r\n", @"\n").TrimEnd() + "\n";
+        if (normalized != text) System.IO.File.WriteAllText(Path, normalized);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="NormalizeOpenApiDocument" AfterTargets="GenerateOpenApiDocuments">
+    <NormalizeEscapedNewLines Path="$(OpenApiDocumentsDirectory)/openapi.json" />
+  </Target>
 
 </Project>

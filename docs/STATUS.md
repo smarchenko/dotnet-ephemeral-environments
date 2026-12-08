@@ -11,30 +11,12 @@ A PoC, but as close to a real project as reasonable.
 
 ## Now
 
-- **Stage 3 (Bruno) closed** (2026-12-03): [spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md), how to use:
-  [development.md](development.md#api-tests-with-bruno). Committed (e657e52).
-- **Stage 4a (migration safety)**, includes minimal CI and 4c: [spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md)
-  approved (2026-12-03). [Plan part 1](superpowers/plans/2026-12-03-stage-4a-part1-migration-safety.md), inline.
-- Task 1 done: PR #2 merged, `build-test` green on GitHub, ruleset `protect-master` active. GitHub issue
-  [#1](https://github.com/smarchenko/dotnet-ephemeral-environments/issues/1) (PRs say `Part of #1`). Dependabot's
-  failing job on `tests/bruno` is accepted for now ([decisions](decisions.md#dependencies)).
-- Task 2 done: PR #3 merged.
-- Task 3 done: PR #4 merged; `prod` is running from `master` with a million rows.
-- Task 4 done: rename (PR #5) broke `prod`, repair (PR #6) merged and deployed; written up in
-  [migrations.md](migrations.md). Part 1 of stage 4a is complete.
-- Part 1 done (PRs #2-#7). [Plan part 2](superpowers/plans/2026-12-04-stage-4a-part2-expand-contract.md), inline.
-- Task 5 done: PR #8 merged, `migration-safety` is a required check.
-- Task 6 done: PRs #9, #10; both checks required; the replay (PR #11, closed) went red in both, on Linux too.
-  The ruleset is complete (the user's screenshot, 2026-12-07): three required checks and "up to date before merging".
-- Task 7 done: merged (PR #12) and deployed to `prod`; no failures in the pause; `title IS NULL` in 1,001,911 of
-  1,002,003 rows ([migrations.md](migrations.md#the-rename-in-five-releases)).
-- Task 8 done: merged, run on `prod` (a million rows, no failures; under the backfill p95 20 -> 152 ms, max 60 -> 359 ms,
-  see [migrations.md](migrations.md#the-rename-in-five-releases)).
-- Task 9 done: merged (PR #14) and deployed to `prod`.
-- Task 11 done: contract merged and deployed to `prod` (release 5), fast, no errors; the `name` column is gone.
-- Task 12 (Squawk on the SQL of new migrations, warnings only; the checklist in [migrations.md](migrations.md#the-checklist))
-  in the working tree on `feature/squawk`, awaiting review/commit/PR. That closes stage 4a: next the final review of the
-  stage (a subagent, if the user asks), then the issue #1 checklist.
+- **Stage 4a closed** (2026-12-07): migration safety lived through, with 4c (backfill) inside it. Issue #1 closed; PRs #2-#17. What it taught: [migrations.md](migrations.md#the-checklist).
+- **Stage 4b (API contract safety, oasdiff)** on `feature/api-contract`, plan approved, executed inline
+  ([spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md),
+  [plan](superpowers/plans/2026-12-07-stage-4b-api-contract-safety.md), 5 tasks). **Task 1** (OpenAPI snapshot)
+  done, redone as build-time generation (2026-12-08), **awaiting the user's review/commit**; next: Task 2 (pinned oasdiff binary).
+- After 4b (the user picks): 5a/5b CI and supply chain, or 6a/6b a server and previews from GitHub.
 
 ## Roadmap
 
@@ -48,7 +30,7 @@ A PoC, but as close to a real project as reasonable.
 | O1 | Tracing: OpenTelemetry + Aspire Dashboard | Done ([spec](superpowers/specs/2026-11-30-stage-o1-tracing-design.md)) |
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
-| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a **done** after Task 12 merges (with 4c: the backfill); 4b not started |
+| 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b not started |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |

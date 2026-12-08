@@ -20,7 +20,8 @@ COPY src/EphemeralEnvs.Contracts/       src/EphemeralEnvs.Contracts/
 COPY src/EphemeralEnvs.Data/            src/EphemeralEnvs.Data/
 COPY src/EphemeralEnvs.Domain/          src/EphemeralEnvs.Domain/
 COPY src/EphemeralEnvs.ServiceDefaults/ src/EphemeralEnvs.ServiceDefaults/
-RUN dotnet publish src/EphemeralEnvs.Api/EphemeralEnvs.Api.csproj -c Release --no-restore -o /app
+# The API contract (docs/api/openapi.json) is written by developer and CI builds, not into an image.
+RUN dotnet publish src/EphemeralEnvs.Api/EphemeralEnvs.Api.csproj -c Release --no-restore -o /app -p:OpenApiGenerateDocuments=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app

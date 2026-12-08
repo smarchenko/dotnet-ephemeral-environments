@@ -21,6 +21,14 @@ jobs:
           global-json-file: global.json
       - name: Build (warnings are errors)
         run: dotnet build EphemeralEnvs.slnx -c Release
+      # The build rewrites the file from the code: a difference means the change was not committed with it.
+      - name: The committed API contract matches the code
+        run: |
+          if [ -n "$(git status --porcelain -- docs/api/openapi.json)" ]; then
+            git diff -- docs/api/openapi.json
+            echo "::error title=API contract::docs/api/openapi.json is stale. Build the API and commit the file."
+            exit 1
+          fi
       # Testcontainers starts PostgreSQL on the runner's Docker.
       - name: Test
         run: dotnet test EphemeralEnvs.slnx -c Release --no-build
