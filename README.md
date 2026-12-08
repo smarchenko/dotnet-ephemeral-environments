@@ -77,6 +77,7 @@ Several environments side by side, one per branch:
 
 | Document | What's inside |
 |---|---|
+| [docs/server.md](docs/server.md) | The Hetzner server from zero: account, SSH key, Terraform, domain |
 | [docs/environments.md](docs/environments.md) | Running envs: `dev`, `prod`, platform, deploy and `db-*` scripts, flags, telemetry, troubleshooting |
 | [docs/development.md](docs/development.md) | Workflow in the IDE, database and migrations, paging, flags, tests, Bruno, CI and pull requests, code quality |
 | [docs/migrations.md](docs/migrations.md) | Schema changes: the PR checks, **the checklist**, the rename in five releases on `prod`, measurements |

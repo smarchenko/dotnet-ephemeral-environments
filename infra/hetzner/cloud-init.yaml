@@ -1,0 +1,56 @@
+#cloud-config
+# First boot of the preview server: Docker, one user for deployments, SSH by key only, security updates.
+# A Terraform template: only ssh_public_key is replaced.
+
+groups:
+  - docker
+
+# The only login. Member of the docker group = root-equivalent, so its private key is the most valuable secret.
+users:
+  - name: deploy
+    # adm: may read the logs (/var/log/cloud-init-output.log) without root.
+    groups: [docker, adm]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "${ssh_public_key}"
+
+ssh_pwauth: false
+disable_root: true
+
+apt:
+  sources:
+    docker:
+      source: "deb [arch=amd64 signed-by=$KEY_FILE] https://download.docker.com/linux/ubuntu $RELEASE stable"
+      keyid: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+      filename: docker.list
+
+package_update: true
+packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+  - unattended-upgrades
+
+write_files:
+  # MaxStartups: `docker compose` over SSH opens many connections at once.
+  - path: /etc/ssh/sshd_config.d/00-hardening.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      MaxStartups 30:30:100
+  # Container logs must not fill the disk.
+  - path: /etc/docker/daemon.json
+    content: |
+      { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  - systemctl restart ssh
+  - systemctl enable --now docker
