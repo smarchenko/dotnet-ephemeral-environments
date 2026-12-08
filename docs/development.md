@@ -466,14 +466,14 @@ themselves are described in [environments.md](environments.md). They need **Powe
 Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
 ```
 
-Run (no Docker needed):
+Run:
 
 ```powershell
 pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
 ```
 
-`tests/deploy/ApiContract.Tests.ps1` covers `tools/lib/EphemeralEnvs.ApiContract.psm1`: the oasdiff binary (version and
-checksums pinned in `tools/oasdiff/version.json`, downloaded to the git-ignored `.tools/`, verified on every run).
+`tests/deploy/ApiContract.Tests.ps1` runs the real oasdiff image (pinned by digest in
+`tools/lib/EphemeralEnvs.ApiContract.psm1`), so it **needs Docker**; the others do not.
 
 `dotnet test` does not run them. Keep `.ps1`/`.psm1` files **ASCII-only**: Windows PowerShell 5.1 reads BOM-less
 files as cp1252, so a `→` in a string breaks the script.

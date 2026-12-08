@@ -38,9 +38,9 @@ will do with it.
 
 | | Running oasdiff | Trade-off |
 |---|---|---|
-| **Script with a pinned release binary (picked)** | `tools/api-contract-check.ps1` downloads oasdiff v1.41.0 for the platform, verifies its sha256, runs it | one command locally and in CI, like `squawk-check.ps1`; the supply chain is ours to control |
+| Script with a pinned release binary (first picked) | download for the platform, verify sha256, run | no Docker; our own downloader to maintain (code and tests) |
 | GitHub Action `oasdiff-action` | a step in the workflow | shorter; CI only; pinning by SHA is deferred to 5b |
-| Docker image by digest | `docker run` | heavier than one binary |
+| **Docker image by digest (picked 2026-12-08)** | `docker run tufin/oasdiff:v1.41.0@sha256:...` from the same script | Docker verifies and caches; one line to pin; Docker is already required |
 
 ## Design
 
@@ -89,13 +89,12 @@ GET /old API path removed without deprecation
   to clean up, nothing that quietly allows a later break.
 - The script turns the effective entries into oasdiff's `--err-ignore` file (a temporary file).
 
-### The pinned binary
+### The pinned image
 
-- `tools/oasdiff/version.json`: version `1.41.0` (12 days old when picked; the newest, 1.42.0, was 3 days old) and the
-  sha256 of the archives for `windows_amd64` and `linux_amd64` (from the release's `checksums.txt`).
-- The script downloads the archive from the GitHub release to `.tools/oasdiff/<version>/` (git-ignored) when it is not
-  there, verifies the sha256 **before** extracting, and refuses on a mismatch. Platforms other than the two: a clear error.
-- Needs only `git`, PowerShell 7 and network on the first run.
+- `tufin/oasdiff:v1.41.0` by digest, one constant in `tools/lib/EphemeralEnvs.ApiContract.psm1` (1.41.0: 12 days old
+  when picked; the newest, 1.42.0, was 3 days old).
+- Run with the compared files mounted read-only and no network. A Docker failure exits above 1, so the check fails.
+- Needs `git`, PowerShell 7 and Docker.
 
 ### CI
 
@@ -141,6 +140,6 @@ instruction changes, `docs/architecture.md` (tools rows), `docs/decisions.md`, `
 - `--fail-on ERR` (errors fail, warnings do not); oasdiff's own severities decide what is an error. Overriding severities
   (`--severity-levels`) is not used.
 - A test for each piece that can be wrong: parsing and validation of the exceptions file (a reason is required, only new
-  entries count), the checksum refusal, the "no snapshot at the base" path (Pester); the freshness step of
+  entries count), running the image (exit codes, JSON fields), the "no snapshot at the base" path (Pester); the freshness step of
   `build-test`, proven by mutation: change a DTO property without committing the file and it fails.
 - The demo PR is prepared by me, opened and closed by the user.
