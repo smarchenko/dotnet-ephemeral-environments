@@ -16,8 +16,8 @@ A PoC, but as close to a real project as reasonable.
   ([spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md),
   [plan](superpowers/plans/2026-12-07-stage-4b-api-contract-safety.md), 5 tasks). **Task 1** (OpenAPI snapshot)
   and **Task 2** (oasdiff image, JSON-only API) merged
-  (#18, #19). On `feature/api-contract-gate`: **Task 3** (exceptions file) done, **awaiting the user's review/commit**;
-  next: Task 4 (check script), then Task 5 (CI job, docs).
+  (#18, #19), **Task 3** (exceptions file, #20). On `feature/api-contract-script`: **Task 4** (check script) done,
+  **awaiting the user's review/commit**; next: Task 5 (CI job, docs).
 - After 4b (the user picks): 5a/5b CI and supply chain, or 6a/6b a server and previews from GitHub.
 
 ## Roadmap

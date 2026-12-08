@@ -472,8 +472,8 @@ Run:
 pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
 ```
 
-`tests/deploy/ApiContract.Tests.ps1` (the exceptions file, oasdiff) runs the real oasdiff image (pinned by digest in
-`tools/lib/EphemeralEnvs.ApiContract.psm1`), so it **needs Docker**; the others do not.
+`tests/deploy/ApiContract*.Tests.ps1` (the contract check) run the real oasdiff image (pinned by digest in
+`tools/lib/EphemeralEnvs.ApiContract.psm1`), so they **need Docker**; the others do not.
 
 `dotnet test` does not run them. Keep `.ps1`/`.psm1` files **ASCII-only**: Windows PowerShell 5.1 reads BOM-less
 files as cp1252, so a `→` in a string breaks the script.
@@ -563,8 +563,17 @@ with the change. CI builds again and fails (job `build-test`) when the committed
   `Infrastructure/ContractDocument` fixes the inputs: environment `contract-snapshot`, every feature flag on, `/chaos` off.
 - Hot reload (`dotnet watch`) does not rewrite it: a normal build does.
 - Docker images are published with `OpenApiGenerateDocuments=false`.
-- The PR check that compares it with the target branch is stage 4b, not there yet. A break made on purpose will be
-  allowed by an entry with a reason in `docs/api/breaking-allowed.txt` (format in the file's header).
+
+Does the change break clients of `master`? (Docker needed; build the API first, uncommitted changes count.)
+
+```powershell
+./tools/api-contract-check.ps1 -BaseRef master
+```
+
+It compares the snapshot with the one at the merge base, using oasdiff, and fails (exit 1) on breaking changes, printing
+each as a line. A break made on purpose is allowed by adding that line, with a `# reason:` right above it, to
+`docs/api/breaking-allowed.txt` (format in the file's header); it counts only in the pull request that adds it. Not in
+CI yet (stage 4b, next step).
 
 ## CI and pull requests
 
