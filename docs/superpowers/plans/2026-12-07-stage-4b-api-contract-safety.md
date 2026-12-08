@@ -4,7 +4,7 @@
 
 **Goal:** A required PR check `api-contract` that fails when the OpenAPI document of a PR breaks existing clients compared with the target branch, unless the break is allowed by an entry with a reason.
 
-**Architecture:** The contract is a committed snapshot `docs/api/openapi.json`, written by an xUnit test that hosts the API with fixed settings (the test also fails when the file is stale). `tools/api-contract-check.ps1` takes the base's snapshot with `git show`, runs a pinned, checksum-verified oasdiff binary, and applies exceptions from `docs/api/breaking-allowed.txt` that the PR itself adds. Pure logic lives in `tools/lib/EphemeralEnvs.ApiContract.psm1` with Pester tests.
+**Architecture:** The contract is a committed snapshot `docs/api/openapi.json`, written by every build of the API with fixed settings (CI fails when the committed file is stale). `tools/api-contract-check.ps1` takes the base's snapshot with `git show`, runs a pinned, checksum-verified oasdiff binary, and applies exceptions from `docs/api/breaking-allowed.txt` that the PR itself adds. Pure logic lives in `tools/lib/EphemeralEnvs.ApiContract.psm1` with Pester tests.
 
 **Tech Stack:** .NET 10, xUnit, `WebApplicationFactory`, PowerShell 7 + Pester 5, oasdiff 1.41.0 (Go binary from the GitHub release), GitHub Actions.
 
@@ -31,23 +31,20 @@
 
 ---
 
-### Task 1: The snapshot and the test that keeps it fresh
+### Task 1: The snapshot, written by the build (revised 2026-12-08)
 
-**Files:**
-- Create: `tests/EphemeralEnvs.Api.Tests/OpenApiSnapshotTests.cs`, `docs/api/openapi.json` (generated), `tools/update-api-snapshot.ps1`
-- Modify: `.gitignore` (add `.tools/`)
+First done as an xUnit test plus `tools/update-api-snapshot.ps1`; replaced after the user's review (see decisions.md).
+
+**Files:** `docs/api/openapi.json` (generated), `src/EphemeralEnvs.Api/Infrastructure/ContractDocument.cs`,
+`EphemeralEnvs.Api.csproj`, `Program.cs`, `Dockerfile`, `Directory.Packages.props`, `.github/workflows/ci.yml`,
+`.gitignore` (`.tools/`).
 
 **Interfaces:**
-- Produces: the file `docs/api/openapi.json`; env var `OPENAPI_SNAPSHOT_UPDATE=1` makes the test write it; `./tools/update-api-snapshot.ps1` runs that test with the variable and prints that the file changed.
+- Produces: the file `docs/api/openapi.json`, rewritten by every build of the API; a `build-test` step that fails when
+  the committed file differs.
 
-- [ ] **Step 1: Write the failing tests** in `OpenApiSnapshotTests` (no database: reuse the `NoDb` string style of `SwaggerTests`):
-  - `Snapshot_MatchesTheDocumentOfTheApi`: hosts the API with `ApiFactory`, settings `App:EnvironmentName` = `"contract-snapshot"` and **every** constant of `EphemeralEnvs.Contracts.FeatureFlags` set to `"true"` as `FeatureManagement:<name>` (found by reflection over its public const strings, so a new flag is on without editing the test), reads `/openapi/v1.json`, re-serialises it **indented** (`JsonSerializerOptions { WriteIndented = true }` over a `JsonDocument`/`JsonNode`, LF endings, one trailing newline) and compares it with `docs/api/openapi.json` found by walking up from `AppContext.BaseDirectory` to the folder that holds `EphemeralEnvs.slnx`. Failure message: `The API contract changed. Regenerate the snapshot: ./tools/update-api-snapshot.ps1, review the diff of docs/api/openapi.json (it is what clients see).` With `OPENAPI_SNAPSHOT_UPDATE=1` it writes the file and passes.
-  - `Snapshot_HasEveryOperationOfEveryFlag`: the snapshot contains the path `/products/stats` or whichever operation `[FeatureGate(FeatureFlags.ProductStats)]` guards in `ProductsController` (read the path from the controller), proving the flags were on.
-- [ ] **Step 2: Run to see RED:** `DOCKER_CONTEXT=desktop-linux dotnet test tests/EphemeralEnvs.Api.Tests --filter OpenApiSnapshotTests`. Expected: first test fails because the file is missing.
-- [ ] **Step 3: Implement** `tools/update-api-snapshot.ps1` (sets `OPENAPI_SNAPSHOT_UPDATE=1` for the child only, runs `dotnet test tests/EphemeralEnvs.Api.Tests -c Release --filter Snapshot_MatchesTheDocumentOfTheApi`, restores the variable, exits with the test's exit code) and add `.tools/` to `.gitignore`. Run it to create `docs/api/openapi.json`; read the file: it must show `Environment: contract-snapshot`, the stats operation, and the paging `cursor`/`limit` parameters.
-- [ ] **Step 4: Run to see GREEN**, then run it **twice** more: the file must not change (byte-stable).
-- [ ] **Step 5: Mutation proof:** temporarily rename a property of `CreateProductRequest`; the first test must fail with the regenerate message; revert and see green. Record the output in the ledger.
-- [ ] **Step 6:** `dotnet test EphemeralEnvs.slnx -c Release` and `dotnet format --verify-no-changes`. Expected: green, clean. Leave in the working tree.
+- [x] Generation with fixed inputs; line breaks normalised; the target always runs.
+- [x] Verified: same bytes on Windows and Linux; the CI step green, then red on a renamed property; the image builds.
 
 ### Task 2: The pinned oasdiff binary
 
@@ -106,7 +103,7 @@
 - Create: `docs/api-contract.md`
 
 - [ ] **Step 1: CI.** Add job `api-contract` (comment like the other required checks: the name is a status check; always reports): `ubuntu-latest`, `timeout-minutes: 10`, `actions/checkout@v7` with `fetch-depth: 0`, then on `pull_request` a `shell: pwsh` step `./tools/api-contract-check.ps1 -BaseRef $env:BASE_SHA` with `BASE_SHA` from `github.event.pull_request.base.sha`; outside a PR an echo step. No setup-dotnet or node needed (the script needs `git`, `pwsh`, `tar`, network). Validate the YAML parses.
-- [ ] **Step 2: `docs/api-contract.md`:** how it works (the three parts), regenerate the snapshot, how to allow a break (format, reason, valid only for the PR that adds it), what the check sees and does not (the spec's list), the rule for compatible changes (add, never change; new things optional; keep the old field while any client may use it; remove in a later release: the expand/contract shape of 4a), and what failure looks like.
-- [ ] **Step 3: other docs.** README row in "What is here" and the Documentation table; `development.md` CI section (the new job, regenerate command) and a line that the Pester suite now also covers `ApiContract`; `architecture.md` tools rows; `decisions.md` (snapshot, pinned binary 1.41.0 and why not 1.42.0, exceptions per-PR, `--fail-on ERR`, flags on by reflection); STATUS (task state, and "add `api-contract` to the `protect-master` ruleset after the first green run", as the user's action).
-- [ ] **Step 4: Demo PR preparation (Claude prepares, the user opens and later closes it):** write into the ledger and the final report the exact steps: recommended branch name `demo/breaking-api-change` (the user creates it), the change (rename `CreateProductRequest.Name` JSON property to `title`, or make `GET /products` require a new parameter), the snapshot regeneration, the expected red `api-contract` with `build-test` green, and then the same change with an exception entry expected green. Do not create the branch.
+- [ ] **Step 2: `docs/api-contract.md`:** how it works (the three parts), how the build writes the snapshot, how to allow a break (format, reason, valid only for the PR that adds it), what the check sees and does not (the spec's list), the rule for compatible changes (add, never change; new things optional; keep the old field while any client may use it; remove in a later release: the expand/contract shape of 4a), and what failure looks like.
+- [ ] **Step 3: other docs.** README row in "What is here" and the Documentation table; `development.md` CI section (the new job) and a line that the Pester suite now also covers `ApiContract`; `architecture.md` tools rows; `decisions.md` (pinned binary 1.41.0 and why not 1.42.0, exceptions per-PR, `--fail-on ERR`); STATUS (task state, and "add `api-contract` to the `protect-master` ruleset after the first green run", as the user's action).
+- [ ] **Step 4: Demo PR preparation (Claude prepares, the user opens and later closes it):** write into the ledger and the final report the exact steps: recommended branch name `demo/breaking-api-change` (the user creates it), the change (rename `CreateProductRequest.Name` JSON property to `title`, or make `GET /products` require a new parameter), a build (it rewrites the snapshot), the expected red `api-contract` with `build-test` green, and then the same change with an exception entry expected green. Do not create the branch.
 - [ ] **Step 5: Full verification:** `dotnet test EphemeralEnvs.slnx -c Release`, `dotnet format --verify-no-changes`, `Invoke-Pester tests/deploy`, link check of the touched docs. Report in Ukrainian; the test guide only after the user's review.

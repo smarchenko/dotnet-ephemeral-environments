@@ -12,10 +12,10 @@ A PoC, but as close to a real project as reasonable.
 ## Now
 
 - **Stage 4a closed** (2026-12-07): migration safety lived through, with 4c (backfill) inside it. Issue #1 closed; PRs #2-#17. What it taught: [migrations.md](migrations.md#the-checklist).
-- **Stage 4b (API contract safety, oasdiff):** spec approved, plan written, awaiting the user's review and the choice of
-  execution ([spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md),
-  [plan](superpowers/plans/2026-12-07-stage-4b-api-contract-safety.md), 5 tasks). Chosen: a committed OpenAPI snapshot,
-  a script with a pinned oasdiff binary, an exceptions file with a mandatory reason valid for the adding PR only.
+- **Stage 4b (API contract safety, oasdiff)** on `feature/api-contract`, plan approved, executed inline
+  ([spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md),
+  [plan](superpowers/plans/2026-12-07-stage-4b-api-contract-safety.md), 5 tasks). **Task 1** (OpenAPI snapshot)
+  done, redone as build-time generation (2026-12-08), **awaiting the user's review/commit**; next: Task 2 (pinned oasdiff binary).
 - After 4b (the user picks): 5a/5b CI and supply chain, or 6a/6b a server and previews from GitHub.
 
 ## Roadmap
