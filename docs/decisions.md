@@ -45,6 +45,13 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Hetzner (2026-11-11): one long-lived VPS created once by Terraform (`hcloud` + cloud-init, run from the laptop,
   local git-ignored state); CI deploys envs onto it over SSH. No server per PR.
 - The platform's local-only parts (dashboards, Postgres port) get auth or stay unpublished on a server (6a).
+- Domain and DNS (2026-12-08): own `.dev` domain registered at Porkbun; DNS zone at Hetzner in a **separate Hetzner
+  project** (the token on the server for the wildcard certificate then reaches DNS only); previews under
+  `preview.<domain>`, so env names cannot collide with other products on the domain.
+- Image delivery (2026-12-08): GitHub Actions builds and pushes to ghcr.io; the server only pulls and runs (no builds
+  on the VPS). Off-the-shelf PaaS (Coolify) rejected: own DB/migrate/seed flow, and the configuration stays visible.
+- Preview access (2026-12-08): Traefik Basic Auth, one shared password (hash from a secret); the widget calls the API
+  as `<env>.<domain>/_api` (same origin, so the browser sends the password). GitHub login (OAuth) may replace it later.
 
 ## Code
 
