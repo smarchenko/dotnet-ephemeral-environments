@@ -66,7 +66,7 @@ First done as an own downloader with checksums (c8428ea); replaced by the Docker
 **Interfaces:**
 - Produces:
   - `Get-ExceptionEntries -Lines <string[]> : object[]` each `{ Change <string>; Reason <string>; Line <int> }`. Blank lines and `#` comments other than `# reason:` are ignored; CRLF and surrounding spaces tolerated; an entry not **immediately** preceded by a `# reason: <non-empty>` line throws `Line <n>: "<entry>" has no reason ...`. The reason applies to the one entry below it.
-  - `Get-EffectiveExceptions -BaseLines <string[]> -HeadLines <string[]> : object[]`: entries of the head (validated strictly) whose `Change` is not among the base's entries (the base is read leniently: every non-blank, non-comment line trimmed, no validation). A `$null` base (no file there) means every head entry is new.
+  - `Get-EffectiveExceptions -BaseLines <string[]> -HeadLines <string[]> : object[]`: entries of the head (validated strictly) beyond the base's number of occurrences of that `Change`, letter case ignored (revised: by mere presence the same change could never be allowed twice) (the base is read leniently: every non-blank, non-comment line trimmed, no validation). A `$null` base (no file there) means every head entry is new.
   - `Format-BreakingChange -Change <object> : string` returns `"<operation> <path> <text>"` for an element of `oasdiff breaking --format json` (fields `operation`, `path`, `text`).
   - `Get-UnusedExceptions -Entries <object[]> -Changes <object[]> : object[]` the entries that match no change (compared with `Format-BreakingChange`, exact string).
 
