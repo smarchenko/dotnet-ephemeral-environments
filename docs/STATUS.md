@@ -15,7 +15,8 @@ A PoC, but as close to a real project as reasonable.
 - **Stage 4b (API contract safety, oasdiff)** on `feature/api-contract`, plan approved, executed inline
   ([spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md),
   [plan](superpowers/plans/2026-12-07-stage-4b-api-contract-safety.md), 5 tasks). **Task 1** (OpenAPI snapshot)
-  done, redone as build-time generation (2026-12-08), **awaiting the user's review/commit**; next: Task 2 (pinned oasdiff binary).
+  done, redone as build-time generation (2026-12-08), merged (#18). Now on `feature/api-contract-check`:
+  **Task 2** redone with the pinned Docker image (first variant: c8428ea), plus JSON-only media types in the API; **awaiting the user's review/commit**; next: Task 3 (exceptions file).
 - After 4b (the user picks): 5a/5b CI and supply chain, or 6a/6b a server and previews from GitHub.
 
 ## Roadmap

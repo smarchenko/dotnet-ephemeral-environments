@@ -4,17 +4,17 @@
 
 **Goal:** A required PR check `api-contract` that fails when the OpenAPI document of a PR breaks existing clients compared with the target branch, unless the break is allowed by an entry with a reason.
 
-**Architecture:** The contract is a committed snapshot `docs/api/openapi.json`, written by every build of the API with fixed settings (CI fails when the committed file is stale). `tools/api-contract-check.ps1` takes the base's snapshot with `git show`, runs a pinned, checksum-verified oasdiff binary, and applies exceptions from `docs/api/breaking-allowed.txt` that the PR itself adds. Pure logic lives in `tools/lib/EphemeralEnvs.ApiContract.psm1` with Pester tests.
+**Architecture:** The contract is a committed snapshot `docs/api/openapi.json`, written by every build of the API with fixed settings (CI fails when the committed file is stale). `tools/api-contract-check.ps1` takes the base's snapshot with `git show`, runs oasdiff from an image pinned by digest, and applies exceptions from `docs/api/breaking-allowed.txt` that the PR itself adds. Pure logic lives in `tools/lib/EphemeralEnvs.ApiContract.psm1` with Pester tests.
 
-**Tech Stack:** .NET 10, xUnit, `WebApplicationFactory`, PowerShell 7 + Pester 5, oasdiff 1.41.0 (Go binary from the GitHub release), GitHub Actions.
+**Tech Stack:** .NET 10, xUnit, `WebApplicationFactory`, PowerShell 7 + Pester 5, oasdiff 1.41.0 (Docker image), GitHub Actions.
 
 **Spec:** `docs/superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md`
 
 ## Global Constraints
 
 - Never commit, push or create branches (CLAUDE.md): "Commit" means leave the change in the working tree. The user commits.
-- oasdiff **v1.41.0**. The sha256 values come from the release's own `checksums.txt` (`gh release download v1.41.0 --repo oasdiff/oasdiff -p checksums.txt`); the plan carries none.
-- Snapshot `docs/api/openapi.json`; exceptions `docs/api/breaking-allowed.txt`; binary cache `.tools/oasdiff/<version>/` (git-ignored).
+- oasdiff **v1.41.0**, the `tufin/oasdiff` image pinned by digest.
+- Snapshot `docs/api/openapi.json`; exceptions `docs/api/breaking-allowed.txt`.
 - Exceptions: whole oasdiff line `METHOD /path text`, a `# reason: <text>` line right above each, valid only when the entry is new compared with the base's file; a malformed file fails the check (fail closed).
 - `--fail-on ERR`; warnings do not fail. A git failure or an oasdiff exit code above 1 is a failure, never "nothing to check".
 - `.ps1`/`.psm1` files are **ASCII-only**. Docs, code and comments in English. Pester tests are not in CI.
@@ -26,7 +26,7 @@
 1. An exceptions file with CRLF line endings (Windows), blank lines between entries, extra spaces, or an entry whose reason is empty (`# reason:`) or separated from it by a blank line: the first two parse, the last two fail.
 2. The base has no snapshot (the first PR) or no exceptions file: pass with a message, not an error.
 3. The head's snapshot was deleted while the base has one: fail, not "nothing to check".
-4. A downloaded archive with a wrong checksum, or a cache directory left half-extracted by an interrupted run: never executed.
+4. Docker unavailable, or the image cannot be pulled: the check fails, never "nothing to check".
 5. oasdiff exits with a code above 1 (an invalid file): the check fails; an exception that matches nothing only warns.
 
 ---
@@ -36,8 +36,7 @@
 First done as an xUnit test plus `tools/update-api-snapshot.ps1`; replaced after the user's review (see decisions.md).
 
 **Files:** `docs/api/openapi.json` (generated), `src/EphemeralEnvs.Api/Infrastructure/ContractDocument.cs`,
-`EphemeralEnvs.Api.csproj`, `Program.cs`, `Dockerfile`, `Directory.Packages.props`, `.github/workflows/ci.yml`,
-`.gitignore` (`.tools/`).
+`EphemeralEnvs.Api.csproj`, `Program.cs`, `Dockerfile`, `Directory.Packages.props`, `.github/workflows/ci.yml`.
 
 **Interfaces:**
 - Produces: the file `docs/api/openapi.json`, rewritten by every build of the API; a `build-test` step that fails when
@@ -46,23 +45,17 @@ First done as an xUnit test plus `tools/update-api-snapshot.ps1`; replaced after
 - [x] Generation with fixed inputs; line breaks normalised; the target always runs.
 - [x] Verified: same bytes on Windows and Linux; the CI step green, then red on a renamed property; the image builds.
 
-### Task 2: The pinned oasdiff binary
+### Task 2: oasdiff from a pinned image (revised 2026-12-08)
 
-**Files:**
-- Create: `tools/oasdiff/version.json`, `tools/lib/EphemeralEnvs.ApiContract.psm1`, `tests/deploy/ApiContract.Tests.ps1`
+First done as an own downloader with checksums (c8428ea); replaced by the Docker image after the user's review.
+
+**Files:** `tools/lib/EphemeralEnvs.ApiContract.psm1`, `tests/deploy/ApiContract.Tests.ps1` (run the real image).
 
 **Interfaces:**
-- Produces (module `EphemeralEnvs.ApiContract`, all exported):
-  - `Get-OasdiffPlatform -IsWindows <bool> -IsLinux <bool> -Architecture <string> : string` returns `windows_amd64` or `linux_amd64`, throws `Unsupported platform ...` otherwise.
-  - `Assert-FileSha256 -Path <string> -Expected <string>` throws `Checksum mismatch ...` (names both values) when the hash differs, case-insensitively equal passes.
-  - `Install-Oasdiff -VersionFile <string> -CacheRoot <string> -Platform <string> -Download <scriptblock> : string` returns the path of the executable. `version.json` is `{ "version": "1.41.0", "sha256": { "windows_amd64": "...", "linux_amd64": "..." } }`. The `-Download` scriptblock receives `(url, destinationFile)` (default: `Invoke-WebRequest`; a parameter so tests need no network). URL: `https://github.com/oasdiff/oasdiff/releases/download/v<version>/oasdiff_<version>_<platform>.tar.gz`.
-- Behaviour of `Install-Oasdiff`: the archive is kept at `<CacheRoot>/<version>/` and **verified on every run** (cheap); it is extracted into a temporary sibling folder and moved into place, so an interrupted run leaves no half-extracted `oasdiff` that is trusted; extraction uses `tar -xzf`.
+- Produces: `Invoke-Oasdiff -Folder <string> -Arguments <string[]>` returns `{ Output <stdout>; Errors <stderr>; ExitCode }`;
+  file arguments are relative to `-Folder`, mounted read-only; no network.
 
-- [ ] **Step 1: Fill `version.json`** from the release's `checksums.txt` (both platforms; verify the windows value by also hashing the downloaded file once).
-- [ ] **Step 2: Write failing Pester tests** (a tiny `.tar.gz` with a fake `oasdiff`/`oasdiff.exe` file built in `$TestDrive`, its real sha256 put in a temporary version file): `Get-OasdiffPlatform` for both and an unsupported one; `Assert-FileSha256` equal/different/different case; `Install-Oasdiff` downloads once and returns the exe; a **second call does not call `-Download` again**; a wrong checksum throws and **no executable is left**; a leftover half-extracted folder from an earlier run is not trusted (the archive is re-verified, extraction redone).
-- [ ] **Step 3: Run RED:** `pwsh -NoProfile -c "Invoke-Pester tests/deploy/ApiContract.Tests.ps1 -Output Detailed"`. Expected: the functions do not exist.
-- [ ] **Step 4: Implement** the three functions to the interfaces above.
-- [ ] **Step 5: Run GREEN**, then one real call: `Install-Oasdiff` with the real version file into `.tools/oasdiff` and `& <exe> --version` prints `oasdiff version 1.41.0`.
+- [x] Tests RED, then GREEN: equal documents, JSON fields (`operation`, `path`, `text`, `level`), exit codes 1 and above.
 
 ### Task 3: The exceptions file
 
@@ -87,7 +80,7 @@ First done as an xUnit test plus `tools/update-api-snapshot.ps1`; replaced after
 
 **Interfaces:**
 - `./tools/api-contract-check.ps1 -BaseRef <ref>`; exit 0 = pass (or nothing to compare), 1 = breaking changes not allowed, any thrown error = failure.
-- Consumes everything from Tasks 2-3. Steps in the script, in order: repository root; `merge-base`; base snapshot by `git show <base>:docs/api/openapi.json` (a non-zero exit **because the path does not exist at that commit** means "no snapshot at the base": print `No API snapshot at <ref>: nothing to compare.` and exit 0; tell that case apart from other git failures by checking with `git cat-file -e <base>:<path>` first); head snapshot is the working file: missing while the base has one throws; base/head exceptions as above; both snapshots written to a temp dir; `Install-Oasdiff`; `oasdiff breaking <base> <head> --format json` (exit code above 1 throws, with the output); errors are the items with `level` 3; effective exceptions are written to a temp ignore file and passed as `--err-ignore`; the final verdict is the **second** run `... --err-ignore <file> --fail-on ERR` (warnings printed, `::warning` in Actions); for each unmatched effective exception print a warning; for each remaining error print the `Format-BreakingChange` line (copy-paste ready for the exceptions file) and the two ways out (docs/api-contract.md); in Actions also `::error title=API contract::...`. Temp files removed in `finally`; the caller's location is restored.
+- Consumes everything from Tasks 2-3. Steps in the script, in order: repository root; `merge-base`; base snapshot by `git show <base>:docs/api/openapi.json` (a non-zero exit **because the path does not exist at that commit** means "no snapshot at the base": print `No API snapshot at <ref>: nothing to compare.` and exit 0; tell that case apart from other git failures by checking with `git cat-file -e <base>:<path>` first); head snapshot is the working file: missing while the base has one throws; base/head exceptions as above; both snapshots written to a temp dir (readable by the container: not `Directory.CreateTempSubdirectory`, which is 0700); `Invoke-Oasdiff -Folder <dir>` with file names relative to it, also for the ignore file: `oasdiff breaking <base> <head> --format json` (exit code above 1 throws, with the output); errors are the items with `level` 3; effective exceptions are written to a temp ignore file and passed as `--err-ignore`; the final verdict is the **second** run `... --err-ignore <file> --fail-on ERR` (warnings printed, `::warning` in Actions); for each unmatched effective exception print a warning; for each remaining error print the `Format-BreakingChange` line (copy-paste ready for the exceptions file) and the two ways out (docs/api-contract.md); in Actions also `::error title=API contract::...`. Temp files removed in `finally`; the caller's location is restored.
 
 - [ ] **Step 1: Pester test for what is pure** (a function `Get-ApiContractVerdict`-style split is the builder's call): where it is not pure, test by running the script in a throwaway git repository built in `$TestDrive` with two commits (a fake snapshot): no snapshot at the base passes; identical passes; a removed path fails (exit 1) and prints the exact line; the same with an exception added in the head passes; the same exception already in the base does not (exit 1); the head snapshot deleted fails. The throwaway repository needs only `docs/api/*` and the script's module: run the script from the real checkout with `-RepositoryRoot <path>` (add that parameter).
 - [ ] **Step 2: Run RED**, **Step 3: implement the script**, **Step 4: run GREEN**.
@@ -104,6 +97,6 @@ First done as an xUnit test plus `tools/update-api-snapshot.ps1`; replaced after
 
 - [ ] **Step 1: CI.** Add job `api-contract` (comment like the other required checks: the name is a status check; always reports): `ubuntu-latest`, `timeout-minutes: 10`, `actions/checkout@v7` with `fetch-depth: 0`, then on `pull_request` a `shell: pwsh` step `./tools/api-contract-check.ps1 -BaseRef $env:BASE_SHA` with `BASE_SHA` from `github.event.pull_request.base.sha`; outside a PR an echo step. No setup-dotnet or node needed (the script needs `git`, `pwsh`, `tar`, network). Validate the YAML parses.
 - [ ] **Step 2: `docs/api-contract.md`:** how it works (the three parts), how the build writes the snapshot, how to allow a break (format, reason, valid only for the PR that adds it), what the check sees and does not (the spec's list), the rule for compatible changes (add, never change; new things optional; keep the old field while any client may use it; remove in a later release: the expand/contract shape of 4a), and what failure looks like.
-- [ ] **Step 3: other docs.** README row in "What is here" and the Documentation table; `development.md` CI section (the new job) and a line that the Pester suite now also covers `ApiContract`; `architecture.md` tools rows; `decisions.md` (pinned binary 1.41.0 and why not 1.42.0, exceptions per-PR, `--fail-on ERR`); STATUS (task state, and "add `api-contract` to the `protect-master` ruleset after the first green run", as the user's action).
+- [ ] **Step 3: other docs.** README row in "What is here" and the Documentation table; `development.md` CI section (the new job) and a line that the Pester suite now also covers `ApiContract`; `architecture.md` tools rows; `decisions.md` (pinned image 1.41.0 and why not 1.42.0, exceptions per-PR, `--fail-on ERR`); STATUS (task state, and "add `api-contract` to the `protect-master` ruleset after the first green run", as the user's action).
 - [ ] **Step 4: Demo PR preparation (Claude prepares, the user opens and later closes it):** write into the ledger and the final report the exact steps: recommended branch name `demo/breaking-api-change` (the user creates it), the change (rename `CreateProductRequest.Name` JSON property to `title`, or make `GET /products` require a new parameter), a build (it rewrites the snapshot), the expected red `api-contract` with `build-test` green, and then the same change with an exception entry expected green. Do not create the branch.
 - [ ] **Step 5: Full verification:** `dotnet test EphemeralEnvs.slnx -c Release`, `dotnet format --verify-no-changes`, `Invoke-Pester tests/deploy`, link check of the touched docs. Report in Ukrainian; the test guide only after the user's review.

@@ -45,6 +45,41 @@ public sealed class SwaggerTests
     }
 
     [Fact]
+    public async Task Doc_OffersOnlyJson()
+    {
+        // JSON in and out. Every extra media type makes oasdiff report (and an exception allow) one change once more.
+        await using var factory = new ApiFactory(NoDb, new Dictionary<string, string?>
+        {
+            ["FeatureManagement:ProductStats"] = "true",
+            ["Chaos:Enabled"] = "false",
+        });
+        using var client = factory.CreateClient();
+
+        using var doc = JsonDocument.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)));
+
+        var mediaTypes = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var operation in doc.RootElement.GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject()))
+        {
+            var bodies = operation.Value.GetProperty("responses").EnumerateObject().Select(r => r.Value).ToList();
+            if (operation.Value.TryGetProperty("requestBody", out var requestBody))
+            {
+                bodies.Add(requestBody);
+            }
+
+            foreach (var body in bodies)
+            {
+                if (body.TryGetProperty("content", out var content))
+                {
+                    mediaTypes.UnionWith(content.EnumerateObject().Select(c => c.Name));
+                }
+            }
+        }
+
+        Assert.Equal(["application/json"], mediaTypes);
+    }
+
+    [Fact]
     public async Task Doc_FlagOff_HidesGatedEndpoint()
     {
         var paths = await DocPaths(new Dictionary<string, string?>

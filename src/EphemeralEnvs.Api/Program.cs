@@ -5,6 +5,7 @@ using EphemeralEnvs.Application;
 using EphemeralEnvs.ServiceDefaults;
 
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.Extensions.Options;
 using Microsoft.FeatureManagement;
 
@@ -23,7 +24,17 @@ builder.AddServiceDefaults();
 
 builder.Services.Configure<AppOptions>(builder.Configuration.GetSection(AppOptions.SectionName));
 
-builder.Services.AddControllers();
+// JSON in and out, nothing else in the contract: each extra media type is one more line per change in the contract check.
+// The formatters and not [Produces], which would also relabel error responses (application/problem+json).
+builder.Services.AddControllers(options =>
+{
+    options.OutputFormatters.RemoveType<StringOutputFormatter>();
+    options.OutputFormatters.OfType<SystemTextJsonOutputFormatter>().Single().SupportedMediaTypes.Remove("text/json");
+
+    var input = options.InputFormatters.OfType<SystemTextJsonInputFormatter>().Single().SupportedMediaTypes;
+    input.Remove("text/json");
+    input.Remove("application/*+json");
+});
 // Flags from configuration section FeatureManagement (env: FeatureManagement__<Name>=true). Disabled [FeatureGate] -> 404.
 builder.Services.AddFeatureManagement();
 // Errors (4xx/5xx, validation) are returned as RFC 9457 ProblemDetails (application/problem+json).
