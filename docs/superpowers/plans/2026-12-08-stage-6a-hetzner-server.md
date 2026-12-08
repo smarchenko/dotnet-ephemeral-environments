@@ -40,15 +40,15 @@
 - Modify: `.gitignore` (add `*.tfvars`), `docs/environments.md` (section "Server: create it with Terraform"), `docs/architecture.md` (layout: `infra/`)
 
 **Interfaces:**
-- Produces: variables `hcloud_token`, `dns_token` (sensitive, from `TF_VAR_*`), `domain` (no default), `ssh_public_key`, `preview_label = "preview"`, `server_name = "ee-preview"`, `server_type`, `location`; outputs `server_ip`, `nameservers`.
-- Resource addresses: `hcloud_ssh_key.deploy`, `hcloud_firewall.web`, `hcloud_server.preview`, `hcloud_zone.main`, `hcloud_zone_rrset.preview_wildcard`. Providers: default `hcloud` (servers project), `hcloud.dns` (DNS project).
+- Produces: variables `hcloud_token`, `dns_token` (sensitive, from `TF_VAR_*`), `domain` (no default), `ssh_public_key`, `preview_label = "preview"`, `server_name = "ee-preview"`, `server_type`, `location`; output `server_ip`.
+- Resource addresses: `hcloud_ssh_key.deploy`, `hcloud_firewall.web`, `hcloud_server.preview`, `hcloud_zone_rrset.preview_wildcard` (the zone is created by hand: no `hcloud_zone`, no `nameservers` output). Providers: default `hcloud` (servers project), `hcloud.dns` (DNS project).
 
 - [ ] **Step 1: Write the failing test** `tests/infra.tftest.hcl` with `mock_provider` for both providers (no credentials), variables `domain = "example.test"`, and runs asserting:
   - firewall inbound rules are exactly TCP `22`, `80`, `443`;
   - the rrset is `*.preview`, type `A`, and its record is the server's IPv4;
   - `hcloud_server.preview.user_data` contains `PasswordAuthentication no`, `PermitRootLogin no`, the public key, and does not contain either token.
 - [ ] **Step 2: Run** `terraform -chdir=infra/hetzner init -backend=false; terraform -chdir=infra/hetzner test`. Expected: FAIL (resources not declared).
-- [ ] **Step 3: Write the configuration.** `hcloud_zone.main` in mode primary with `lifecycle { prevent_destroy = true }`; zone and rrset use `provider = hcloud.dns`. `cloud-init.yaml` (rendered with `templatefile`): user `deploy` with the key, group `docker`; Docker from Docker's apt repository with the compose plugin; sshd drop-in with the two settings above; `unattended-upgrades`; `/etc/docker/daemon.json` log driver `json-file`, `max-size 10m`, `max-file 3`.
+- [ ] **Step 3: Write the configuration.** The rrset uses `provider = hcloud.dns` and `zone = var.domain`. `cloud-init.yaml` (rendered with `templatefile`): user `deploy` with the key, group `docker`; Docker from Docker's apt repository with the compose plugin; sshd drop-in with the two settings above; `unattended-upgrades`; `/etc/docker/daemon.json` log driver `json-file`, `max-size 10m`, `max-file 3`.
 - [ ] **Step 4: Run** `terraform fmt -check -recursive infra; terraform -chdir=infra/hetzner validate; terraform -chdir=infra/hetzner test`. Expected: all pass.
 - [ ] **Step 5: Docs.** The user's steps: two Hetzner projects, a Read & Write token in each; SSH key; `TF_VAR_*`; `terraform plan`, `apply`; set the output nameservers at Porkbun; check `nslookup -type=NS <domain>` and `nslookup x.preview.<domain>`; `ssh deploy@<ip> "cloud-init status --wait && docker version"`; state file stays local, keep a private copy; stop paying: `terraform destroy -target=hcloud_server.preview` (the zone stays).
 - [ ] **Step 6: Stop.** The user runs the steps; Task 3 needs the server and working DNS.

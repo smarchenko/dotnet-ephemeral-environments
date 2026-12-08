@@ -11,7 +11,7 @@ code, not behind a platform.
 
 **Done when**, from the laptop:
 
-1. `terraform apply` creates the server, firewall, DNS zone and records from nothing.
+1. `terraform apply` creates the server, firewall and the `*.preview` DNS record from nothing (the zone exists already).
 2. An env deployed to the server opens at `https://<env>.preview.<domain>` and `https://<env>-api.preview.<domain>`
    with a valid certificate, asks for a password, and the widget works.
 3. The Bruno collection passes against it, and `destroy.ps1` removes it.
@@ -56,8 +56,9 @@ Protecting previews (the widget calls the API from the browser, cross-origin, so
 - Server: x86, shared vCPU, 4 GB RAM, EU location, current Ubuntu LTS. Type and location are variables.
 - Firewall: inbound 22, 80, 443 only. SSH stays open to any address (GitHub runners in 6b have changing IPs),
   keys only.
-- DNS: zone for the domain, A record `*.preview` to the server. The zone is protected from `destroy`; the server
-  can be destroyed and recreated freely.
+- DNS: only the A record `*.preview` to the server. **The zone is created once by hand** (the user's decision): it
+  belongs to the domain, not to this project, which may be destroyed freely. Other projects add their own records.
+  Rejected: the zone in this Terraform (this project would own the whole domain); a separate repo for one resource.
 - cloud-init: Docker from Docker's repository, user `deploy` in the `docker` group (root-equivalent, which is why
   its key is a secret of the highest value), no password or root SSH login, automatic security updates, container
   log rotation.
@@ -103,7 +104,7 @@ logic in the deploy module gets Pester tests.
 
 ## The user's own actions
 
-Hetzner account, two projects and their tokens; an SSH key; installing Terraform; running `terraform apply`
+Hetzner account, two projects and their tokens; the DNS zone; an SSH key; installing Terraform; running `terraform apply`
 (this starts billing); setting Hetzner's nameservers at Porkbun; `docker login ghcr.io` with a token that can
 write packages, and making the packages public once. Claude does not create accounts or spend money.
 

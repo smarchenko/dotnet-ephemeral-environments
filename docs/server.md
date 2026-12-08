@@ -3,7 +3,7 @@
 One long-lived server that runs environments, reachable from the internet (stage 6a,
 [spec](superpowers/specs/2026-12-08-stage-6a-hetzner-server-design.md)). This page starts from zero.
 
-> Done so far: **creating the server and DNS** with Terraform. Deploying environments to it comes next.
+> Done so far: **creating the server and its DNS record** with Terraform. Deploying environments to it comes next.
 
 ## What gets created
 
@@ -11,13 +11,17 @@ One long-lived server that runs environments, reachable from the internet (stage
 Porkbun (registrar): <domain> --nameservers--> Hetzner DNS
 
 Hetzner project "ee-dns"            Hetzner project "ee-servers"
-  DNS zone <domain>                   server ee-preview (Ubuntu + Docker)
+  DNS zone <domain>  (by hand)        server ee-preview (Ubuntu + Docker)
   *.preview.<domain> --------------->   firewall: only 22, 80, 443
                                         SSH key
 ```
 
 Two projects, because a Hetzner API token works for its whole project: the server later needs a token to get
 certificates, and that token must not be able to touch servers.
+
+**The zone is not part of Terraform.** It belongs to the domain, not to this project: you create it once, by hand,
+and every project adds its own records to it. Terraform here adds only `*.preview`; records of other things on the
+domain (`kuku.<domain>`) are never touched.
 
 Words used below: **SSH** is the encrypted remote terminal; a **key pair** is its password replacement (the private
 file stays with you, the `.pub` file goes to the server). **Terraform** reads the files in `infra/hetzner/` and
@@ -37,7 +41,21 @@ the console. DNS zones are free.
 
 Turn on two-factor authentication for the account.
 
-## 2. An SSH key for this server (once)
+## 2. The DNS zone and the nameservers (once per domain)
+
+1. Console → project `ee-dns` → **DNS** → add a zone named `<domain>`, type **primary**. If it offers to import
+   existing records, start empty (the registrar's parking records are not needed).
+2. The zone shows its Hetzner nameservers.
+3. At <https://porkbun.com>: **Domain Management** → your domain → **Details** → **Authoritative Nameservers** (edit):
+   remove the four Porkbun ones, enter Hetzner's, one per line (without a trailing dot), save. Leave DNSSEC off.
+
+The change takes from minutes to a few hours; carry on meanwhile. Check:
+
+```powershell
+nslookup -type=NS <domain> 1.1.1.1      # shows Hetzner's names
+```
+
+## 3. An SSH key for this server (once)
 
 In PowerShell:
 
@@ -50,7 +68,7 @@ connections); anyone who copies the file can log in, so it stays on this machine
 
 Result: `ee_server` (private: never share, never commit) and `ee_server.pub` (public).
 
-## 3. Settings for Terraform (once)
+## 4. Settings for Terraform (once)
 
 Terraform is needed: `terraform version` (install: `choco install terraform` or
 <https://developer.hashicorp.com/terraform/install>).
@@ -65,37 +83,28 @@ notepad terraform.tfvars
 Fill in `hcloud_token` (project `ee-servers`), `dns_token` (project `ee-dns`), `domain`, `ssh_public_key`.
 `terraform.tfvars` is git-ignored; it holds your tokens in plain text.
 
-## 4. Create
+## 5. Create
 
 ```powershell
 terraform init     # downloads the Hetzner plugin
-terraform plan     # shows what would be created, changes nothing: expect "Plan: 5 to add"
+terraform plan     # shows what would be created, changes nothing: expect "Plan: 4 to add"
 terraform apply    # shows the plan again, creates after you type: yes   (billing starts)
 ```
 
-At the end it prints `server_ip` and `nameservers` (`terraform output` shows them again).
+At the end it prints `server_ip` (`terraform output` shows it again). Check the record:
+
+```powershell
+nslookup anything.preview.<domain> 1.1.1.1    # shows the server's IP
+```
 
 | Error from `apply` | What to do |
 |---|---|
 | server type unavailable / `resource_unavailable` | in `terraform.tfvars` set `location = "fsn1"` or `"hel1"`; or another x86 4 GB type that the console offers under **Add server**, as `server_type` |
 | image not found | `image = "ubuntu-24.04"` |
 | `unauthorized` | wrong token, or the two are swapped |
-| zone already exists | the domain already has a zone in some project: delete it there, or import it |
+| zone not found | create the zone first (step 2), in the project whose token is `dns_token`; `domain` must match its name |
 
 `apply` can be run again after a fix; it creates only what is missing.
-
-## 5. Point the domain to Hetzner (once)
-
-At <https://porkbun.com>: **Domain Management** → your domain → **Details** → **Authoritative Nameservers** (edit):
-remove the four Porkbun ones, enter the names from the `nameservers` output, one per line (without a trailing dot),
-save. Leave DNSSEC off.
-
-It takes from minutes to a few hours. Check (the answers should show Hetzner's names, then the server's IP):
-
-```powershell
-nslookup -type=NS <domain> 1.1.1.1
-nslookup anything.preview.<domain> 1.1.1.1
-```
 
 ## 6. First login
 
@@ -126,10 +135,9 @@ If the status is `error`, read `ssh ee-server "grep -iE 'error|fail' /var/log/cl
   copy after each `apply`; without it Terraform forgets what it created.
 - **Changing `cloud-init.yaml`, the SSH key, the image or the location replaces the server** (`plan` says
   `must be replaced`): everything on it is lost, and the IP changes.
-- **Stop paying:** `terraform destroy -target=hcloud_server.preview` removes the server and its DNS record; the
-  zone, firewall and key stay (free). `terraform apply` brings it back with a new IP: update `~/.ssh/config`, and run
+- **Stop paying:** `terraform destroy` removes everything this project created: server, firewall, key and the
+  `*.preview` record. The zone and its other records stay. `terraform apply` brings it back with a new IP: update `~/.ssh/config`, and run
   `ssh-keygen -R <old ip>` if SSH complains about a changed host.
-- A plain `terraform destroy` is refused on purpose: the DNS zone is protected.
 
 ## Tests of the configuration
 

@@ -14,7 +14,7 @@ variable "dns_token" {
 }
 
 variable "domain" {
-  description = "Your domain, e.g. example.com. Terraform creates its DNS zone."
+  description = "Your domain, e.g. example.com. Its DNS zone must exist in the DNS project."
   type        = string
 }
 

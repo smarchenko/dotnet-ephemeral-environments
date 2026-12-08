@@ -39,8 +39,8 @@ run "only_ssh_and_web_ports_are_open" {
 
 run "preview_names_point_to_the_server" {
   assert {
-    condition     = hcloud_zone.main.name == "example.test"
-    error_message = "The zone is the domain."
+    condition     = hcloud_zone_rrset.preview_wildcard.zone == "example.test"
+    error_message = "The record goes into the domain's zone, which exists already."
   }
   assert {
     condition     = hcloud_zone_rrset.preview_wildcard.name == "*.preview" && hcloud_zone_rrset.preview_wildcard.type == "A"

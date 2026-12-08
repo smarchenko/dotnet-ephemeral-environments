@@ -7,7 +7,7 @@ hcloud_token = ""
 # API token of the DNS project (Read & Write).
 dns_token = ""
 
-# Your domain.
+# Your domain. Its DNS zone must already exist in the DNS project.
 domain = "example.com"
 
 # Content of the PUBLIC key file, e.g. C:\Users\<you>\.ssh\ee_server.pub (starts with ssh-).

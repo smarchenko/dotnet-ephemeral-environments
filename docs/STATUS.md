@@ -17,8 +17,8 @@ A PoC, but as close to a real project as reasonable.
   [spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md)).
   Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
 - **Now: stage 6a** (Hetzner server), [plan](superpowers/plans/2026-12-08-stage-6a-hetzner-server.md), inline on
-  `feature/hetzner-server`. Task 1 (Terraform, [server.md](server.md)) awaiting the user's review; then the user creates
-  the server. Domain bought, nameservers still at Porkbun.
+  `feature/hetzner-server`. Task 1 (Terraform, [server.md](server.md)) done; the zone moved out of Terraform (by hand).
+  Awaiting the user's review; then the user creates the zone and the server.
 
 ## Roadmap
 
