@@ -161,6 +161,16 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - A request field the API demands carries `[Required]` (2026-12-08): without "required" in the document a rename passes
   the check. For `name` with `AllowEmptyStrings`, so `[ProductName]` stays the only message for an empty one.
 
+- The server's platform changes only by hand (2026-12-09): `platform.ps1 up -Server -Recreate`. It holds the DNS token
+  and the database admin password, so CI never gets them; a normal deploy only checks that the platform runs.
+- A server gets committed code only (2026-12-09): images are built from a worktree of the commit, like CI will, so what
+  QA tests is what is in git. Images are built on the developer machine/CI and pushed to ghcr.io; the server only pulls
+  (public packages, no registry secret on the server).
+- One password for every env (2026-12-09): Traefik Basic Auth, a bcrypt hash on the server, the page's script calls the
+  API as `/_api` of its own address so the browser already holds the password. Stronger access (OAuth) later.
+- The `*.preview` DNS zone is created by hand and only the record is Terraform (2026-12-08); two Hetzner projects, so the
+  DNS token on the server cannot touch servers.
+
 ## Open topics
 
 - QA access to previews (auth), cost and limits, a shared staging env: decide at the stage that needs them.

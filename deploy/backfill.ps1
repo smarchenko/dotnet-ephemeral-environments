@@ -23,10 +23,13 @@ param(
 
     [int] $BatchSize = 0,
 
-    [int] $BatchDelayMs = 0
+    [int] $BatchDelayMs = 0,
+
+    # Act on the Hetzner server instead of the local engine (settings: .ee/server.env, docs/server.md).
+    [switch] $Server
 )
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv { Invoke-EnvBackfillRun -Env $Env -Name $Name -BatchSize $BatchSize -BatchDelayMs $BatchDelayMs }
+Use-DockerEnv -Server:$Server { Invoke-EnvBackfillRun -Env $Env -Name $Name -BatchSize $BatchSize -BatchDelayMs $BatchDelayMs }

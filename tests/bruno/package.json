@@ -3,7 +3,7 @@
   "private": true,
   "description": "Bruno collection: API checks against a deployed env (see docs/development.md)",
   "scripts": {
-    "test": "bru run --env dev --reporter-skip-headers X-QA-Token"
+    "test": "bru run --env dev --reporter-skip-headers X-QA-Token Authorization"
   },
   "devDependencies": {
     "@usebruno/cli": "4.4.0"

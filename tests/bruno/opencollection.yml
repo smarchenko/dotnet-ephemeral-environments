@@ -7,3 +7,8 @@ request:
       value: "{{apiHost}}"
     - name: X-QA-Token
       value: "{{process.env.QA_TOKEN}}"
+  # The server asks for a password on every env (Basic). Locally the apps ignore the header.
+  auth:
+    type: basic
+    username: "{{process.env.BASIC_AUTH_USER}}"
+    password: "{{process.env.BASIC_AUTH_PASSWORD}}"

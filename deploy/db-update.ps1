@@ -14,10 +14,13 @@ param(
     [Parameter(Mandatory)]
     [string] $Env,
 
-    [switch] $Restore
+    [switch] $Restore,
+
+    # Act on the Hetzner server instead of the local engine (settings: .ee/server.env, docs/server.md).
+    [switch] $Server
 )
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv { Invoke-EnvDbUpdate -Env $Env -Restore:$Restore }
+Use-DockerEnv -Server:$Server { Invoke-EnvDbUpdate -Env $Env -Restore:$Restore }

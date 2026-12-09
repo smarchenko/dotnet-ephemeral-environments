@@ -17,10 +17,11 @@ A PoC, but as close to a real project as reasonable.
   [spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md)).
   Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
 - **Now: stage 6a** (Hetzner server), [plan](superpowers/plans/2026-12-08-stage-6a-hetzner-server.md), inline on
-  `feature/server-deploy`. Tasks 1-3 merged (#25, #26): the server runs the platform (production certificate,
-  password, only 22/80/443 open). Task 4 (`deploy.ps1 -Server`: build, push to ghcr.io, server pulls) done and checked for real
-  (`https://demo.preview.<domain>`, widget, Swagger over https); awaiting review. Next: Task 5 (`-Server` for
-  destroy/list/db-*/backfill/prune, Bruno basic auth, final docs, acceptance run).
+  `feature/server-ops`. Tasks 1-4 merged. Task 5 (`-Server` for destroy/list/db-*/backfill/prune, Bruno Basic auth,
+  docs) done; acceptance on the server passed (Bruno 13/13 over https, destroy leaves only the platform, only
+  22/80/443 open); awaiting review. Then stage 6b.
+  For 6b: a server env deployed elsewhere has no local worktree, so `db-*` need one; max concurrent envs on the 4 GB
+  server; prune old images (server and ghcr.io) on a schedule; attestations (5b) need package permissions.
 
 ## Roadmap
 

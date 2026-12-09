@@ -10,9 +10,12 @@
     ./deploy/prune-images.ps1
 #>
 [CmdletBinding()]
-param()
+param(
+    # Act on the Hetzner server instead of the local engine (settings: .ee/server.env, docs/server.md).
+    [switch] $Server
+)
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv { Invoke-EnvImagePrune }
+Use-DockerEnv -Server:$Server { Invoke-EnvImagePrune }

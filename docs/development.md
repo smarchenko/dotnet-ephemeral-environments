@@ -508,6 +508,9 @@ npm test                               # bru run --env dev
 same reason no check expects exactly five products, so runs can be repeated on the same env. Never run the collection
 against a shared env; `./deploy/db-reset.ps1 -Env <env>` brings an env back to the seeded data.
 
+- **Against the server:** every env there asks for the password. The collection sends HTTP Basic from `BASIC_AUTH_USER`
+  and `BASIC_AUTH_PASSWORD` (in `.env` or the environment; locally the apps ignore the header), and the reports skip the
+  `Authorization` header. Command: [environments.md](environments.md#server-hetzner).
 - **In the Bruno app:** *Open Collection* -> `tests/bruno`, pick the environment `dev` (the env's containers) or `ide` (the API
   you run from the IDE or `dotnet run`, `http://localhost:5136`), send a request or run the folder.
 - **API from the IDE:** `npx bru run --env ide --reporter-skip-headers X-QA-Token`. Docker is not needed for Bruno itself: the CLI runs on your machine and calls any URL.

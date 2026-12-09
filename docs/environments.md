@@ -544,7 +544,37 @@ before the change stops deploying until it is rebased.
 
 ## Server (Hetzner)
 
-Environments reachable from the internet run on a server created with Terraform: [server.md](server.md).
+Environments reachable from the internet run on a server created with Terraform ([server.md](server.md) builds it
+from zero). Settings live in `.ee/server.env` (template `deploy/server.env.example`); every script takes `-Server`:
+
+```powershell
+./deploy/platform.ps1 up -Server               # once: Traefik + HTTPS certificate + Postgres on the server
+./deploy/deploy.ps1 -Server -Env demo           # committed code: build here, push to ghcr.io, the server pulls
+./deploy/list.ps1 -Server                       # https URLs
+./deploy/db-reset.ps1 -Server -Env demo         # also db-update, backfill
+./deploy/db-connect.ps1 -Server -Env demo       # prints the SSH tunnel command; -Psql opens psql on the server
+./deploy/destroy.ps1 -Server -Env demo          # containers, database, role, local worktree
+./deploy/prune-images.ps1 -Server               # images the server pulled and no env uses
+```
+What differs from local: `https://<env>.preview.<domain>` and `https://<env>-api.preview.<domain>` behind one password
+(user `qa`); only the committed code is deployed; the dashboards, Postgres and OTLP are reachable only through an SSH
+tunnel; the platform changes only with `platform.ps1 up -Server -Recreate`. `destroy` does not delete the images from
+the registry (ghcr.io keeps them; delete old ones on GitHub). A `-Server` command on an env needs its worktree
+`.ee/worktrees/<env>` on this machine (it is made by the deploy that ran here).
+
+**Bruno against the server** (the password goes through `.env`, see [development.md](development.md#api-tests-with-bruno)):
+```powershell
+cd tests/bruno; $env:BASIC_AUTH_USER='qa'; $env:BASIC_AUTH_PASSWORD='<password>'
+npx bru run --env dev --env-var baseUrl=https://demo-api.preview.<domain> --env-var apiHost=demo-api.preview.<domain> --reporter-skip-headers X-QA-Token Authorization
+```
+
+**Server problems.**
+- *The certificate is not issued* (the browser warns, `ssh ee-server docker exec ee-platform-traefik-1 ls -la /acme` shows
+  0 bytes): `ssh ee-server docker logs ee-platform-traefik-1`; with `EE_ACME_STAGING=true` the certificate is a test one.
+- *The pull fails*: the packages `api`, `web`, `migrator` on ghcr.io must be public.
+- *A push answers 403 on a manifest*: already handled (no attestations); `docker login ghcr.io` again if the token expired.
+- *ssh asks for a key passphrase on every command*: load the key once with `ssh-agent`, see [server.md](server.md).
+- *The address does not open, `curl --resolve` works*: stale DNS cache of the router, see [server.md](server.md#troubleshooting).
 
 ## Troubleshooting
 
