@@ -3,7 +3,8 @@
 One long-lived server that runs environments, reachable from the internet (stage 6a,
 [spec](superpowers/specs/2026-12-08-stage-6a-hetzner-server-design.md)). This page starts from zero.
 
-> Done so far: **creating the server and its DNS record** with Terraform. Deploying environments to it comes next.
+> Done so far: the server and its DNS record (Terraform), the platform on it (Traefik with HTTPS and a password,
+> PostgreSQL). Deploying environments to it comes next.
 
 ## What gets created
 
@@ -128,6 +129,73 @@ client and server versions. The server installs Docker for 2–5 minutes after c
 
 If the status is `error`, read `ssh ee-server "grep -iE 'error|fail' /var/log/cloud-init-output.log"` (the user has no
 `sudo`; to change the server, change `cloud-init.yaml` and recreate it, below).
+
+## 7. Settings for the scripts (once)
+
+The scripts need to know the server, the domain and the passwords. They live in `.ee/server.env` (git-ignored, only
+on your machine):
+
+```powershell
+Copy-Item deploy/server.env.example .ee/server.env     # run from the repo root; create .ee first if it is missing
+notepad .ee/server.env
+```
+Every line is explained in the file. What to put:
+
+| Setting | Value |
+|---|---|
+| `EE_SERVER_HOST` | `ee-server` (the name from `~/.ssh/config`, step 6) |
+| `EE_DOMAIN` | `preview.<your domain>` |
+| `EE_REGISTRY` | `ghcr.io/<your GitHub user>/ee` (used when deploying environments) |
+| `EE_BASIC_AUTH_USER` / `_PASSWORD` | the login every environment asks for. Invent a long password |
+| `EE_PG_ADMIN_PASSWORD` | the password of the database server. Make a random one (below) |
+| `EE_DNS_TOKEN` | the token of the DNS project `smarlab-dns` (the same one as `dns_token`) |
+| `EE_ACME_EMAIL` | your email: Let's Encrypt writes there about the certificate |
+| `EE_ACME_STAGING` | `true` the first time (see below) |
+
+A random password (24 characters, copy the output into the file and into your password manager):
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18)).Replace('+','-').Replace('/','_')
+```
+
+The password for QA is **not stored on the server**: only its hash (a scrambled form that cannot be turned back).
+The scripts need the password itself to check an environment after a deploy, so it also lives in this file.
+
+## 8. Start the platform on the server
+
+```powershell
+./deploy/platform.ps1 up -Server
+```
+It starts Traefik (the web entrance with HTTPS), PostgreSQL and the telemetry dashboard on the server, and prints
+what is where. With `EE_ACME_STAGING=true` Traefik asks Let's Encrypt's **test** server for the certificate first: no
+rate limits, so a mistake costs nothing, but browsers do not trust it. When it works, set `EE_ACME_STAGING=false` and
+run `./deploy/platform.ps1 up -Server -Recreate` (it also applies any other changed setting).
+
+Check from the laptop (nothing is deployed yet, so only the entrance answers):
+
+```powershell
+curl.exe -sk -o NUL -w "%{http_code}`n" https://ping.preview.<domain>      # 401: asks for the password
+curl.exe -sk -u "qa:<password>" -o NUL -w "%{http_code}`n" https://ping.preview.<domain>   # not 401: the password works
+curl.exe -s -o NUL -w "%{http_code}`n" https://ping.preview.<domain>       # production certificate: no -k, 401 too
+```
+and that the inside of the server is closed:
+
+```powershell
+Test-NetConnection 162.55.181.126 -Port 8090     # TcpTestSucceeded : False  (the same for 18888, 5442, 4317)
+```
+The dashboards, Postgres and the Traefik API are reached through an SSH tunnel; `up -Server` prints the command.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `curl` says `000` / connection failed, but the server answers with `--resolve <name>:443:<ip>` | **Stale DNS cache** (your router or provider still holds the registrar's old records, e.g. `pixie.porkbun.com`). Compare `nslookup <name>` with `nslookup <name> 1.1.1.1`. Wait for it to expire, restart the router, or set the PC's DNS to 1.1.1.1. Traefik itself is not affected (it asks 1.1.1.1) |
+| `/acme/acme-*.json` stays 0 bytes, Traefik serves `TRAEFIK DEFAULT CERT` | no certificate was requested or it failed: `ssh ee-server docker logs ee-platform-traefik-1` (level INFO shows `Obtaining bundled SAN certificate` ... `Server responded with a certificate`). Wrong `EE_DNS_TOKEN` or zone name show up there as an error |
+| The browser warns about the certificate | `EE_ACME_STAGING=true`: Let's Encrypt's test certificates. Set `false`, `./deploy/platform.ps1 up -Server -Recreate` |
+| `Docker on the server is not reachable` | `ssh ee-server "echo ok"` first; then `docker version` over it |
+| `Missing server settings` | the named keys are empty or missing in `.ee/server.env` |
+
+The certificate is renewed by Traefik about a month before it expires (it lasts 90 days) while the platform runs.
 
 ## Day to day
 

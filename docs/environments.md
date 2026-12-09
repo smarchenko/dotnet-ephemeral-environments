@@ -177,8 +177,13 @@ in [migrations.md](migrations.md#baseline-what-a-deploy-does-by-itself-2026-12-0
 
 Postgres superuser: `postgres` / `postgres` (override with `EE_PG_ADMIN_PASSWORD`). Both dashboards, Postgres and the
 OTLP port listen on `127.0.0.1` only, so other machines on your network cannot reach them; port 8080 is open to the
-network. The dashboards (no login), the open Postgres and OTLP ports and this password are **local only**; a server
-will not publish them (stage 6a).
+network. The dashboards (no login), the open Postgres and OTLP ports and this password are **local only**; the server
+does not publish them (see below).
+
+On the Hetzner server the same platform runs with `./deploy/platform.ps1 up -Server`: HTTPS with a wildcard certificate,
+a password for every env, a real Postgres password, dashboards only through an SSH tunnel
+(`deploy/platform/compose.server.yml`, settings in `.ee/server.env`; step by step in [server.md](server.md)).
+`-Recreate` applies a changed setting or compose file there.
 
 Compose project `ee-platform`, network `ee-platform` (every env joins it), volume `ee-platform-pgdata`.
 `platform.ps1 up` never recreates a running container, so it is safe to run at any time. After a change to
