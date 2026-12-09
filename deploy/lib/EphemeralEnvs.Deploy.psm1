@@ -489,12 +489,18 @@ function Get-WorktreePath {
 }
 
 function Get-EnvComposeArgs {
-    <# .SYNOPSIS docker compose arguments of an env: project ee-<env> + its compose file. #>
+    <#
+    .SYNOPSIS
+        docker compose arguments of an env: project ee-<env> + its compose file; on a server also the override
+        compose.server.yml next to it (registry images, https, the password).
+    #>
     param(
         [Parameter(Mandatory)] [string] $EnvName,
         [Parameter(Mandatory)] [string] $ComposeFile
     )
-    @('-p', "ee-$EnvName", '-f', $ComposeFile)
+    $composeArgs = @('-p', "ee-$EnvName", '-f', $ComposeFile)
+    if (Test-ServerTarget) { $composeArgs += @('-f', (Join-Path (Split-Path -Parent $ComposeFile) 'compose.server.yml')) }
+    $composeArgs
 }
 
 function Get-EnvFilesPath {
@@ -616,20 +622,41 @@ function Test-DockerImage([string] $Name) {
     $LASTEXITCODE -eq 0
 }
 
-# Waits until GET <url> through Traefik (Host header; PowerShell does not resolve *.localhost) returns 200.
-function Wait-HttpOk([string] $Url, [string] $HostName, [int] $TimeoutSeconds = 60) {
-    Write-Host "==> Wait for http://$HostName$(([Uri] $Url).PathAndQuery) (up to $TimeoutSeconds s)" -ForegroundColor Cyan
+function Test-RegistryImage([string] $Ref) {
+    <# .SYNOPSIS $true when the registry has this image (docker manifest inspect), asked from the local engine. #>
+    Invoke-LocalEngine { docker manifest inspect $Ref *> $null; $LASTEXITCODE -eq 0 }
+}
+
+function Invoke-EnvImagePull {
+    <# .SYNOPSIS The server pulls the images of the env from the registry; a failure says what usually causes it. #>
+    param([Parameter(Mandatory)] [string[]] $ComposeArgs)
+    try { Invoke-Native 'Pull the images on the server' { docker compose @ComposeArgs --profile tools pull } }
+    catch {
+        throw "$($_.Exception.Message) The server pulls anonymously, so the packages (api, web, migrator) on ghcr.io must be public: GitHub > your profile > Packages > the package > Package settings > Change visibility."
+    }
+}
+
+# Waits until GET <url> returns 200. Locally through Traefik with a Host header (PowerShell does not resolve
+# *.localhost); on a server the URL is public (Get-EnvProbe gives the arguments).
+function Wait-HttpOk(
+    [string] $Url, [string] $HostName, [int] $TimeoutSeconds = 60,
+    [hashtable] $Headers = @{}, [switch] $SkipCertificateCheck
+) {
+    $shown = if (([Uri] $Url).Scheme -eq 'https') { $Url } else { "http://$HostName$(([Uri] $Url).PathAndQuery)" }
+    Write-Host "==> Wait for $shown (up to $TimeoutSeconds s)" -ForegroundColor Cyan
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $status = $null
+    $allHeaders = $Headers.Clone()
+    $allHeaders['Host'] = $HostName
     while ([DateTime]::UtcNow -lt $deadline) {
         try {
-            $status = (Invoke-WebRequest -Uri $Url -Headers @{ Host = $HostName } -SkipHttpErrorCheck -TimeoutSec 5).StatusCode
+            $status = (Invoke-WebRequest -Uri $Url -Headers $allHeaders -SkipHttpErrorCheck -SkipCertificateCheck:$SkipCertificateCheck -TimeoutSec 5).StatusCode
             if ($status -eq 200) { return }
         }
         catch { $status = $_.Exception.Message }
         Start-Sleep -Seconds 2
     }
-    throw "http://$HostName$(([Uri] $Url).PathAndQuery) did not answer 200 within $TimeoutSeconds s (last: $status)."
+    throw "$shown did not answer 200 within $TimeoutSeconds s (last: $status)."
 }
 
 function Test-DbRole([string] $Db) {
@@ -822,11 +849,20 @@ function Invoke-EnvDeploy {
     # 2. Code: the local checkout as it is, or a worktree at the commit. A worktree deploy checks the commit itself
     #    (git show) first, so a bad commit or a typo in -Flags fails before the env's worktree moves.
     $dirty = $false
-    $local = $PSCmdlet.ParameterSetName -eq 'Current' -and -not $Committed
+    $server = Test-ServerTarget
+    # A server gets committed code only: what CI deploys, built from a worktree of the commit.
+    $local = $PSCmdlet.ParameterSetName -eq 'Current' -and -not $Committed -and -not $server
     $code = if ($local) { @{ CodeRoot = $root } } else { @{ Commit = $sha } }
     $composeText = Get-CodeFileText @code -Path 'deploy/env/compose.yml'
     if (-not $composeText) {
         throw "'$branchName' at $($sha.Substring(0, 12)) has no deploy/env/compose.yml (older than stage 2), so it cannot be deployed as an env."
+    }
+
+    if ($server -and -not (Get-CodeFileText @code -Path 'deploy/env/compose.server.yml')) {
+        throw "'$branchName' at $($sha.Substring(0, 12)) is older than stage 6a (no deploy/env/compose.server.yml), so it cannot be deployed to the server. Merge main into the branch."
+    }
+    if ($server -and $PSCmdlet.ParameterSetName -eq 'Current' -and -not $Committed -and (git -C $root status --porcelain)) {
+        Write-Host 'Uncommitted changes are NOT deployed to the server: only the committed code (HEAD).' -ForegroundColor Yellow
     }
 
     # Flags are checked against what this code declares before anything is built: a typo fails in seconds.
@@ -851,9 +887,24 @@ function Invoke-EnvDeploy {
     $composeFile = Join-Path $codeRoot 'deploy/env/compose.yml'
 
     # 3. Images: built once per commit; uncommitted changes are always rebuilt (the layer cache keeps it fast).
-    $missing = @($script:EnvImages.Keys | Where-Object { -not (Test-DockerImage "ee/${_}:$tag") })
+    #    On a server they are built here (the local engine, for linux/amd64) and pushed to the registry, which the
+    #    server pulls from; a tag the registry already has is not built again.
+    $have = if ($server) { { param($image) Test-RegistryImage (Get-ImageRef -Image $image -Tag $tag) } } else { { param($image) Test-DockerImage (Get-ImageRef -Image $image -Tag $tag) } }
+    $missing = @($script:EnvImages.Keys | Where-Object { -not (& $have $_) })
     if (-not $dirty -and -not $Rebuild -and $missing.Count -eq 0) {
-        Write-Host "==> Images ee/{api,web,migrator}:$tag exist, skipping build" -ForegroundColor Cyan
+        Write-Host "==> Images $(Get-ImageRef -Image '{api,web,migrator}' -Tag $tag) exist, skipping build" -ForegroundColor Cyan
+    }
+    elseif ($server) {
+        # No provenance/SBOM attestations: ghcr answered 403 on the attestation manifest of a new package, and the server
+        # does not use them (supply-chain work is stage 5b).
+        Invoke-LocalEngine {
+            foreach ($image in $script:EnvImages.Keys) {
+                $dockerfile = Join-Path $codeRoot $script:EnvImages[$image]
+                $ref = Get-ImageRef -Image $image -Tag $tag
+                Invoke-Native "Build $ref" { docker build --platform linux/amd64 --provenance=false --sbom=false -f $dockerfile -t $ref $codeRoot }
+                Invoke-Native "Push $ref" { docker push $ref }
+            }
+        }
     }
     else {
         foreach ($image in $script:EnvImages.Keys) {
@@ -870,9 +921,6 @@ function Invoke-EnvDeploy {
     $current = Get-RunningApiPassword -EnvName $envName
     if (-not (Test-DbRole -Db $db)) { $current = $null }
     $password = Get-DeployDbPassword -RunningPassword $current
-    Set-EnvDatabase -Db $db -Password $password
-
-    # 6. Migrations + demo data, before the apps change: a failure leaves the running version serving.
     $composeArgs = Get-EnvComposeArgs -EnvName $envName -ComposeFile $composeFile
     $keysPath = if ($NoSharedKeys) { '' } else { '/keys' }
     $variables = @{
@@ -880,6 +928,11 @@ function Invoke-EnvDeploy {
         FlagsLabel = $flagsLabel
     }
     Set-EnvComposeVariables @variables -Password $password
+    # On a server the images come over the network: a package that is not public fails here, before the database changes.
+    if ($server) { Invoke-EnvImagePull -ComposeArgs $composeArgs }
+    Set-EnvDatabase -Db $db -Password $password
+
+    # 6. Migrations + demo data, before the apps change: a failure leaves the running version serving.
     Invoke-Native 'Apply migrations (efbundle)' { docker compose @composeArgs run --rm migrate }
     Invoke-EnvSeed -EnvName $envName -ComposeArgs $composeArgs
     if ($PauseAfterMigrate) { Wait-OldVersionOnNewSchema -EnvName $envName -OldVersionRunning ([bool] $current) }
@@ -891,11 +944,10 @@ function Invoke-EnvDeploy {
     }
 
     # 8. Through Traefik, as a browser would.
-    $proxy = "http://localhost:$env:EE_PROXY_PORT"
-    $apiHost = "$envName-api.$env:EE_DOMAIN"
-    $webHost = "$envName.$env:EE_DOMAIN"
-    Wait-HttpOk -Url "$proxy/health/ready" -HostName $apiHost
-    Wait-HttpOk -Url "$proxy/" -HostName $webHost
+    foreach ($service in 'api', 'web') {
+        $probe = Get-EnvProbe -EnvName $envName -Service $service
+        Wait-HttpOk @probe
+    }
 
     # 9. Backfills, only now that the apps of this release are the ones serving.
     if ($SkipBackfill) {
@@ -908,17 +960,23 @@ function Invoke-EnvDeploy {
     # 10. Where it is.
     $dashboard = if ($env:EE_DASHBOARD_PORT) { $env:EE_DASHBOARD_PORT } else { '8090' }
     $telemetry = if ($env:EE_OTEL_DASHBOARD_PORT) { $env:EE_OTEL_DASHBOARD_PORT } else { '18888' }
+    $urls = Get-EnvUrls -EnvName $envName
     Write-Host ''
     Write-Host "Env '$envName' is up:" -ForegroundColor Green
-    Write-Host "  Web        http://${webHost}:$env:EE_PROXY_PORT"
-    Write-Host "  API        http://${apiHost}:$env:EE_PROXY_PORT   (Swagger: /swagger)"
+    Write-Host "  Web        $($urls.Web)$(if ($server) { "   (user $env:EE_BASIC_AUTH_USER, the password from .ee/server.env)" })"
+    Write-Host "  API        $($urls.Api)   (Swagger: /swagger)"
     Write-Host "  Branch     $branchName   (code: $(if ($source -eq 'local') { 'local checkout' } else { ".ee/worktrees/$envName" }))"
-    Write-Host "  Commit     $commitLabel   (images ee/*:$tag)"
+    Write-Host "  Commit     $commitLabel   (images $(Get-ImageRef -Image '*' -Tag $tag))"
     Write-Host "  Replicas   api x$ApiReplicas, web x$WebReplicas$(if ($NoSharedKeys) { ', Data Protection keys NOT shared' })"
     Write-Host "  Flags      $(if ($flagsLabel) { $flagsLabel } else { 'defaults (appsettings.json)' })"
     Write-Host "  Database   $db   (./deploy/db-connect.ps1 -Env $envName)"
-    Write-Host "  Dashboard  http://localhost:$dashboard/dashboard/"
-    Write-Host "  Telemetry  http://localhost:$telemetry"
+    if ($server) {
+        Write-Host "  Dashboards only through an SSH tunnel: ./deploy/platform.ps1 up -Server prints the command"
+    }
+    else {
+        Write-Host "  Dashboard  http://localhost:$dashboard/dashboard/"
+        Write-Host "  Telemetry  http://localhost:$telemetry"
+    }
     if ($dirty) {
         Write-Host ''
         Write-Host 'Includes uncommitted changes. To deploy only what is committed (as CI will): -Committed' -ForegroundColor Yellow

@@ -172,3 +172,104 @@ Describe 'New-BasicAuthUsers' {
         "$verdict" | Should -BeLike '*correct*'
     }
 }
+
+Describe 'Env addresses and images per target' {
+    BeforeEach {
+        foreach ($n in 'EE_TARGET', 'EE_DOMAIN', 'EE_PROXY_PORT', 'EE_REGISTRY', 'EE_BASIC_AUTH_USER', 'EE_BASIC_AUTH_PASSWORD', 'EE_ACME_STAGING') { Remove-Item "env:$n" -ErrorAction SilentlyContinue }
+    }
+    BeforeAll {
+        function script:Use-ServerTarget([string] $Staging = '') {
+            $env:EE_TARGET = 'server'; $env:EE_DOMAIN = 'preview.example.test'; $env:EE_PROXY_PORT = '80'
+            $env:EE_REGISTRY = 'ghcr.io/someone/ee'; $env:EE_BASIC_AUTH_USER = 'qa'; $env:EE_BASIC_AUTH_PASSWORD = 'p$a#s=s w'
+            if ($Staging) { $env:EE_ACME_STAGING = $Staging }
+        }
+        function script:Use-LocalTarget { $env:EE_DOMAIN = 'localhost'; $env:EE_PROXY_PORT = '8080' }
+    }
+
+    It 'Get-ImageRef: ee/image:tag locally, registry/image:tag on a server' {
+        Use-LocalTarget
+        Get-ImageRef -Image api -Tag abc123 | Should -Be 'ee/api:abc123'
+        Use-ServerTarget
+        Get-ImageRef -Image migrator -Tag abc123 | Should -Be 'ghcr.io/someone/ee/migrator:abc123'
+    }
+
+    It 'Get-EnvUrls: https on the server, the browser reaches the API under /_api of the Web' {
+        Use-ServerTarget
+        $urls = Get-EnvUrls -EnvName x
+        $urls.Web | Should -Be 'https://x.preview.example.test'
+        $urls.Api | Should -Be 'https://x-api.preview.example.test'
+        $urls.BrowserApi | Should -Be 'https://x.preview.example.test/_api'
+    }
+
+    It 'Get-EnvUrls: plain http on localhost and the proxy port, the browser calls the API host directly' {
+        Use-LocalTarget
+        $urls = Get-EnvUrls -EnvName x
+        $urls.Web | Should -Be 'http://x.localhost:8080'
+        $urls.Api | Should -Be 'http://x-api.localhost:8080'
+        $urls.BrowserApi | Should -Be 'http://x-api.localhost:8080'
+    }
+
+    It 'Get-EnvProbe: local = the proxy port with a Host header, as before' {
+        Use-LocalTarget
+        $probe = Get-EnvProbe -EnvName x -Service api
+        $probe.Url | Should -Be 'http://localhost:8080/health/ready'
+        $probe.HostName | Should -Be 'x-api.localhost'
+        $probe.Headers.Count | Should -Be 0
+        $probe.TimeoutSeconds | Should -Be 60
+        $probe.SkipCertificateCheck | Should -BeFalse
+        (Get-EnvProbe -EnvName x -Service web).Url | Should -Be 'http://localhost:8080/'
+    }
+
+    It 'Get-EnvProbe: server = the public URL with the Basic header and time for the first certificate' {
+        Use-ServerTarget
+        $probe = Get-EnvProbe -EnvName x -Service api
+        $probe.Url | Should -Be 'https://x-api.preview.example.test/health/ready'
+        $probe.HostName | Should -Be 'x-api.preview.example.test'
+        $probe.Headers.Authorization | Should -Be ('Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('qa:p$a#s=s w')))
+        $probe.TimeoutSeconds | Should -Be 180
+        $probe.SkipCertificateCheck | Should -BeFalse
+        (Get-EnvProbe -EnvName x -Service web).Url | Should -Be 'https://x.preview.example.test/'
+    }
+
+    It 'Get-EnvProbe: the certificate is not checked only while Let''s Encrypt staging is on' {
+        Use-ServerTarget -Staging 'true'
+        (Get-EnvProbe -EnvName x -Service web).SkipCertificateCheck | Should -BeTrue
+        Use-ServerTarget -Staging 'false'
+        (Get-EnvProbe -EnvName x -Service web).SkipCertificateCheck | Should -BeFalse
+    }
+
+    It 'Get-EnvComposeArgs adds the server override next to the compose file, only on a server' {
+        $file = Join-Path $TestDrive 'env/compose.yml'
+        Use-LocalTarget
+        Get-EnvComposeArgs -EnvName x -ComposeFile $file | Should -Be @('-p', 'ee-x', '-f', $file)
+        Use-ServerTarget
+        Get-EnvComposeArgs -EnvName x -ComposeFile $file |
+            Should -Be @('-p', 'ee-x', '-f', $file, '-f', (Join-Path $TestDrive 'env/compose.server.yml'))
+    }
+}
+
+Describe 'Invoke-EnvDeploy on a server' {
+    BeforeAll {
+        $module = 'EphemeralEnvs.Deploy'
+        Mock -ModuleName $module Get-EnvContainers { @() }
+        Mock -ModuleName $module Assert-EnvOwner { }
+        Mock -ModuleName $module Get-DeclaredFlags { @() }
+        Mock -ModuleName $module Update-EnvWorktree { 'C:/nowhere' }
+        Mock -ModuleName $module Start-Platform { }
+        Mock -ModuleName $module Invoke-Native { }
+        Mock -ModuleName $module Write-Host { }
+    }
+    BeforeEach { $env:EE_TARGET = 'server'; $env:EE_DOMAIN = 'preview.example.test'; $env:EE_REGISTRY = 'ghcr.io/someone/ee' }
+    AfterEach { Remove-Item env:EE_TARGET, env:EE_DOMAIN, env:EE_REGISTRY -ErrorAction SilentlyContinue }
+
+    It 'refuses code older than stage 6a (no deploy/env/compose.server.yml) before building anything' {
+        Mock -ModuleName $module Get-CodeFileText { if ($Path -eq 'deploy/env/compose.yml') { 'services: {}' } else { $null } }
+        { Invoke-EnvDeploy -Committed -Env demo } | Should -Throw '*older than stage 6a*'
+        Should -Invoke -ModuleName $module Invoke-Native -Times 0 -ParameterFilter { $Title -like 'Build*' }
+    }
+
+    It 'a failed pull tells that the packages must be public' {
+        Mock -ModuleName $module Invoke-Native { throw "'Pull images' failed (exit code 18)." } -ParameterFilter { $Title -like 'Pull*' }
+        { InModuleScope $module { Invoke-EnvImagePull -ComposeArgs @('-p', 'ee-x') } } | Should -Throw '*public*'
+    }
+}

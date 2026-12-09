@@ -185,6 +185,32 @@ Test-NetConnection 162.55.181.126 -Port 8090     # TcpTestSucceeded : False  (th
 ```
 The dashboards, Postgres and the Traefik API are reached through an SSH tunnel; `up -Server` prints the command.
 
+## 9. Deploy an env to the server
+
+The images are built on your machine and pushed to a registry (GitHub's `ghcr.io`); the server only pulls them.
+
+**Once:**
+1. A GitHub token to push packages: GitHub > Settings > Developer settings > Personal access tokens > Tokens (classic) >
+   scope `write:packages`. Do not paste it anywhere but the next command:
+   ```powershell
+   docker login ghcr.io -u <your GitHub login>        # the token is the password
+   ```
+2. `EE_REGISTRY` in `.ee/server.env` is `ghcr.io/<your GitHub login in lowercase>/ee`.
+
+**Deploy** (the code must be **committed**: the server gets what CI will get; uncommitted changes are ignored with a note):
+```powershell
+./deploy/deploy.ps1 -Server -Env demo
+```
+It builds `api`, `web`, `migrator` for linux/amd64, pushes them, the server pulls them, creates the database `ee_demo`,
+migrates, seeds, starts the env and checks it through the public address. Open `https://demo.preview.<domain>`: the
+browser asks for the password once (user `qa`), and the widget works (it calls the API as `/_api` of the same address).
+
+If a push answers `403` on an attestation manifest: the script already builds without provenance/SBOM for that reason.
+
+**If the pull fails** ("must be public"): GitHub creates the packages private. Make `ee/api`, `ee/web`,
+`ee/migrator` public (GitHub > your profile > Packages > the package > Package settings > Change visibility) and run
+the same command again: the images are already in the registry, nothing is built twice.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
