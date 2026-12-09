@@ -123,5 +123,59 @@ function New-BasicAuthUsers {
     $line
 }
 
+function Get-ImageRef {
+    <# .SYNOPSIS Image name of an env: ee/<image>:<tag> locally, <EE_REGISTRY>/<image>:<tag> on a server. #>
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Image,
+        [Parameter(Mandatory)] [string] $Tag
+    )
+    if (Test-ServerTarget) { "$env:EE_REGISTRY/${Image}:$Tag" } else { "ee/${Image}:$Tag" }
+}
+
+function Get-EnvUrls {
+    <#
+    .SYNOPSIS
+        Addresses of an env: @{ Web; Api; BrowserApi }. BrowserApi is what the Web page's script calls: on a server the
+        Web's own host under /_api (so the browser sends the password it already typed), locally the API host.
+    #>
+    param([Parameter(Mandatory)] [string] $EnvName)
+
+    $domain = if ($env:EE_DOMAIN) { $env:EE_DOMAIN } else { 'localhost' }
+    if (Test-ServerTarget) {
+        return @{ Web = "https://$EnvName.$domain"; Api = "https://$EnvName-api.$domain"; BrowserApi = "https://$EnvName.$domain/_api" }
+    }
+    $port = if ($env:EE_PROXY_PORT) { $env:EE_PROXY_PORT } else { '8080' }
+    $api = "http://$EnvName-api.${domain}:$port"
+    @{ Web = "http://$EnvName.${domain}:$port"; Api = $api; BrowserApi = $api }
+}
+
+function Get-EnvProbe {
+    <#
+    .SYNOPSIS
+        Arguments for Wait-HttpOk (splat it) that wait for a service of an env the way a browser would reach it: locally
+        the Traefik port with a Host header, on a server the public https URL with the Basic header (the first
+        certificate request can take minutes; the certificate is not checked only while Let's Encrypt staging is on).
+    #>
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)] [string] $EnvName,
+        [Parameter(Mandatory)] [ValidateSet('api', 'web')] [string] $Service
+    )
+
+    $domain = if ($env:EE_DOMAIN) { $env:EE_DOMAIN } else { 'localhost' }
+    $hostName = if ($Service -eq 'api') { "$EnvName-api.$domain" } else { "$EnvName.$domain" }
+    $path = if ($Service -eq 'api') { '/health/ready' } else { '/' }
+    if (Test-ServerTarget) {
+        $login = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$($env:EE_BASIC_AUTH_USER):$($env:EE_BASIC_AUTH_PASSWORD)"))
+        return @{
+            Url = "https://$hostName$path"; HostName = $hostName; Headers = @{ Authorization = "Basic $login" }
+            TimeoutSeconds = 180; SkipCertificateCheck = ($env:EE_ACME_STAGING -eq 'true')
+        }
+    }
+    $port = if ($env:EE_PROXY_PORT) { $env:EE_PROXY_PORT } else { '8080' }
+    @{ Url = "http://localhost:$port$path"; HostName = $hostName; Headers = @{}; TimeoutSeconds = 60; SkipCertificateCheck = $false }
+}
+
 Export-ModuleMember -Function Read-ServerSettings, Resolve-ServerSettings, Test-ServerTarget, Test-DockerContext,
-Invoke-LocalEngine, New-BasicAuthUsers
+Invoke-LocalEngine, New-BasicAuthUsers, Get-ImageRef, Get-EnvUrls, Get-EnvProbe

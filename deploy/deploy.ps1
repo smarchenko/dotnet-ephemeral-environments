@@ -22,9 +22,15 @@
                    = off; Api:Name / Web:Name = only that app, else every app that declares it. Checked against the
                    deployed code before building; shown in list.ps1 (label ee.flags), kept by db-reset/db-update,
                    dropped by a re-deploy without -Flags.
+    -Server        deploy to the Hetzner server instead (settings: .ee/server.env, see docs/server.md): https://<env>.preview.<domain>.
+                   Always the committed code (as CI will). The images are built here (linux/amd64) and pushed to the
+                   registry (EE_REGISTRY; `docker login ghcr.io` first; the packages must be public), the server pulls them.
+                   The platform must already run there: ./deploy/platform.ps1 up -Server.
     See docs/environments.md.
 .EXAMPLE
     ./deploy/deploy.ps1
+.EXAMPLE
+    ./deploy/deploy.ps1 -Server -Env demo
 .EXAMPLE
     ./deploy/deploy.ps1 -Committed
 .EXAMPLE
@@ -66,11 +72,15 @@ param(
 
     [switch] $PauseAfterMigrate,
 
-    [switch] $SkipBackfill
+    [switch] $SkipBackfill,
+
+    # Deploy to the Hetzner server (committed code only).
+    [switch] $Server
 )
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-$deployArgs = $PSBoundParameters
-Use-DockerEnv { Invoke-EnvDeploy @deployArgs }
+$deployArgs = @{} + $PSBoundParameters
+$deployArgs.Remove('Server')
+Use-DockerEnv -Server:$Server { Invoke-EnvDeploy @deployArgs }

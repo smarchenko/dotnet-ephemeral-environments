@@ -185,6 +185,11 @@ a password for every env, a real Postgres password, dashboards only through an S
 (`deploy/platform/compose.server.yml`, settings in `.ee/server.env`; step by step in [server.md](server.md)).
 `-Recreate` applies a changed setting or compose file there.
 
+An env goes to the server with `./deploy/deploy.ps1 -Server -Env <name>`: committed code only, images built locally
+and pushed to `EE_REGISTRY`, pulled by the server (`deploy/env/compose.server.yml` is added to the env's compose file),
+`https://<env>.preview.<domain>` and `https://<env>-api.preview.<domain>`, both behind the password. The page's script
+calls the API as `https://<env>.preview.<domain>/_api`, so the browser already has the password ([server.md](server.md)).
+
 Compose project `ee-platform`, network `ee-platform` (every env joins it), volume `ee-platform-pgdata`.
 `platform.ps1 up` never recreates a running container, so it is safe to run at any time. After a change to
 `deploy/platform/compose.yml` run `platform.ps1 down`, then `up`: envs keep running and answer again.

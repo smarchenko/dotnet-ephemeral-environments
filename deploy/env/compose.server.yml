@@ -1,0 +1,43 @@
+# Added to deploy/env/compose.yml when an env goes to the Hetzner server (deploy.ps1 -Server): `-f compose.yml -f
+# compose.server.yml`. Compose merges it into the base file: maps (environment, labels) are merged by key, `image` is
+# replaced. What changes on the server:
+#   - images come from the registry (EE_REGISTRY, built and pushed by the script; the server only pulls),
+#   - everything is https and asks for the password (the middleware preview-auth of the platform),
+#   - the browser calls the API through the Web's own address under /_api, so it already holds the password.
+#   EE_REGISTRY, EE_DOMAIN (preview.<domain>)  from .ee/server.env, set by Use-DockerEnv -Server.
+
+x-registry-migrator: &migrator
+  image: ${EE_REGISTRY:?}/migrator:${EE_TAG}
+
+services:
+  migrate: *migrator
+  seed: *migrator
+  backfill: *migrator
+
+  api:
+    image: ${EE_REGISTRY:?}/api:${EE_TAG}
+    environment:
+      Cors__AllowedOrigins: https://${EE_ENV}.${EE_DOMAIN:?}
+      # Traefik terminates https: take the scheme and client address from its X-Forwarded-* headers.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    labels:
+      - traefik.http.routers.ee-${EE_ENV}-api.entrypoints=websecure
+      - traefik.http.routers.ee-${EE_ENV}-api.tls=true
+      - traefik.http.routers.ee-${EE_ENV}-api.middlewares=preview-auth@docker
+      # The Web's address + /_api reaches the same API (the prefix is cut off), so the page's script is same-origin.
+      - traefik.http.routers.ee-${EE_ENV}-webapi.rule=Host(`${EE_ENV}.${EE_DOMAIN:?}`) && PathPrefix(`/_api`)
+      - traefik.http.routers.ee-${EE_ENV}-webapi.entrypoints=websecure
+      - traefik.http.routers.ee-${EE_ENV}-webapi.tls=true
+      - traefik.http.routers.ee-${EE_ENV}-webapi.service=ee-${EE_ENV}-api
+      - traefik.http.routers.ee-${EE_ENV}-webapi.middlewares=preview-auth@docker,ee-${EE_ENV}-strip
+      - traefik.http.middlewares.ee-${EE_ENV}-strip.stripprefix.prefixes=/_api
+
+  web:
+    image: ${EE_REGISTRY:?}/web:${EE_TAG}
+    environment:
+      Api__PublicBaseUrl: https://${EE_ENV}.${EE_DOMAIN:?}/_api
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    labels:
+      - traefik.http.routers.ee-${EE_ENV}-web.entrypoints=websecure
+      - traefik.http.routers.ee-${EE_ENV}-web.tls=true
+      - traefik.http.routers.ee-${EE_ENV}-web.middlewares=preview-auth@docker
