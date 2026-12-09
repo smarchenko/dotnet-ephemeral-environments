@@ -6,6 +6,9 @@
 
 $ErrorActionPreference = 'Stop'
 
+# Server mode (-Server): settings, URLs, which engine a step runs on.
+Import-Module "$PSScriptRoot/EphemeralEnvs.Server.psm1" -Force -Global
+
 $script:MaxEnvNameLength = 30
 $script:ShortHashLength = 4
 # Branch type prefixes dropped from env names: they are shared by most branches and only make URLs longer.
@@ -301,21 +304,53 @@ function Use-DockerEnv {
     .SYNOPSIS
         Runs a block from the repo root against a Linux Docker engine: DOCKER_CONTEXT=desktop-linux unless
         DOCKER_HOST is set (a remote engine). Fails early if Docker is not running or is not a Linux engine.
-        Restores the caller's DOCKER_CONTEXT, EE_* variables (Set-EnvComposeVariables) and location afterwards.
+        Restores the caller's DOCKER_HOST, DOCKER_CONTEXT, EE_* variables (Set-EnvComposeVariables) and location afterwards.
+        -Server: the block runs against the Hetzner server (DOCKER_HOST=ssh://<EE_SERVER_HOST>) with the settings of
+        .ee/server.env (or the same names as environment variables, which win) as EE_* variables. Missing settings fail
+        before any Docker call. -Platform (with -Server) also needs the platform's secrets and makes the
+        basicAuth line for Traefik.
     #>
-    param([Parameter(Mandatory, Position = 0)] [scriptblock] $ScriptBlock)
+    param(
+        [Parameter(Mandatory, Position = 0)] [scriptblock] $ScriptBlock,
+        [switch] $Server,
+        [switch] $Platform,
+        [string] $SettingsPath
+    )
 
-    $saved = @{ DOCKER_CONTEXT = $env:DOCKER_CONTEXT }
+    $saved = @{ DOCKER_CONTEXT = $env:DOCKER_CONTEXT; DOCKER_HOST = $env:DOCKER_HOST }
     Get-ChildItem env: | Where-Object Name -like 'EE_*' | ForEach-Object { $saved[$_.Name] = $_.Value }
-    if (-not $env:DOCKER_HOST) { $env:DOCKER_CONTEXT = 'desktop-linux' }
+
+    $settings = $null
+    if ($Server) {
+        if (-not $SettingsPath) { $SettingsPath = Join-Path (Get-RepoRoot) '.ee/server.env' }
+        $file = if (Test-Path -LiteralPath $SettingsPath) { Read-ServerSettings -Path $SettingsPath } else { @{} }
+        $environment = @{}
+        Get-ChildItem env: | ForEach-Object { $environment[$_.Name] = $_.Value }
+        $settings = Resolve-ServerSettings -File $file -Environment $environment -Platform:$Platform
+    }
+
     Push-Location (Get-RepoRoot)
     try {
+        if ($Server) {
+            foreach ($name in $settings.Keys) { [Environment]::SetEnvironmentVariable($name, $settings[$name]) }
+            $env:EE_TARGET = 'server'
+            # The server's Traefik listens on 80/443 itself.
+            $env:EE_PROXY_PORT = '80'
+            $env:DOCKER_HOST = "ssh://$($settings['EE_SERVER_HOST'])"
+            Remove-Item env:DOCKER_CONTEXT -ErrorAction SilentlyContinue
+        }
+        elseif (-not $env:DOCKER_HOST) { $env:DOCKER_CONTEXT = 'desktop-linux' }
+
         $osType = docker info --format '{{.OSType}}' 2>$null
         if ($LASTEXITCODE -ne 0) {
-            throw 'Docker is not reachable. Start Docker Desktop (or check DOCKER_HOST) and try again.'
+            throw $(if ($Server) { "Docker on the server is not reachable (ssh://$($settings['EE_SERVER_HOST'])). Check: ssh $($settings['EE_SERVER_HOST']) docker version" }
+                else { 'Docker is not reachable. Start Docker Desktop (or check DOCKER_HOST) and try again.' })
         }
         if ("$osType".Trim() -ne 'linux') {
             throw "Docker engine is '$osType', expected 'linux'. Switch Docker Desktop to Linux containers."
+        }
+        if ($Server -and $Platform) {
+            $env:EE_BASIC_AUTH_USERS = New-BasicAuthUsers -User $settings['EE_BASIC_AUTH_USER'] -Password $settings['EE_BASIC_AUTH_PASSWORD']
         }
         & $ScriptBlock
     }
@@ -329,17 +364,33 @@ function Use-DockerEnv {
 
 function Invoke-PlatformCompose {
     <# .SYNOPSIS docker compose of the platform (project ee-platform, deploy/platform/compose.yml). #>
-    docker compose -p $script:PlatformProject -f (Join-Path (Get-RepoRoot) 'deploy/platform/compose.yml') @args
+    $files = @('-f', (Join-Path (Get-RepoRoot) 'deploy/platform/compose.yml'))
+    if (Test-ServerTarget) { $files += '-f', (Join-Path (Get-RepoRoot) 'deploy/platform/compose.server.yml') }
+    docker compose -p $script:PlatformProject @files @args
 }
 
 function Start-Platform {
     <#
     .SYNOPSIS
         Starts Traefik, shared Postgres and the dashboard if they are not running and waits until healthy.
-        Never recreates a running container (--no-recreate), so env databases and routes stay up.
+        Never recreates a running container (--no-recreate), so env databases and routes stay up; -Recreate does, to
+        apply a changed setting or compose file (env containers keep running, Traefik is back in seconds).
+        On a server only ./deploy/platform.ps1 up -Server creates the platform (-Provision); every other command
+        just checks that it runs, so deploys need none of the platform's secrets.
     #>
-    param()
-    Invoke-Native 'Start platform (Traefik, Postgres, dashboard)' { Invoke-PlatformCompose up --detach --wait --no-recreate }
+    param(
+        [switch] $Recreate,
+        [switch] $Provision
+    )
+    if ((Test-ServerTarget) -and -not $Provision) {
+        $running = docker ps -q --filter "label=com.docker.compose.project=$script:PlatformProject" `
+            --filter 'label=com.docker.compose.service=traefik' --filter status=running
+        if (-not $running) { throw 'The platform is not running on the server. Start it: ./deploy/platform.ps1 up -Server' }
+        return
+    }
+    $upArgs = @('up', '--detach', '--wait')
+    if (-not $Recreate) { $upArgs += '--no-recreate' }
+    Invoke-Native 'Start platform (Traefik, Postgres, dashboard)' { Invoke-PlatformCompose @upArgs }
 }
 
 function Get-PlatformPostgresContainer {

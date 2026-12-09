@@ -6,6 +6,10 @@
     up   - starts Traefik, Postgres and the dashboard if they are not running and waits until healthy (never recreates a running one).
     down - stops them; envs stay deployed but are unreachable until the next `up`.
            -RemoveData also drops the Postgres volume = the databases of ALL envs.
+    -Server  the platform on the Hetzner server (settings: .ee/server.env, see deploy/server.env.example and
+             docs/server.md): HTTPS with a wildcard certificate, a password for every env, dashboards only through an
+             SSH tunnel. `up -Server` is the only command that creates it; `-Recreate` applies a changed setting or compose file
+             (certificates and databases stay; Traefik is back in seconds).
     Ports: EE_PROXY_PORT (8080), EE_DASHBOARD_PORT (8090), EE_PLATFORM_DB_PORT (5442), EE_OTEL_DASHBOARD_PORT (18888),
     EE_OTLP_PORT (4317).
     Postgres superuser password: EE_PG_ADMIN_PASSWORD (local default: postgres).
@@ -13,6 +17,8 @@
     ./deploy/platform.ps1 up
 .EXAMPLE
     ./deploy/platform.ps1 down -RemoveData
+.EXAMPLE
+    ./deploy/platform.ps1 up -Server
 #>
 [CmdletBinding()]
 param(
@@ -20,15 +26,34 @@ param(
     [ValidateSet('up', 'down')]
     [string] $Action,
 
-    [switch] $RemoveData
+    [switch] $RemoveData,
+
+    # The platform on the server instead of the local one.
+    [switch] $Server,
+
+    # Recreate the running containers, to apply a changed setting or compose file.
+    [switch] $Recreate
 )
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv {
+Use-DockerEnv -Server:$Server -Platform {
     if ($Action -eq 'up') {
-        Start-Platform
+        Start-Platform -Provision -Recreate:$Recreate
+
+        if ($Server) {
+            $domain = $env:EE_DOMAIN
+            $sshHost = $env:EE_SERVER_HOST
+            Write-Host ''
+            Write-Host "Platform is up on ${sshHost}:" -ForegroundColor Green
+            Write-Host "  Envs       https://<env>.$domain   https://<env>-api.$domain   (user $env:EE_BASIC_AUTH_USER, the password from the settings)"
+            Write-Host "  Certificate  the first one takes 1-3 minutes: ssh $sshHost docker logs ee-platform-traefik-1"
+            Write-Host '  Dashboards, only through an SSH tunnel (run it, leave it open, open the addresses on this machine):'
+            Write-Host "    ssh -N -L 28090:127.0.0.1:8090 -L 28888:127.0.0.1:18888 -L 25442:127.0.0.1:5442 $sshHost"
+            Write-Host '    Traefik http://localhost:28090/dashboard/   Telemetry http://localhost:28888   Postgres localhost:25442'
+            return
+        }
 
         $proxy = if ($env:EE_PROXY_PORT) { $env:EE_PROXY_PORT } else { '8080' }
         $dashboard = if ($env:EE_DASHBOARD_PORT) { $env:EE_DASHBOARD_PORT } else { '8090' }
