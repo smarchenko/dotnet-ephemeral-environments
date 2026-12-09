@@ -219,6 +219,7 @@ the same command again: the images are already in the registry, nothing is built
 | `/acme/acme-*.json` stays 0 bytes, Traefik serves `TRAEFIK DEFAULT CERT` | no certificate was requested or it failed: `ssh ee-server docker logs ee-platform-traefik-1` (level INFO shows `Obtaining bundled SAN certificate` ... `Server responded with a certificate`). Wrong `EE_DNS_TOKEN` or zone name show up there as an error |
 | The browser warns about the certificate | `EE_ACME_STAGING=true`: Let's Encrypt's test certificates. Set `false`, `./deploy/platform.ps1 up -Server -Recreate` |
 | `Docker on the server is not reachable` | `ssh ee-server "echo ok"` first; then `docker version` over it |
+| ssh asks for the key passphrase on every command | the key has a passphrase (ours has none). Load it once per session: `Get-Service ssh-agent \| Set-Service -StartupType Manual; Start-Service ssh-agent; ssh-add $HOME\.ssh\ee_server` (needs an elevated PowerShell for the service) |
 | `Missing server settings` | the named keys are empty or missing in `.ee/server.env` |
 
 The certificate is renewed by Traefik about a month before it expires (it lasts 90 days) while the platform runs.

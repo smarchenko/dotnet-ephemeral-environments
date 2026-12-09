@@ -1038,6 +1038,8 @@ function Get-EnvState {
 }
 
 function Assert-EnvImages([object] $State) {
+    # On a server compose pulls what is missing (from the registry), so there is nothing local to check.
+    if (Test-ServerTarget) { return }
     foreach ($image in $script:EnvImages.Keys) {
         if (-not (Test-DockerImage "ee/${image}:$($State.Tag)")) {
             throw "Image ee/${image}:$($State.Tag) of env '$($State.EnvName)' is gone (docker image prune?). Deploy it again."
@@ -1062,8 +1064,6 @@ function Get-DeployedEnvs {
         One row per deployed env (from container labels), plus databases ee_* that have no env (Orphan = $true).
     #>
     param()
-    $proxy = if ($env:EE_PROXY_PORT) { $env:EE_PROXY_PORT } else { '8080' }
-    $domain = if ($env:EE_DOMAIN) { $env:EE_DOMAIN } else { 'localhost' }
     $names = @(docker ps -a --filter label=ee.env --format '{{.Label "ee.env"}}' | Sort-Object -Unique)
 
     $rows = @(foreach ($name in $names) {
@@ -1083,7 +1083,7 @@ function Get-DeployedEnvs {
                 Api        = $replicas[0]
                 Web        = $replicas[1]
                 Flags      = "$($labels['ee.flags'])"
-                Url        = "http://$name.${domain}:$proxy"
+                Url        = (Get-EnvUrls -EnvName $name).Web
                 Orphan     = $false
             }
         })
@@ -1155,7 +1155,8 @@ function Invoke-EnvDbReset {
         docker compose @composeArgs up --detach --wait --force-recreate --remove-orphans `
             --scale "api=$($state.ApiReplicas)" --scale "web=$($state.WebReplicas)" api web
     }
-    Wait-HttpOk -Url "http://localhost:$env:EE_PROXY_PORT/health/ready" -HostName "$envName-api.$env:EE_DOMAIN"
+    $probe = Get-EnvProbe -EnvName $envName -Service api
+    Wait-HttpOk @probe
     Invoke-EnvBackfill -ComposeFile $state.ComposeFile -ComposeArgs $composeArgs
     Write-Host ''
     Write-Host "Database $($state.Db) of env '$envName' reset: schema from all migrations, demo data from all seed sets." -ForegroundColor Green
@@ -1183,9 +1184,25 @@ function Invoke-EnvDbConnect {
         return
     }
 
+    $password = Get-RunningApiPassword -EnvName $envName
+    if (Test-ServerTarget) {
+        # The server's Postgres listens on its own 127.0.0.1 only: an SSH tunnel brings it to a local port.
+        $tunnelPort = 25442
+        Write-Host "Database $db on the server, through an SSH tunnel (run it, leave it open, connect to localhost:$tunnelPort):" -ForegroundColor Green
+        Write-Host "    ssh -N -L ${tunnelPort}:127.0.0.1:5442 $env:EE_SERVER_HOST"
+        if ($password) {
+            Write-Host '  As the env role (valid until the next deploy or db-reset):'
+            Write-Host "    Host=localhost;Port=$tunnelPort;Database=$db;Username=$db;Password=$password"
+        }
+        else {
+            Write-Host '  The env api is not running, so its role password is unknown; use the superuser.' -ForegroundColor Yellow
+        }
+        Write-Host '  As the superuser: Username=postgres, the password is EE_PG_ADMIN_PASSWORD in .ee/server.env'
+        Write-Host "  Without a tunnel or password: ./deploy/db-connect.ps1 -Env $envName -Psql -Server"
+        return
+    }
     $port = if ($env:EE_PLATFORM_DB_PORT) { $env:EE_PLATFORM_DB_PORT } else { '5442' }
     $admin = if ($env:EE_PG_ADMIN_PASSWORD) { $env:EE_PG_ADMIN_PASSWORD } else { 'postgres' }
-    $password = Get-RunningApiPassword -EnvName $envName
     Write-Host "Database $db on localhost:$port" -ForegroundColor Green
     if ($password) {
         Write-Host '  As the env role (valid until the next deploy or db-reset):'
@@ -1253,14 +1270,17 @@ function Select-UnusedEnvImages {
         From image references (repo:tag), the ee/* ones whose tag no deployed env uses. The tag, not a running
         container, decides: the migrator of a deployed env has no container (migrate/seed run with --rm) but
         db-update and db-reset need it. Untagged images (<none>) are skipped.
+        -Prefix: the repository prefix of the env images: ee locally, the registry path (EE_REGISTRY) on a server.
     #>
     param(
         [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $Images,
-        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $UsedTags
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $UsedTags,
+        [string] $Prefix = 'ee'
     )
 
+    $pattern = '^' + [regex]::Escape($Prefix) + '/[^/:]+:(?<tag>.+)$'
     foreach ($image in $Images) {
-        if ($image -notmatch '^ee/[^/:]+:(?<tag>.+)$') { continue }
+        if ($image -notmatch $pattern) { continue }
         $tag = $Matches.tag
         if ($tag -eq '<none>' -or $tag -in $UsedTags) { continue }
         $image
@@ -1270,12 +1290,15 @@ function Select-UnusedEnvImages {
 function Invoke-EnvImagePrune {
     <#
     .SYNOPSIS
-        Removes ee/* images whose tag no deployed env (any container labelled ee.env) uses.
+        Removes ee/* images whose tag no deployed env (any container labelled ee.env) uses. On a server: the images the
+    server pulled from the registry (the registry itself keeps them).
     #>
+    $prefix = if (Test-ServerTarget) { $env:EE_REGISTRY } else { 'ee' }
+    $pattern = '^' + [regex]::Escape($prefix) + '/[^/:]+:(?<tag>.+)$'
     $usedTags = @(docker ps -a --filter 'label=ee.env' --format '{{.Image}}' |
-            Where-Object { $_ -match '^ee/[^/:]+:(?<tag>.+)$' } | ForEach-Object { $Matches.tag } | Sort-Object -Unique)
-    $images = @(docker images 'ee/*' --format '{{.Repository}}:{{.Tag}}')
-    $unused = @(Select-UnusedEnvImages -Images $images -UsedTags $usedTags)
+            Where-Object { $_ -match $pattern } | ForEach-Object { $Matches.tag } | Sort-Object -Unique)
+    $images = @(docker images "$prefix/*" --format '{{.Repository}}:{{.Tag}}')
+    $unused = @(Select-UnusedEnvImages -Images $images -UsedTags $usedTags -Prefix $prefix)
 
     Write-Host "Tags in use by deployed envs: $(if ($usedTags) { $usedTags -join ', ' } else { '(none)' })"
     if ($unused.Count -eq 0) {

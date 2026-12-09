@@ -30,4 +30,10 @@ Describe 'Select-UnusedEnvImages' {
         Select-UnusedEnvImages -Images 'ee/api:x', 'ee/migrator:y' -UsedTags @() |
             Should -Be @('ee/api:x', 'ee/migrator:y')
     }
+
+    It 'with -Prefix selects only that prefix (the server''s registry images), not ee/*' {
+        $images = 'ghcr.io/someone/ee/api:aaaaaaaaaaaa', 'ghcr.io/someone/ee/api:bbbbbbbbbbbb', 'ee/api:aaaaaaaaaaaa', 'ghcr.io/other/ee/api:aaaaaaaaaaaa'
+        Select-UnusedEnvImages -Images $images -UsedTags 'bbbbbbbbbbbb' -Prefix 'ghcr.io/someone/ee' |
+            Should -Be 'ghcr.io/someone/ee/api:aaaaaaaaaaaa'
+    }
 }

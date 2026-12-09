@@ -10,12 +10,15 @@
     ./deploy/list.ps1
 #>
 [CmdletBinding()]
-param()
+param(
+    # Act on the Hetzner server instead of the local engine (settings: .ee/server.env, docs/server.md).
+    [switch] $Server
+)
 
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv {
+Use-DockerEnv -Server:$Server {
     $envs = @(Get-DeployedEnvs)
     if ($envs.Count -eq 0) {
         Write-Host 'No environments. Deploy one: ./deploy/deploy.ps1'

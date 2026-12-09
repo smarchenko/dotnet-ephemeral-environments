@@ -273,3 +273,9 @@ Describe 'Invoke-EnvDeploy on a server' {
         { InModuleScope $module { Invoke-EnvImagePull -ComposeArgs @('-p', 'ee-x') } } | Should -Throw '*public*'
     }
 }
+
+Describe 'Every deploy script can target the server' {
+    It '<_> has a -Server switch' -ForEach 'deploy', 'destroy', 'list', 'db-update', 'db-reset', 'db-connect', 'backfill', 'prune-images', 'platform' {
+        (Get-Command (Join-Path $script:root "deploy/$_.ps1")).Parameters.Keys | Should -Contain 'Server'
+    }
+}
