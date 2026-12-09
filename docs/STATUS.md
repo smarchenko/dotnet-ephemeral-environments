@@ -15,9 +15,11 @@ A PoC, but as close to a real project as reasonable.
 - **Stage 4b (API contract safety, oasdiff) done** (2026-12-08): PRs #18-#22, demo PR #23 seen red, then green with
   exceptions, closed unmerged; `api-contract` is a required check ([how to use](api-contract.md),
   [spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md)).
-  Follow-ups (`[Required]` on `POST /products`, failure annotation) done on `feature/api-contract-followups`,
-  **awaiting the user's review/commit**.
-- After 4b (the user picks): 5a/5b CI and supply chain, or 6a/6b a server and previews from GitHub.
+  Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
+- **Now: stage 6a** (Hetzner server), [plan](superpowers/plans/2026-12-08-stage-6a-hetzner-server.md), inline on
+  `feature/hetzner-server`. Task 1 done and checked on the real server (`terraform apply` ran, `ssh ee-server` works,
+  Docker is up; billing runs, `terraform destroy` stops it). Task 2 (`tools/infra-check.ps1`, CI job `infra-checks`)
+  awaiting the user's review. Next: Task 3 (platform on the server).
 
 ## Roadmap
 

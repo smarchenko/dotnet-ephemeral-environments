@@ -84,6 +84,17 @@ jobs:
         if: github.event_name != 'pull_request'
         run: echo "Checked on the pull request."
 
+  # Terraform of the server (docs/server.md): format, validity, its tests, tflint, Trivy. No cloud account needed.
+  # Not required yet; it always reports, so it can be made required.
+  infra-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: The Terraform of infra/hetzner
+        shell: pwsh
+        run: ./tools/infra-check.ps1
+
   # Required check too (docs/migrations.md). Always reports: with no new migration the script passes and says so.
   old-version-compat:
     runs-on: ubuntu-latest

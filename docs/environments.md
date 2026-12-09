@@ -532,6 +532,10 @@ contract with the env file is:
 **Change the contract only backward-compatibly** (add, do not rename or remove), or every branch created
 before the change stops deploying until it is rebased.
 
+## Server (Hetzner)
+
+Environments reachable from the internet run on a server created with Terraform: [server.md](server.md).
+
 ## Troubleshooting
 
 **"Failed executing DbCommand ... `__EFMigrationsHistory`" on the first deploy.** Expected: the migration bundle

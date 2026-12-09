@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Or set TF_VAR_<name> environment variables instead.
+# See docs/server.md.
+
+# API token of the SERVERS project (Read & Write).
+hcloud_token = ""
+
+# API token of the DNS project (Read & Write).
+dns_token = ""
+
+# Your domain. Its DNS zone must already exist in the DNS project.
+domain = "example.com"
+
+# Content of the PUBLIC key file, e.g. C:\Users\<you>\.ssh\ee_server.pub (starts with ssh-).
+ssh_public_key = ""
+
+# Only if the defaults are not available:
+# server_type = "cx23"
+# location    = "nbg1"
+# image       = "ubuntu-26.04"
