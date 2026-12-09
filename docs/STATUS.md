@@ -18,8 +18,8 @@ A PoC, but as close to a real project as reasonable.
   Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
 - **Now: stage 6a** (Hetzner server), [plan](superpowers/plans/2026-12-08-stage-6a-hetzner-server.md), inline on
   `feature/hetzner-server`. Task 1 done and checked on the real server (`terraform apply` ran, `ssh ee-server` works,
-  Docker is up; billing runs, `terraform destroy` stops it). The zone is by hand (nameservers at Hetzner). Next: Task 2
-  (infra checks in CI), then Task 3 (platform on the server).
+  Docker is up; billing runs, `terraform destroy` stops it). Task 2 (`tools/infra-check.ps1`, CI job `infra-checks`)
+  awaiting the user's review. Next: Task 3 (platform on the server).
 
 ## Roadmap
 

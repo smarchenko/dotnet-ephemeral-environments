@@ -586,7 +586,8 @@ gh pr create --base master            # or the "Compare & pull request" button o
 `.github/workflows/ci.yml` runs on every pull request and on every push to `master`. Job `migration-safety` checks the
 branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)); job
-`api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)). Job `build-test` on
+`api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)); job `infra-checks` checks the
+Terraform of the server ([how](#infrastructure-checks)). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
 matches the code, and `dotnet test` (Testcontainers starts PostgreSQL on
 the runner). Nothing is deployed. Run the same locally:
@@ -605,6 +606,17 @@ Rulesets -> New branch ruleset**; enforcement **Active**; target **Include defau
 request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat` and `api-contract`, and tick **Require branches to be up to date
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
+
+### Infrastructure checks
+
+`./tools/infra-check.ps1` checks `infra/hetzner/` ([server.md](server.md)) without any Hetzner account: `terraform fmt
+-check`, `init` + `validate`, `terraform test` (mock providers), tflint and a Trivy scan for misconfigurations. Each
+tool is a Docker image pinned by digest (the script says how to update them), run on a throwaway copy of the folder:
+your `.terraform`, state and `terraform.tfvars` are not read. Needs Docker and network; stops at the first failure
+(on GitHub with an error annotation). Job `infra-checks` runs the same script on every pull request; it is not a
+required check, add it in the ruleset when you want it to be.
+Trivy has no rules for Hetzner, so it finds little in this Terraform today; it is here for Dockerfiles and
+Kubernetes manifests that may join `infra/`.
 
 ## Code quality
 
