@@ -18,8 +18,9 @@ A PoC, but as close to a real project as reasonable.
   Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
 - **Now: stage 6a** (Hetzner server), [plan](superpowers/plans/2026-12-08-stage-6a-hetzner-server.md), inline on
   `feature/server-deploy`. Tasks 1-3 merged (#25, #26): the server runs the platform (production certificate,
-  password, only 22/80/443 open). Task 4 (`deploy.ps1 -Server`: build, push to ghcr.io, server pulls) written and
-  tested locally; next: the user commits, logs in to ghcr.io and deploys `-Server -Env demo` (server.md step 9).
+  password, only 22/80/443 open). Task 4 (`deploy.ps1 -Server`: build, push to ghcr.io, server pulls) done and checked for real
+  (`https://demo.preview.<domain>`, widget, Swagger over https); awaiting review. Next: Task 5 (`-Server` for
+  destroy/list/db-*/backfill/prune, Bruno basic auth, final docs, acceptance run).
 
 ## Roadmap
 

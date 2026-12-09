@@ -895,11 +895,13 @@ function Invoke-EnvDeploy {
         Write-Host "==> Images $(Get-ImageRef -Image '{api,web,migrator}' -Tag $tag) exist, skipping build" -ForegroundColor Cyan
     }
     elseif ($server) {
+        # No provenance/SBOM attestations: ghcr answered 403 on the attestation manifest of a new package, and the server
+        # does not use them (supply-chain work is stage 5b).
         Invoke-LocalEngine {
             foreach ($image in $script:EnvImages.Keys) {
                 $dockerfile = Join-Path $codeRoot $script:EnvImages[$image]
                 $ref = Get-ImageRef -Image $image -Tag $tag
-                Invoke-Native "Build $ref" { docker build --platform linux/amd64 -f $dockerfile -t $ref $codeRoot }
+                Invoke-Native "Build $ref" { docker build --platform linux/amd64 --provenance=false --sbom=false -f $dockerfile -t $ref $codeRoot }
                 Invoke-Native "Push $ref" { docker push $ref }
             }
         }

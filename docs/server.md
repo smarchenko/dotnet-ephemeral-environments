@@ -205,7 +205,9 @@ It builds `api`, `web`, `migrator` for linux/amd64, pushes them, the server pull
 migrates, seeds, starts the env and checks it through the public address. Open `https://demo.preview.<domain>`: the
 browser asks for the password once (user `qa`), and the widget works (it calls the API as `/_api` of the same address).
 
-**The first time the pull fails** ("must be public"): GitHub creates the packages private. Make `ee/api`, `ee/web`,
+If a push answers `403` on an attestation manifest: the script already builds without provenance/SBOM for that reason.
+
+**If the pull fails** ("must be public"): GitHub creates the packages private. Make `ee/api`, `ee/web`,
 `ee/migrator` public (GitHub > your profile > Packages > the package > Package settings > Change visibility) and run
 the same command again: the images are already in the registry, nothing is built twice.
 
