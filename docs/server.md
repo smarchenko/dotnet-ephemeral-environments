@@ -10,10 +10,10 @@ One long-lived server that runs environments, reachable from the internet (stage
 ```
 Porkbun (registrar): <domain> --nameservers--> Hetzner DNS
 
-Hetzner project "ee-dns"            Hetzner project "ee-servers"
+Hetzner project "smarlab-dns"       Hetzner project "ee-servers"
   DNS zone <domain>  (by hand)        server ee-preview (Ubuntu + Docker)
-  *.preview.<domain> --------------->   firewall: only 22, 80, 443
-                                        SSH key
+  *.preview.<domain> ---------------> firewall: only 22, 80, 443
+                                      SSH key
 ```
 
 Two projects, because a Hetzner API token works for its whole project: the server later needs a token to get
@@ -35,7 +35,7 @@ the console. DNS zones are free.
 
 1. Register at <https://accounts.hetzner.com/signUp>, add a payment method. A new account may be asked to verify
    the identity; this can take a while.
-2. Open <https://console.hetzner.com>. Create two projects: **New project** → `ee-servers`, then `ee-dns`.
+2. Open <https://console.hetzner.com>. Create two projects: **New project** → `ee-servers`, then `smarlab-dns`.
 3. In **each** project: **Security** (left menu) → **API tokens** → **Generate API token**, permission
    **Read & Write**. The token is shown **once**: keep both in a password manager, and do not mix them up.
 
@@ -43,7 +43,7 @@ Turn on two-factor authentication for the account.
 
 ## 2. The DNS zone and the nameservers (once per domain)
 
-1. Console → project `ee-dns` → **DNS** → add a zone named `<domain>`, type **primary**. If it offers to import
+1. Console → project `smarlab-dns` → **DNS** → add a zone named `<domain>`, type **primary**. If it offers to import
    existing records, start empty (the registrar's parking records are not needed).
 2. The zone shows its Hetzner nameservers.
 3. At <https://porkbun.com>: **Domain Management** → your domain → **Details** → **Authoritative Nameservers** (edit):
@@ -80,7 +80,7 @@ Get-Content "$HOME\.ssh\ee_server.pub"      # copy this whole line
 notepad terraform.tfvars
 ```
 
-Fill in `hcloud_token` (project `ee-servers`), `dns_token` (project `ee-dns`), `domain`, `ssh_public_key`.
+Fill in `hcloud_token` (project `ee-servers`), `dns_token` (project `smarlab-dns`), `domain`, `ssh_public_key`.
 `terraform.tfvars` is git-ignored; it holds your tokens in plain text.
 
 ## 5. Create
