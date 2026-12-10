@@ -1,0 +1,72 @@
+# Tests of the selection of envs by branch (destroy -Branch, list -Branch -Names) and of the SQL error redaction.
+# Run: pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
+
+BeforeAll {
+    Import-Module "$PSScriptRoot/../../deploy/lib/EphemeralEnvs.Deploy.psm1" -Force
+    $script:root = Resolve-Path "$PSScriptRoot/../.."
+    $script:rows = @(
+        [pscustomobject]@{ Env = 'a'; Branch = 'feature/a'; Orphan = $false }
+        [pscustomobject]@{ Env = 'a2'; Branch = 'feature/a'; Orphan = $false }
+        [pscustomobject]@{ Env = 'ab'; Branch = 'feature/a-b'; Orphan = $false }
+        [pscustomobject]@{ Env = 'upper'; Branch = 'Feature/A'; Orphan = $false }
+        [pscustomobject]@{ Env = 'lost'; Branch = '(database only)'; Orphan = $true }
+    )
+}
+
+Describe 'Get-EnvsOfBranch' {
+    It 'returns the envs of exactly that branch' {
+        Get-EnvsOfBranch -Rows $script:rows -Branch 'feature/a' | Should -Be @('a', 'a2')
+    }
+    It 'does not match a longer branch name, another case or an orphan database' {
+        @(Get-EnvsOfBranch -Rows $script:rows -Branch 'feature/a-b') | Should -Be @('ab')
+        @(Get-EnvsOfBranch -Rows $script:rows -Branch '(database only)').Count | Should -Be 0
+    }
+    It 'returns nothing for an unknown branch' {
+        @(Get-EnvsOfBranch -Rows $script:rows -Branch 'nope').Count | Should -Be 0
+    }
+    It 'refuses an empty branch: an empty filter would match every env' -ForEach @('', '  ') {
+        { Get-EnvsOfBranch -Rows $script:rows -Branch $_ } | Should -Throw '*empty*'
+    }
+}
+
+Describe 'Invoke-EnvDestroy -Branch' {
+    BeforeEach {
+        Mock -ModuleName EphemeralEnvs.Deploy Get-DeployedEnvs { $script:rows }
+        Mock -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy { }
+        Mock -ModuleName EphemeralEnvs.Deploy Write-Host { }
+    }
+    It 'destroys each env of the branch, and only those' {
+        Invoke-EnvDestroy -Branch 'feature/a'
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 2
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 1 -ParameterFilter { $Env -eq 'a2' }
+    }
+    It 'is a success when the branch has no env' {
+        { Invoke-EnvDestroy -Branch 'nope' } | Should -Not -Throw
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 0
+    }
+}
+
+Describe 'scripts' {
+    It 'destroy.ps1 takes -Env or -Branch, not both' {
+        $sets = (Get-Command (Join-Path $script:root 'deploy/destroy.ps1')).ParameterSets
+        $sets.Name | Should -Contain 'Branch'
+        $branchSet = $sets | Where-Object Name -eq 'Branch'
+        $branchSet.Parameters.Name | Should -Not -Contain 'Env'
+    }
+    It 'list.ps1 has -Branch and -Names' {
+        $p = (Get-Command (Join-Path $script:root 'deploy/list.ps1')).Parameters.Keys
+        $p | Should -Contain 'Branch'
+        $p | Should -Contain 'Names'
+    }
+}
+
+Describe 'Hide-SqlLiterals' {
+    It 'replaces quoted literals, also ones with doubled quotes' {
+        InModuleScope EphemeralEnvs.Deploy {
+            Hide-SqlLiterals "CREATE ROLE r PASSWORD 'p''w'; x 'y'" | Should -Be "CREATE ROLE r PASSWORD '***'; x '***'"
+        }
+    }
+    It 'leaves text without literals alone' {
+        InModuleScope EphemeralEnvs.Deploy { Hide-SqlLiterals 'ERROR: relation "t" does not exist' | Should -Be 'ERROR: relation "t" does not exist' }
+    }
+}

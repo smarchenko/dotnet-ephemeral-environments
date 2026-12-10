@@ -157,6 +157,8 @@ Describe 'New-BasicAuthUsers' {
         $password = 'p$a#s=s w'
         $line = Invoke-LocalEngine { New-BasicAuthUsers -User 'qa' -Password $password }
         $line | Should -Match '^qa:\$2[aby]\$'
+        # bcrypt cost 12 (htpasswd's default is 5, too cheap against guessing).
+        $line | Should -Match '^qa:\$2[aby]\$12\$'
         $line | Should -Not -Match '\s'
 
         # The hash really belongs to that password (the same image checks it).

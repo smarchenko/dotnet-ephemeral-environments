@@ -16,12 +16,15 @@ A PoC, but as close to a real project as reasonable.
   exceptions, closed unmerged; `api-contract` is a required check ([how to use](api-contract.md),
   [spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md)).
   Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
-- **Now: stage 6a** (Hetzner server), [plan](superpowers/plans/2026-12-08-stage-6a-hetzner-server.md), inline on
-  `feature/server-ops`. Tasks 1-4 merged. Task 5 (`-Server` for destroy/list/db-*/backfill/prune, Bruno Basic auth,
-  docs) done; acceptance on the server passed (Bruno 13/13 over https, destroy leaves only the platform, only
-  22/80/443 open); awaiting review. Then stage 6b.
-  For 6b: a server env deployed elsewhere has no local worktree, so `db-*` need one; max concurrent envs on the 4 GB
-  server; prune old images (server and ghcr.io) on a schedule; attestations (5b) need package permissions.
+- **Stage 6a closed** (2026-12-09): Hetzner server, platform and envs on it, `-Server` scripts; PRs #25-#2x.
+- **Now: stage 6b-1** (preview deploy from GitHub, manual `workflow_dispatch` + destroy on PR close), branch
+  `feature/preview-deploy`. [Spec](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md) written, approved;
+  [plan](superpowers/plans/2026-12-09-stage-6b-preview-deploy.md) (5 tasks), inline. Task 1 (`destroy -Branch`,
+  `list -Branch -Names`, bcrypt cost 12, SQL redaction) done, awaiting review; next Task 2 (CI helper module). 6b-2 (labels, flags from labels) after it. GitHub settings done: approval of
+  workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
+  Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
+  section "Known risks"): separate edge network + entrypoint-level auth + `pg_hba` (platform vs env code), image
+  tags by digest, memory limits and a cap on envs, restricted CI key, required reviewer when a 2nd collaborator appears.
 
 ## Roadmap
 
