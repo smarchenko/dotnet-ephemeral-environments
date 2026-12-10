@@ -106,7 +106,9 @@ function New-PreviewComment {
         [Parameter(Mandatory)] [string] $WebUrl,
         [Parameter(Mandatory)] [string] $ApiUrl,
         [Parameter(Mandatory)] [ValidateSet('passed', 'failed', 'skipped')] [string] $Smoke,
-        [string] $RunUrl
+        [string] $RunUrl,
+        # The -Flags list the env runs with; empty = the defaults of the apps.
+        [AllowEmptyString()] [string] $Flags = ''
     )
     $icon = switch ($Smoke) { 'passed' { 'passed' } 'failed' { 'FAILED' } default { 'skipped' } }
     $lines = @(
@@ -116,6 +118,7 @@ function New-PreviewComment {
         "- Web: $(ConvertTo-CodeSpan $WebUrl)"
         "- API: $(ConvertTo-CodeSpan $ApiUrl) (Swagger: ``/swagger``)"
         "- Branch: $(ConvertTo-CodeSpan $Branch), commit $(ConvertTo-CodeSpan $Commit)"
+        "- Flags: $(if ($Flags) { ConvertTo-CodeSpan $Flags } else { 'defaults' })"
         "- Deployed: $(ConvertTo-CodeSpan $DeployedAt)"
         "- Smoke test (Bruno): **$icon**"
     )

@@ -24,6 +24,10 @@ on:
         description: Env name (empty = named after the branch)
         type: string
         default: ''
+      flags:
+        description: 'Flags to switch ON, comma separated: ProductStats = on in Api and Web, Web:NewBadge = only in Web, Name=false = off. Empty = the defaults of appsettings.json (all off). A push keeps what each env has'
+        type: string
+        default: ''
       force:
         description: Take over an env that runs another branch
         type: boolean
@@ -94,10 +98,11 @@ jobs:
         shell: pwsh
         env:
           ENV_INPUT: ${{ inputs.env }}
+          FLAGS_INPUT: ${{ inputs.flags }}
           EXISTING_ONLY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
           EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
         run: |
-          $params = @{ Branch = $env:BRANCH; Env = "$env:ENV_INPUT" }
+          $params = @{ Branch = $env:BRANCH; Env = "$env:ENV_INPUT"; Flags = "$env:FLAGS_INPUT" }
           if ($env:EXISTING_ONLY -eq 'true') { $params.Existing = $true }
           ./deploy/ci/resolve-targets.ps1 @params
       - name: Log in to ghcr.io
@@ -114,11 +119,15 @@ jobs:
         shell: pwsh
         env:
           TARGETS: ${{ steps.targets.outputs.targets }}
+          FLAGS_MAP: ${{ steps.targets.outputs.flags }}
           FORCE: ${{ inputs.force }}
           EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
         run: |
+          $flagsOf = $env:FLAGS_MAP | ConvertFrom-Json -AsHashtable
           foreach ($name in ($env:TARGETS -split ' ')) {
-              ./deploy/deploy.ps1 -Server -Env $name -Force:($env:FORCE -eq 'true')
+              # An env with no flags gets no -Flags at all: the defaults of the apps.
+              $extra = if ($flagsOf[$name]) { @{ Flags = $flagsOf[$name] } } else { @{} }
+              ./deploy/deploy.ps1 -Server -Env $name -Force:($env:FORCE -eq 'true') @extra
           }
       - name: Smoke test (Bruno)
         id: smoke
@@ -143,13 +152,15 @@ jobs:
         shell: pwsh
         env:
           TARGETS: ${{ steps.targets.outputs.targets }}
+          FLAGS_MAP: ${{ steps.targets.outputs.flags }}
           SMOKE: ${{ steps.smoke.outcome == 'success' && 'passed' || (steps.smoke.outcome == 'failure' && 'failed' || 'skipped') }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $pr = if ($env:PR_NUMBER) { [int] $env:PR_NUMBER } else { 0 }
+          $flagsOf = $env:FLAGS_MAP | ConvertFrom-Json -AsHashtable
           foreach ($name in ($env:TARGETS -split ' ')) {
-              ./deploy/ci/update-comment.ps1 -Env $name -Branch $env:BRANCH -Smoke $env:SMOKE -Pr $pr
+              ./deploy/ci/update-comment.ps1 -Env $name -Branch $env:BRANCH -Smoke $env:SMOKE -Pr $pr -Flags "$($flagsOf[$name])"
           }
 
   destroy:

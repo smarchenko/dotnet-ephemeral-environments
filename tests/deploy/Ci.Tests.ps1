@@ -94,6 +94,11 @@ Describe 'Preview comments' {
         $text | Should -Match 'passed'
         (New-PreviewComment @script:args1 -Smoke failed) | Should -Match 'failed'
     }
+    It 'shows the flags of the env, or says defaults' {
+        $lines = (New-PreviewComment @script:args1 -Smoke passed -Flags 'Api:A=true,Web:A=true') -split "`n"
+        $lines | Should -Contain '- Flags: `Api:A=true,Web:A=true`'
+        (New-PreviewComment @script:args1 -Smoke passed) -split "`n" | Should -Contain '- Flags: defaults'
+    }
     It 'never mentions a password or an authorization value' {
         $text = New-PreviewComment @script:args1 -Smoke passed
         # The text may say that a password is asked; it must never carry one.

@@ -45,6 +45,15 @@ Describe 'preview.yml' {
         Get-Permissions '(?ms)^  destroy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'pull-requests: write')
     }
 
+    It 'takes the flags as an input and hands them to the scripts only through env:' {
+        $script:text | Should -Match '(?ms)workflow_dispatch:.*?
+      flags:\s*
+        description:'
+        $script:text | Should -Match 'FLAGS_INPUT: \$\{\{ inputs\.flags \}\}'
+        $script:text | Should -Match 'FLAGS_MAP: \$\{\{ steps\.targets\.outputs\.flags \}\}'
+        $script:text | Should -Match 'ConvertFrom-Json -AsHashtable'
+    }
+
     It 'uses the Environment preview in every job' {
         $jobs = [regex]::Matches($script:text, '(?m)^  [a-z-]+:\s*$' ).Count
         ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 2

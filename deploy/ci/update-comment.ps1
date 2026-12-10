@@ -13,7 +13,9 @@ param(
     [Parameter(Mandatory)] [string] $Branch,
     [ValidateSet('passed', 'failed', 'skipped')] [string] $Smoke = 'skipped',
     [switch] $Removed,
-    [int] $Pr = 0
+    [int] $Pr = 0,
+    # The -Flags list the env runs with (empty = defaults), shown in the comment.
+    [AllowEmptyString()] [string] $Flags = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +23,7 @@ Import-Module "$PSScriptRoot/../lib/EphemeralEnvs.Ci.psm1" -Force
 
 Assert-SafeRefName -Value $Env -Name 'env'
 Assert-SafeRefName -Value $Branch -Name 'branch'
+Assert-SafeFlags $Flags
 if ($env:GITHUB_REPOSITORY -notmatch '^(?<owner>[A-Za-z0-9._-]+)/[A-Za-z0-9._-]+$') { throw 'GITHUB_REPOSITORY is not owner/name.' }
 $owner = $Matches.owner
 $repo = $env:GITHUB_REPOSITORY
@@ -41,7 +44,7 @@ else {
     $web = "https://$Env.$($env:EE_DOMAIN)"
     $api = "https://$Env-api.$($env:EE_DOMAIN)"
     $body = New-PreviewComment -Env $Env -Branch $Branch -Commit "$(git rev-parse --short=12 HEAD)".Trim() `
-        -DeployedAt ([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) -WebUrl $web -ApiUrl $api -Smoke $Smoke -RunUrl $run
+        -DeployedAt ([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) -WebUrl $web -ApiUrl $api -Smoke $Smoke -RunUrl $run -Flags $Flags
 }
 
 if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ($body + "`n") }
