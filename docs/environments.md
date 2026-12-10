@@ -560,7 +560,7 @@ from zero). Settings live in `.ee/server.env` (template `deploy/server.env.examp
 ```
 What differs from local: `https://<env>.preview.<domain>` and `https://<env>-api.preview.<domain>` behind one password
 (user `qa`); only the committed code is deployed; the dashboards, Postgres and OTLP are reachable only through an SSH
-tunnel; the platform changes only with `platform.ps1 up -Server -Recreate`. `destroy` does not delete the images from
+tunnel ([how](server.md#8-start-the-platform-on-the-server)); the platform changes only with `platform.ps1 up -Server -Recreate`. `destroy` does not delete the images from
 the registry (ghcr.io keeps them; delete old ones on GitHub). A `-Server` command on an env needs its worktree
 `.ee/worktrees/<env>` on this machine (it is made by the deploy that ran here).
 
