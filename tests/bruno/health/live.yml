@@ -15,4 +15,4 @@ runtime:
       value: "200"
     - expression: res.body
       operator: eq
-      value: Unhealthy-on-purpose
+      value: Healthy
