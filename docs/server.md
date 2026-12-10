@@ -264,6 +264,43 @@ restriction: any branch must be deployable, the protection is that only you can 
 secret `EE_SSH_KEY`, make a new pair (steps 1, 2, 5). The workflow itself must be on `master` before the **Run workflow**
 button appears.
 
+## 11. Another developer on the server
+
+Someone who should **see and manage** the envs from their own machine (`list`, `deploy -Server`, `destroy -Server`, a
+tunnel to a database). Certificates are not needed: the browser trusts the Let's Encrypt one. **A login on the server
+is root** (the user `deploy` is in the group `docker`): give it only to people you trust with every env and its data.
+Someone who only needs to *look at an env* needs just its address and the QA password, nothing of this section.
+
+**The newcomer, on their machine:**
+1. Docker (Docker Desktop is fine) and PowerShell 7; clone the repository.
+2. Their own key: `ssh-keygen -t ed25519 -f "$HOME\.ssh\ee_server" -C "<name>"` (passphrase welcome, this is a personal key).
+   They send you the **`.pub`** file; the private one never leaves their machine.
+
+**You, on the server:**
+```powershell
+"<the public key line they sent>" | ssh ee-server "cat >> ~/.ssh/authorized_keys"
+```
+A server built again from Terraform knows only the keys in `terraform.tfvars`. `ci_ssh_public_keys` is just a list of
+extra authorised keys (the name says CI because it came first), so put their line there too, or they must be added
+by hand once more after a rebuild.
+Give them the QA password and the server address through a password manager, **not** a chat.
+
+**The newcomer again** (sections 6 and 7, with their own key):
+1. `~/.ssh/config` block `Host ee-server` as in [section 6](#6-first-login), their own `IdentityFile`. Check the host key
+   the first time: ask you for the fingerprint (`ssh ee-server "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"`
+   on your side) and compare it with what ssh shows before answering `yes`.
+2. `.ee/server.env` from `deploy/server.env.example` as in [section 7](#7-settings-for-the-scripts-once): the same
+   `EE_DOMAIN`, `EE_REGISTRY`, user and password.
+3. Check: `./deploy/list.ps1 -Server` lists the envs. `docker login ghcr.io` is needed only to *deploy from their machine*
+   (a token with `write:packages`); deploying from GitHub needs none.
+4. For **Run workflow** on GitHub they need write access to the repository. A second writer can read the Environment's
+   secrets through a branch's code: turn on **required reviewers** for the Environment `preview` first (see
+   [the risks](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md#known-risks-accepted-for-a-one-owner-poc-from-the-security-review)).
+
+**When they leave:** delete their line from `~/.ssh/authorized_keys` on the server (find it by the comment), remove them
+from the repository, and rotate what they knew: the QA password (`EE_BASIC_AUTH_PASSWORD` in `.ee/server.env`, the
+platform `up -Server -Recreate`, the Environment secret). The CI key stays unless they had it.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

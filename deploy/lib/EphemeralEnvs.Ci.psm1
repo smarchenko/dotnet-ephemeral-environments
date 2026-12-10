@@ -13,14 +13,14 @@ function Assert-SafeRefName {
         [Parameter(Mandatory)] [AllowEmptyString()] [string] $Value,
         [Parameter(Mandatory)] [string] $Name
     )
-    if ($Value.Length -lt 1 -or $Value.Length -gt 200 -or $Value -notmatch '^[A-Za-z0-9._/-]+$' -or $Value.StartsWith('-') -or $Value.Contains('..')) {
+    if ($Value.Length -lt 1 -or $Value.Length -gt 200 -or $Value -notmatch '^[A-Za-z0-9._/-]+\z' -or $Value.StartsWith('-') -or $Value.Contains('..')) {
         throw "$Name '$Value' is not allowed (1-200 characters of letters, digits, . _ / -; no leading '-', no '..')."
     }
 }
 
 function Assert-SafeAddress([string] $Address) {
-    $ipv4 = '^(\d{1,3}\.){3}\d{1,3}$'
-    $hostName = '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'
+    $ipv4 = '^(\d{1,3}\.){3}\d{1,3}\z'
+    $hostName = '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?\z'
     if ($Address -notmatch $ipv4 -and $Address -notmatch $hostName) { throw "Server address '$Address' is not an IPv4 address or a host name." }
 }
 

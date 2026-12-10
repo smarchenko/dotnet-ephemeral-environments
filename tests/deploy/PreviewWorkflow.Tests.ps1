@@ -35,10 +35,14 @@ Describe 'preview.yml' {
         $script:text | Should -Not -Match '(?m)\b(opened|reopened|labeled)\b'
     }
 
-    It 'asks for exactly contents: read, packages: write, pull-requests: write' {
-        $block = [regex]::Match($script:text, '(?m)^permissions:[ ]*\r?\n((?:[ ]+\S[^\r\n]*\r?\n)+)').Groups[1].Value
-        $keys = @($block -split "`n" | Where-Object { $_ -match '^\s+([a-z-]+):\s*(\S+)' } | ForEach-Object { "$($Matches[1]): $($Matches[2])" } | Sort-Object)
-        $keys | Should -Be @('contents: read', 'packages: write', 'pull-requests: write')
+    It 'gives every job only the permissions it needs: contents: read by default, packages: write only to deploy' {
+        function Get-Permissions([string] $pattern) {
+            $block = [regex]::Match($script:text, $pattern).Groups[1].Value
+            @($block -split "`n" | Where-Object { $_ -match '^\s+([a-z-]+):\s*(\S+)' } | ForEach-Object { "$($Matches[1]): $($Matches[2])" } | Sort-Object)
+        }
+        Get-Permissions '(?m)^permissions:[ ]*\r?\n((?:[ ]+\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read')
+        Get-Permissions '(?ms)^  deploy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'packages: write', 'pull-requests: write')
+        Get-Permissions '(?ms)^  destroy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'pull-requests: write')
     }
 
     It 'uses the Environment preview in every job' {

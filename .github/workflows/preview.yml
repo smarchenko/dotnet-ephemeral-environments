@@ -31,10 +31,9 @@ on:
   pull_request:
     types: [synchronize, closed]
 
+# Each job asks for what it needs (below); the default is the least.
 permissions:
   contents: read
-  packages: write
-  pull-requests: write
 
 jobs:
   deploy:
@@ -44,6 +43,10 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: write
     environment: preview
     concurrency:
       group: preview-${{ inputs.env || github.event.pull_request.head.ref || github.ref_name }}
@@ -156,6 +159,9 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
     environment: preview
     concurrency:
       group: preview-${{ inputs.env || github.event.pull_request.head.ref || github.ref_name }}
@@ -204,13 +210,17 @@ jobs:
         env:
           TARGETS: ${{ steps.targets.outputs.targets }}
           EVENT: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
           EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
         run: |
           if ($env:EVENT -eq 'pull_request') {
               ./deploy/destroy.ps1 -Server -Branch $env:BRANCH
           }
           else {
-              foreach ($name in ($env:TARGETS -split ' ')) { ./deploy/destroy.ps1 -Server -Env $name }
+              # An env of another branch needs the input `force`, as for deploy.
+              foreach ($name in ($env:TARGETS -split ' ')) {
+                  ./deploy/destroy.ps1 -Server -Env $name -AsBranch $env:BRANCH -Force:($env:FORCE -eq 'true')
+              }
           }
       - name: Edit the pull request comment
         if: steps.destroy.outcome == 'success'

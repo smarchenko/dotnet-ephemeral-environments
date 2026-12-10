@@ -583,7 +583,7 @@ One-time setup (key, Environment `preview`, package access): [server.md](server.
 | **Close or merge the PR** | Removes every env of the head branch with the scripts of the **base** branch tip; the comment becomes "Preview removed" |
 
 A failed smoke test turns the job red but **the env stays** (to look at); the comment says `failed`. The input `force`
-allows an env owned by another branch. A pull request from a fork is ignored. Logs hold no IP, password or key (checked
+allows an env owned by another branch (deploy over it, or destroy it). A pull request from a fork is ignored. Logs hold no IP, password or key (checked
 on the acceptance run; the derived Authorization header is masked). Several runs for one env wait in a queue, none is
 cancelled. Locally, `db-*` on an env that CI deployed need its worktree on this machine: deploy it here once, or use
 `-Server` only for `list`/`destroy`.

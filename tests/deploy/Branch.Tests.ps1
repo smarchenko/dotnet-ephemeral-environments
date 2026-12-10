@@ -46,6 +46,41 @@ Describe 'Invoke-EnvDestroy -Branch' {
     }
 }
 
+Describe 'Get-DeployedEnvs' {
+    It 'fails when the engine cannot answer: "no envs" must not be read from a broken docker ps' {
+        Mock -ModuleName EphemeralEnvs.Deploy docker { $global:LASTEXITCODE = 1 }
+        { Get-DeployedEnvs } | Should -Throw '*docker ps*'
+    }
+}
+
+Describe 'Invoke-EnvDestroy -Env -AsBranch' {
+    BeforeEach {
+        Mock -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy { }
+        Mock -ModuleName EphemeralEnvs.Deploy Write-Host { }
+        Mock -ModuleName EphemeralEnvs.Deploy Get-EnvContainers {
+            @([pscustomobject]@{ Service = 'api'; Labels = @{ 'ee.branch' = 'feature/foo' } })
+        }
+    }
+    It 'refuses an env that belongs to another branch' {
+        { Invoke-EnvDestroy -Env 'foo' -AsBranch 'bugfix/foo' } | Should -Throw "*feature/foo*-Force*"
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 0
+    }
+    It 'destroys it with -Force, or when the branch is the owner' {
+        Invoke-EnvDestroy -Env 'foo' -AsBranch 'bugfix/foo' -Force
+        Invoke-EnvDestroy -Env 'foo' -AsBranch 'feature/foo'
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 2
+    }
+    It 'does not check anything without -AsBranch (the local use)' {
+        Invoke-EnvDestroy -Env 'foo'
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 1
+    }
+    It 'destroys an env with no containers left (half-deployed): nobody owns it' {
+        Mock -ModuleName EphemeralEnvs.Deploy Get-EnvContainers { @() }
+        { Invoke-EnvDestroy -Env 'foo' -AsBranch 'bugfix/foo' } | Should -Not -Throw
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 1
+    }
+}
+
 Describe 'scripts' {
     It 'destroy.ps1 takes -Env or -Branch, not both' {
         $sets = (Get-Command (Join-Path $script:root 'deploy/destroy.ps1')).ParameterSets
