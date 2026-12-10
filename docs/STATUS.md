@@ -17,13 +17,12 @@ A PoC, but as close to a real project as reasonable.
   [spec](superpowers/specs/2026-12-07-stage-4b-api-contract-safety-design.md)).
   Follow-ups merged (#24): `[Required]` on `POST /products`, failure annotation. Stage 4b closed.
 - **Stage 6a closed** (2026-12-09): Hetzner server, platform and envs on it, `-Server` scripts; PRs #25-#2x.
-- **Now: stage 6b-1** (preview deploy from GitHub, manual `workflow_dispatch` + destroy on PR close), branch
-  `feature/preview-deploy`. [Spec](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md) written, approved;
-  [plan](superpowers/plans/2026-12-09-stage-6b-preview-deploy.md) (5 tasks), inline. Tasks 1 (`destroy -Branch`,
-  `list -Branch -Names`, bcrypt cost 12, SQL redaction) merged-ready and 2 (CI helper module `deploy/lib/EphemeralEnvs.Ci.psm1`,
-  `deploy/ci/*`) merged; Task 3 (`preview.yml`, actionlint, invariant tests) merged; Task 4 (CI key variable
-  in Terraform, `user_data` ignored on the running server, setup guide `docs/server.md` section 10) done, awaiting review;
-  next Task 5 (the user's setup and the acceptance run). 6b-2 (labels, flags from labels) after it. GitHub settings done: approval of
+- **Stage 6b-1 done** (2026-12-10, PR #32 acceptance run on the real server): manual deploy/destroy, push updates, close
+  destroys, one PR comment, red smoke keeps the env, no IP/password/key in logs. [Spec](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md),
+  [plan](superpowers/plans/2026-12-09-stage-6b-preview-deploy.md); how to use: [environments.md](environments.md#preview-from-github).
+  Fixes found by the run: destroy checked out `base.sha` (now the base branch), `Test-DockerImage` leaked `$LASTEXITCODE`.
+  **Next: 6b-2** (label `preview`, flags from labels, deploy on open for labelled PRs); needs a brainstorm first.
+  Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
   section "Known risks"): separate edge network + entrypoint-level auth + `pg_hba` (platform vs env code), image
@@ -45,7 +44,7 @@ A PoC, but as close to a real project as reasonable.
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |
-| FF2 | (opt.) Runtime flags (OpenFeature) | |
+| FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
 | 7 | Nightly cleanup | |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
 | O2 | Grafana (`otel-lgtm`) on the server | |
