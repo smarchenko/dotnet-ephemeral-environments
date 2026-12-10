@@ -188,6 +188,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - The CI key is separate from the user's (2026-12-10): no passphrase, `authorized_keys` of `deploy` by hand on the running
   server, `ci_ssh_public_keys` for a rebuilt one; `user_data` is ignored so a new key never replaces the server.
 
+- Preview flags, no labels (2026-12-10): a PR label would only move the button to another place and would let anyone
+  with triage rights run code with the secrets, so previews are started from Run workflow. Flags are a form field
+  (`flags`) and a push keeps each env's flags from its label `ee.flags` (nothing new is stored). What runs is shown by
+  the read-only action `list` (a table in the run summary), not by a web page with Docker access.
+
 ## Open topics
 
 - QA access to previews (auth), cost and limits, a shared staging env: decide at the stage that needs them.

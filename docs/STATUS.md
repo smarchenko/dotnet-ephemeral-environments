@@ -25,7 +25,7 @@ A PoC, but as close to a real project as reasonable.
   a push keeps each env's flags, a `list` action with a table in the run summary). [Spec](superpowers/specs/2026-12-10-stage-6b2-preview-flags-design.md),
   [plan](superpowers/plans/2026-12-10-stage-6b2-preview-flags.md) (4 tasks), inline, branch `feature/preview-flags`. Tasks 1-2
   (flags in the CI module, `list -Json`, the `flags` input, kept on push, in the comment) merged; Task 3 (action `list`, `New-EnvTable`,
-  `summarize-envs.ps1`) done, awaiting review; next Task 4 (docs and the acceptance run).
+  `summarize-envs.ps1`) merged; Task 4: docs written, the user's acceptance run on GitHub is next (see the plan).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
