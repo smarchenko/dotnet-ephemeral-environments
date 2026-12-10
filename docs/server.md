@@ -219,9 +219,9 @@ removes it. It needs a key, the server's address and the password as **secrets o
 Do every step yourself; **never paste a key, password or token into a chat** (the commands below ask for values
 themselves, hidden). `<owner>/<repo>` is your repository, `<address>` the server's IP.
 
-**1. A key only for CI** (separate from yours, so you can revoke it alone; it equals root on the server, treat it so):
+**1. A key only for CI** (separate from yours, so you can revoke it alone; it equals root on the server, treat it so). It has **no passphrase**: the runner cannot type one. Write `-N ""` exactly (with `'""'` PowerShell makes the two quote characters the passphrase; check: `ssh-keygen -y -P "" -f $HOME\.ssh\ee_ci` prints the public key):
 ```powershell
-ssh-keygen -t ed25519 -f "$HOME\.ssh\ee_ci" -C ee-ci -N '""'
+ssh-keygen -t ed25519 -f "$HOME\.ssh\ee_ci" -C ee-ci -N ""
 ```
 
 **2. Let the server accept it** (the public half only):
@@ -233,12 +233,14 @@ Then keep a rebuilt server in step: put the same public line in `terraform.tfvar
 `ci_ssh_public_keys = ["ssh-ed25519 AAAA... ee-ci"]` and run `terraform plan`: it must say **No changes** (a new key
 never replaces the running server; `user_data` is ignored on purpose).
 
-**3. The server's host key** (so the runner does not trust the first connection blindly). Compare two fingerprints:
+**3. The server's host key** (so the runner does not trust the first connection blindly). Take it from the server over the
+connection you already trust, and compare it with what your laptop recorded the first time:
 ```powershell
-ssh-keyscan -t ed25519 <address> 2>$null | ssh-keygen -lf -
+ssh ee-server "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"
 ssh-keygen -l -F <address>
 ```
-The `SHA256:...` parts must be identical. If the second prints nothing, connect once with `ssh ee-server` and retry.
+The `SHA256:...` of the first line must equal the `ED25519` line of the second. (`ssh-keyscan` from Windows fails with
+`unsupported KEX method`, and `ssh-keygen -lf -` does not read a pipe there: that is why the key comes from the server.)
 
 **4. Let the workflow push the images.** The packages were made with your personal token, so `GITHUB_TOKEN` may not
 write to them yet. For each of `ee/api`, `ee/web`, `ee/migrator`: GitHub > your profile > Packages > the package >
@@ -252,7 +254,7 @@ gh secret set EE_SERVER_ADDRESS --env preview --repo <owner>/<repo>            #
 gh secret set EE_BASIC_AUTH_PASSWORD --env preview --repo <owner>/<repo>       # asks: the same password as in .ee/server.env
 gh variable set EE_DOMAIN --env preview --repo <owner>/<repo> --body "preview.<your domain>"
 gh variable set EE_BASIC_AUTH_USER --env preview --repo <owner>/<repo> --body qa
-ssh-keyscan -t ed25519 <address> 2>$null | ForEach-Object { ($_ -split ' ', 2)[1] } | gh variable set EE_SERVER_HOSTKEY --env preview --repo <owner>/<repo>
+ssh ee-server "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub" | gh variable set EE_SERVER_HOSTKEY --env preview --repo <owner>/<repo>
 ```
 Check (names only, values stay hidden): `gh secret list --env preview --repo <owner>/<repo>` shows the three secrets,
 `gh variable list --env preview --repo <owner>/<repo>` the three variables. Do **not** add required reviewers or a branch
