@@ -44,7 +44,7 @@ A PoC, but as close to a real project as reasonable.
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |
-| FF2 | (opt.) Runtime flags (OpenFeature) | |
+| FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
 | 7 | Nightly cleanup | |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
 | O2 | Grafana (`otel-lgtm`) on the server | |
