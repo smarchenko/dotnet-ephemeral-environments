@@ -95,6 +95,25 @@ function ConvertTo-CodeSpan([AllowEmptyString()] [string] $Value) {
     '`' + (($Value -replace '[`\r\n]', '').Trim()) + '`'
 }
 
+function New-EnvTable {
+    <#
+    .SYNOPSIS
+        Markdown table of the envs (rows of `list.ps1 -Json`) for the summary of a run. Values come from labels on the
+        server, so each goes through a code span and a pipe cannot add a column. Web is a link only for our own https address.
+    #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Rows)
+    if ($Rows.Count -eq 0) { return 'No environments.' }
+    $cell = { param([string] $Value) (ConvertTo-CodeSpan $Value) -replace '\|', '\|' }
+    $lines = @('| Env | Branch | Flags | Commit | Deployed | Web |', '| --- | --- | --- | --- | --- | --- |')
+    foreach ($row in $Rows) {
+        $flags = if ($row.Flags) { & $cell "$($row.Flags)" } else { 'defaults' }
+        $web = if ("$($row.Url)" -match '^https://[A-Za-z0-9.-]+$') { "$($row.Url)" } else { & $cell "$($row.Url)" }
+        $lines += "| $(& $cell "$($row.Env)") | $(& $cell "$($row.Branch)") | $flags | $(& $cell "$($row.Commit)") | $(& $cell "$($row.DeployedAt)") | $web |"
+    }
+    $lines -join "`n"
+}
+
 function New-PreviewComment {
     <# .SYNOPSIS Text of the one comment a preview env gets on its pull request (edited on every deploy). #>
     [OutputType([string])]
@@ -147,5 +166,5 @@ function Select-PreviewComment {
         Select-Object -First 1
 }
 
-Export-ModuleMember -Function Assert-SafeRefName, Assert-SafeFlags, ConvertTo-FlagsList, ConvertFrom-EnvListJson, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
+Export-ModuleMember -Function Assert-SafeRefName, New-EnvTable, Assert-SafeFlags, ConvertTo-FlagsList, ConvertFrom-EnvListJson, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
 New-PreviewRemovedComment, Select-PreviewComment

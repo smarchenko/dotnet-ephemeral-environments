@@ -44,6 +44,39 @@ Describe 'ConvertFrom-EnvListJson' {
     It 'gives nothing for an empty list' { @(ConvertFrom-EnvListJson '[]').Count | Should -Be 0 }
 }
 
+Describe 'New-EnvTable' {
+    BeforeAll {
+        $script:rows = @(
+            [pscustomobject]@{ Env = 'flag-on'; Branch = 'feature/x'; Commit = 'abcdef123456'; DeployedAt = '2026-12-10T08:00:00Z'; Flags = 'Api:A=true;Web:A=true'; Url = 'https://flag-on.preview.example.test' }
+            [pscustomobject]@{ Env = 'flag-off'; Branch = 'feature/x'; Commit = 'abcdef123456'; DeployedAt = '2026-12-10T08:05:00Z'; Flags = ''; Url = 'https://flag-off.preview.example.test' }
+        )
+    }
+    It 'has a header, a separator and one line per env' {
+        $lines = (New-EnvTable $script:rows) -split "`n"
+        $lines.Count | Should -Be 4
+        $lines[0] | Should -Be '| Env | Branch | Flags | Commit | Deployed | Web |'
+        $lines[1] | Should -Match '^\|(\s*---\s*\|){6}$'
+    }
+    It 'shows the flags of each env and says defaults for none' {
+        $text = New-EnvTable $script:rows
+        $text | Should -Match 'Api:A=true;Web:A=true'
+        $text | Should -Match 'flag-off.*defaults'
+    }
+    It 'links the Web address' {
+        New-EnvTable $script:rows | Should -Match 'https://flag-on\.preview\.example\.test'
+    }
+    It 'keeps six columns when a value has a pipe, a backtick or a newline' {
+        $hostile = @($script:rows[0].PSObject.Copy())
+        $hostile[0].Branch = "a|b`c`nd"
+        $hostile[0].Flags = 'x|y'
+        $line = ((New-EnvTable $hostile) -split "`n")[2]
+        @($line -split '(?<!\\)\|').Count | Should -Be 8
+    }
+    It 'says so when there is no env' {
+        New-EnvTable @() | Should -Be 'No environments.'
+    }
+}
+
 Describe 'New-SshConfig' {
     It 'writes the block the workflow needs' {
         $text = New-SshConfig -Address '203.0.113.7' -KeyPath '/home/runner/.ssh/ee_ci'

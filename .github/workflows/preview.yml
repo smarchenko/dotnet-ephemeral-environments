@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: What to do with the branch you picked in "Use workflow from"
+        description: 'What to do with the branch you picked in "Use workflow from" (list: show every env on the server, changes nothing)'
         type: choice
-        options: [deploy, destroy]
+        options: [deploy, destroy, list]
         default: deploy
       env:
         description: Env name (empty = named after the branch)
@@ -245,3 +245,37 @@ jobs:
           foreach ($name in ($env:TARGETS -split ' ')) {
               ./deploy/ci/update-comment.ps1 -Env $name -Branch $env:BRANCH -Removed -Pr $pr
           }
+
+  # Read-only: a table of the envs on the server in the summary of the run.
+  list:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'list'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment: preview
+    env:
+      OWNER: ${{ github.repository_owner }}
+      EE_SERVER_HOST: ee-server
+      EE_DOMAIN: ${{ vars.EE_DOMAIN }}
+      EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Name the registry
+        shell: pwsh
+        run: |
+          "EE_REGISTRY=ghcr.io/$($env:OWNER.ToLowerInvariant())/ee" | Add-Content -LiteralPath $env:GITHUB_ENV
+      - name: Prepare ssh to the server
+        shell: pwsh
+        env:
+          EE_SSH_KEY: ${{ secrets.EE_SSH_KEY }}
+          EE_SERVER_ADDRESS: ${{ secrets.EE_SERVER_ADDRESS }}
+          EE_SERVER_HOSTKEY: ${{ vars.EE_SERVER_HOSTKEY }}
+        run: ./deploy/ci/write-ssh-config.ps1
+      - name: List the envs
+        shell: pwsh
+        env:
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: ./deploy/ci/summarize-envs.ps1

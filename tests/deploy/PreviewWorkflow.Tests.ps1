@@ -35,6 +35,12 @@ Describe 'preview.yml' {
         $script:text | Should -Not -Match '(?m)\b(opened|reopened|labeled)\b'
     }
 
+    It 'offers the list action, and its job can read the repository and nothing else' {
+        $script:text | Should -Match 'options: \[deploy, destroy, list\]'
+        $script:text | Should -Match '(?m)^  list:\s*$'
+        $script:text | Should -Match "inputs\.action == 'list'"
+    }
+
     It 'gives every job only the permissions it needs: contents: read by default, packages: write only to deploy' {
         function Get-Permissions([string] $pattern) {
             $block = [regex]::Match($script:text, $pattern).Groups[1].Value
@@ -43,6 +49,7 @@ Describe 'preview.yml' {
         Get-Permissions '(?m)^permissions:[ ]*\r?\n((?:[ ]+\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read')
         Get-Permissions '(?ms)^  deploy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'packages: write', 'pull-requests: write')
         Get-Permissions '(?ms)^  destroy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'pull-requests: write')
+        Get-Permissions '(?ms)^  list:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read')
     }
 
     It 'takes the flags as an input and hands them to the scripts only through env:' {
@@ -56,7 +63,7 @@ Describe 'preview.yml' {
 
     It 'uses the Environment preview in every job' {
         $jobs = [regex]::Matches($script:text, '(?m)^  [a-z-]+:\s*$' ).Count
-        ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 2
+        ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 3
     }
 
     It 'guards every pull_request job against forks' {
@@ -66,7 +73,7 @@ Describe 'preview.yml' {
 
     It 'never lets a deploy be cancelled halfway and bounds every job in time' {
         ([regex]::Matches($script:text, 'cancel-in-progress: false')).Count | Should -BeGreaterOrEqual 2
-        ([regex]::Matches($script:text, 'timeout-minutes:')).Count | Should -BeGreaterOrEqual 2
+        ([regex]::Matches($script:text, 'timeout-minutes:')).Count | Should -BeGreaterOrEqual 3
     }
 
     It 'checks out without persisting the token, every time' {
@@ -157,7 +164,7 @@ Describe 'deploy/ci/resolve-targets.ps1' {
 }
 
 Describe 'the other CI scripts' {
-    It '<_> exists and parses' -ForEach 'update-comment.ps1' {
+    It '<_> exists and parses' -ForEach 'update-comment.ps1', 'summarize-envs.ps1' {
         $path = Join-Path $script:root "deploy/ci/$_"
         $path | Should -Exist
         $errors = $null
