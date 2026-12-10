@@ -21,7 +21,9 @@ A PoC, but as close to a real project as reasonable.
   destroys, one PR comment, red smoke keeps the env, no IP/password/key in logs. [Spec](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md),
   [plan](superpowers/plans/2026-12-09-stage-6b-preview-deploy.md); how to use: [environments.md](environments.md#preview-from-github).
   Fixes found by the run: destroy checked out `base.sha` (now the base branch), `Test-DockerImage` leaked `$LASTEXITCODE`.
-  **Next: 6b-2** (label `preview`, flags from labels, deploy on open for labelled PRs); needs a brainstorm first.
+  **Now: 6b-2** (decided 2026-12-10: no labels; a `flags` input on Run workflow, several envs per branch with their own flags,
+  a push keeps each env's flags, a `list` action with a table in the run summary). [Spec](superpowers/specs/2026-12-10-stage-6b2-preview-flags-design.md),
+  [plan](superpowers/plans/2026-12-10-stage-6b2-preview-flags.md) (4 tasks), inline; awaiting the user's go and a branch.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
