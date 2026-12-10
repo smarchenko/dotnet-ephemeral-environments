@@ -62,6 +62,11 @@ Describe 'preview.yml' {
         ([regex]::Matches($script:text, 'persist-credentials: false')).Count | Should -Be $checkouts
     }
 
+    It 'destroys with the scripts of the base branch tip, not of the closed branch and not of a stale base.sha' {
+        $script:text | Should -Match 'ref: \$\{\{ github\.event\.pull_request\.base\.ref \|\| github\.sha \}\}'
+        $script:text | Should -Not -Match 'pull_request\.base\.sha'
+    }
+
     It 'has no ${{ }} inside any run block: values reach the shell only through env:' {
         $bad = @(Get-RunLines | Where-Object { $_ -match '\$\{\{' })
         $bad | Should -BeNullOrEmpty -Because ($bad -join ' | ')
