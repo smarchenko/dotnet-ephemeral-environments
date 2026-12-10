@@ -15,6 +15,35 @@ Describe 'Assert-SafeRefName' {
     }
 }
 
+Describe 'Assert-SafeFlags' {
+    It 'accepts <_>' -ForEach @('', 'ProductStats', 'Web:NewBadge', 'Api:ProductStats=false,Web:NewBadge') {
+        { Assert-SafeFlags $_ } | Should -Not -Throw
+    }
+    It 'rejects <_>' -ForEach @('a;b', 'a b', '$(x)', 'a|b', 'a`b', "ok`n", ('a' * 201)) {
+        { Assert-SafeFlags $_ } | Should -Throw '*not allowed*'
+    }
+}
+
+Describe 'ConvertTo-FlagsList' {
+    It 'turns the label of the server into the list deploy.ps1 takes' {
+        ConvertTo-FlagsList 'Api:A=true;Web:B=false' | Should -Be 'Api:A=true,Web:B=false'
+    }
+    It 'keeps an empty label empty' { ConvertTo-FlagsList '' | Should -Be '' }
+    It 'refuses a label that is not flags' { { ConvertTo-FlagsList 'a;b b' } | Should -Throw }
+}
+
+Describe 'ConvertFrom-EnvListJson' {
+    It 'gives each env and its flags as a list' {
+        $json = '[{"Env":"a","Branch":"feature/a","Flags":"Api:A=true;Web:A=true"},{"Env":"b","Branch":"feature/a","Flags":""}]'
+        $rows = @(ConvertFrom-EnvListJson $json)
+        $rows.Count | Should -Be 2
+        $rows[0].Env | Should -Be 'a'
+        $rows[0].Flags | Should -Be 'Api:A=true,Web:A=true'
+        $rows[1].Flags | Should -Be ''
+    }
+    It 'gives nothing for an empty list' { @(ConvertFrom-EnvListJson '[]').Count | Should -Be 0 }
+}
+
 Describe 'New-SshConfig' {
     It 'writes the block the workflow needs' {
         $text = New-SshConfig -Address '203.0.113.7' -KeyPath '/home/runner/.ssh/ee_ci'

@@ -18,6 +18,35 @@ function Assert-SafeRefName {
     }
 }
 
+function Assert-SafeFlags {
+    <#
+    .SYNOPSIS
+        Throws unless the flags (the -Flags list of deploy.ps1: Name, Name=false, Api:Name, Web:Name=true, comma
+        separated) are plain: empty, or up to 200 characters of letters, digits and _ : , = . -. They come from outside.
+    #>
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Value)
+    if ($Value -ne '' -and $Value -notmatch '^[A-Za-z0-9_:,=.-]{1,200}\z') {
+        throw "Flags '$Value' are not allowed (up to 200 characters of letters, digits and _ : , = . -)."
+    }
+}
+
+function ConvertTo-FlagsList {
+    <# .SYNOPSIS The label ee.flags of an env (Api:A=true;Web:B=false) as the list deploy.ps1 -Flags takes (Api:A=true,Web:B=false). #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Label)
+    $list = $Label -replace ';', ','
+    Assert-SafeFlags $list
+    $list
+}
+
+function ConvertFrom-EnvListJson {
+    <# .SYNOPSIS The envs of `list.ps1 -Json` as objects with Env and Flags (already as a -Flags list). #>
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Json)
+    foreach ($row in @($Json | ConvertFrom-Json)) {
+        [pscustomobject]@{ Env = "$($row.Env)"; Flags = ConvertTo-FlagsList "$($row.Flags)" }
+    }
+}
+
 function Assert-SafeAddress([string] $Address) {
     $ipv4 = '^(\d{1,3}\.){3}\d{1,3}\z'
     $hostName = '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?\z'
@@ -115,5 +144,5 @@ function Select-PreviewComment {
         Select-Object -First 1
 }
 
-Export-ModuleMember -Function Assert-SafeRefName, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
+Export-ModuleMember -Function Assert-SafeRefName, Assert-SafeFlags, ConvertTo-FlagsList, ConvertFrom-EnvListJson, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
 New-PreviewRemovedComment, Select-PreviewComment

@@ -556,6 +556,7 @@ from zero). Settings live in `.ee/server.env` (template `deploy/server.env.examp
 ./deploy/destroy.ps1 -Server -Env demo          # containers, database, role, local worktree
 ./deploy/destroy.ps1 -Server -Branch feature/x  # every env deployed from that branch (exact name; none = nothing to do)
 ./deploy/list.ps1 -Server -Branch feature/x -Names   # only the env names of that branch, one per line (for scripts)
+./deploy/list.ps1 -Server -Json                 # the envs as one JSON array (Env, Branch, Commit, DeployedAt, Flags, Url), for scripts
 ./deploy/prune-images.ps1 -Server               # images the server pulled and no env uses
 ```
 What differs from local: `https://<env>.preview.<domain>` and `https://<env>-api.preview.<domain>` behind one password

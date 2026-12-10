@@ -126,7 +126,20 @@ Describe 'deploy/ci/resolve-targets.ps1' {
     It 'uses the env input when given' {
         (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'demo')).Out | Should -Contain 'targets=demo'
     }
-    It 'rejects an unsafe branch: <_>' -ForEach @('a;b', '-rf', 'a b', 'x$(id)') {
+    It 'writes the flags of the target as a JSON map' {
+        $r = Invoke-Resolve @('-Branch', 'feature/Add-X', '-Flags', 'ProductStats')
+        $r.Code | Should -Be 0
+        $r.Out | Should -Contain 'flags={"add-x":"ProductStats"}'
+    }
+    It 'writes an empty string when no flags are given' {
+        (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'demo')).Out | Should -Contain 'flags={"demo":""}'
+    }
+    It 'refuses unsafe flags before writing anything' {
+        $r = Invoke-Resolve @('-Branch', 'feature/x', '-Flags', 'a;b')
+        $r.Code | Should -Not -Be 0
+        $r.Out.Count | Should -Be 0
+    }
+    It 'rejects an unsafe branch: <_>\' -ForEach @('a;b', '-rf', 'a b', 'x$(id)') {
         (Invoke-Resolve @('-Branch', $_)).Code | Should -Not -Be 0
     }
     It 'rejects an env that is not in normal form' {
