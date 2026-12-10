@@ -21,7 +21,8 @@ A PoC, but as close to a real project as reasonable.
   `feature/preview-deploy`. [Spec](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md) written, approved;
   [plan](superpowers/plans/2026-12-09-stage-6b-preview-deploy.md) (5 tasks), inline. Tasks 1 (`destroy -Branch`,
   `list -Branch -Names`, bcrypt cost 12, SQL redaction) merged-ready and 2 (CI helper module `deploy/lib/EphemeralEnvs.Ci.psm1`,
-  `deploy/ci/*`) done, awaiting review; next Task 3 (the workflow). 6b-2 (labels, flags from labels) after it. GitHub settings done: approval of
+  `deploy/ci/*`) merged; Task 3 (`preview.yml`, actionlint, invariant tests) done, awaiting review; next Task 4
+  (CI key in Terraform + the setup guide). 6b-2 (labels, flags from labels) after it. GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
   section "Known risks"): separate edge network + entrypoint-level auth + `pg_hba` (platform vs env code), image

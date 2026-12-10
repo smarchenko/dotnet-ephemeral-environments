@@ -1,0 +1,39 @@
+#Requires -Version 7.2
+<#
+.SYNOPSIS
+    Which envs a preview workflow run acts on; writes `branch=` and `targets=` (space separated) to GITHUB_OUTPUT.
+.DESCRIPTION
+    Checks the branch and the env input first (they come from outside). Default: one env, -Env or named after the
+    branch (as deploy.ps1 does). -Existing: the envs the server already has for that branch (./deploy/list.ps1 -Server
+    -Branch ... -Names), possibly none: a push to a branch nobody deployed creates nothing.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)] [AllowEmptyString()] [string] $Branch,
+    [AllowEmptyString()] [string] $Env = '',
+    [switch] $Existing
+)
+
+$ErrorActionPreference = 'Stop'
+Import-Module "$PSScriptRoot/../lib/EphemeralEnvs.Ci.psm1" -Force
+Import-Module "$PSScriptRoot/../lib/EphemeralEnvs.Deploy.psm1" -Force
+
+Assert-SafeRefName -Value $Branch -Name 'branch'
+if ($Env) {
+    Assert-SafeRefName -Value $Env -Name 'env'
+    $targets = @(Get-EnvName -Env $Env)
+}
+elseif ($Existing) {
+    $targets = @(& "$PSScriptRoot/../list.ps1" -Server -Branch $Branch -Names)
+    foreach ($name in $targets) {
+        if ($name -notmatch '^[a-z0-9][a-z0-9-]*$') { throw "The server reported an env name that is not in normal form: '$name'." }
+    }
+}
+else {
+    $targets = @(Get-EnvName -Branch $Branch)
+}
+
+Write-Host "Branch '$Branch': $(if ($targets.Count) { 'env ' + ($targets -join ', ') } else { 'no env' })"
+if ($env:GITHUB_OUTPUT) {
+    Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @("branch=$Branch", "targets=$($targets -join ' ')")
+}

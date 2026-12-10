@@ -621,6 +621,14 @@ required check, add it in the ruleset when you want it to be.
 Trivy has no rules for Hetzner, so it finds little in this Terraform today; it is here for Dockerfiles and
 Kubernetes manifests that may join `infra/`.
 
+### Workflow checks
+
+`./tools/workflow-check.ps1` lints `.github/workflows` with [actionlint](https://github.com/rhysd/actionlint) (syntax,
+expressions, shell steps; a Docker image pinned by digest). Job `workflow-checks` runs it on every pull request, not
+required. Security rules of the preview workflow (no `${{ }}` inside `run:`, no `pull_request_target`, fork guard,
+minimal permissions, no token persisted, Bruno installed without lifecycle scripts) are pinned by
+`tests/deploy/PreviewWorkflow.Tests.ps1`; change the workflow, not these tests, when one fails.
+
 ## Code quality
 
 The rules live in `Directory.Build.props` and `.editorconfig` and are enforced **at build time**:

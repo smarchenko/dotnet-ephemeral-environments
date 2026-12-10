@@ -496,3 +496,6 @@ $RECYCLE.BIN/
 
 # Terraform variable files hold tokens (infra/hetzner/terraform.tfvars.example)
 *.tfvars
+
+# Pester result file (Invoke-Pester -CI)
+testResults.xml

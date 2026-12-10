@@ -1,0 +1,141 @@
+# Security invariants of .github/workflows/preview.yml (text checks; actionlint checks the syntax) and the script that
+# turns a branch and an env input into env names. Run: pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
+
+BeforeAll {
+    $script:root = Resolve-Path "$PSScriptRoot/../.."
+    $script:path = Join-Path $script:root '.github/workflows/preview.yml'
+    $script:text = if (Test-Path $script:path) { Get-Content -Raw $script:path } else { '' }
+    $script:lines = if (Test-Path $script:path) { Get-Content $script:path } else { @() }
+
+    # Lines inside `run:` (a block scalar or a one-liner): the shell code of the workflow.
+    function script:Get-RunLines {
+        $inRun = $false; $indent = 0
+        foreach ($line in $script:lines) {
+            if ($inRun) {
+                if ($line.Trim() -eq '') { continue }
+                if (($line.Length - $line.TrimStart().Length) -gt $indent) { $line; continue }
+                $inRun = $false
+            }
+            if ($line -match '^(?<i>\s*)(- )?run:\s*(?<rest>.*)$') {
+                $indent = $Matches.i.Length + $(if ($line -match '^\s*- run:') { 2 } else { 0 })
+                if ($Matches.rest -match '^[|>][-+]?\s*$') { $inRun = $true } else { $Matches.rest }
+            }
+        }
+    }
+}
+
+Describe 'preview.yml' {
+    It 'exists' { $script:path | Should -Exist }
+
+    It 'runs on the button, on a push to a pull request branch and on close; never on open, label or pull_request_target' {
+        $script:text | Should -Match '(?m)^\s*workflow_dispatch:'
+        $script:text | Should -Match 'synchronize'
+        $script:text | Should -Match 'closed'
+        $script:text | Should -Not -Match 'pull_request_target'
+        $script:text | Should -Not -Match '(?m)\b(opened|reopened|labeled)\b'
+    }
+
+    It 'asks for exactly contents: read, packages: write, pull-requests: write' {
+        $block = [regex]::Match($script:text, '(?m)^permissions:[ ]*\r?\n((?:[ ]+\S[^\r\n]*\r?\n)+)').Groups[1].Value
+        $keys = @($block -split "`n" | Where-Object { $_ -match '^\s+([a-z-]+):\s*(\S+)' } | ForEach-Object { "$($Matches[1]): $($Matches[2])" } | Sort-Object)
+        $keys | Should -Be @('contents: read', 'packages: write', 'pull-requests: write')
+    }
+
+    It 'uses the Environment preview in every job' {
+        $jobs = [regex]::Matches($script:text, '(?m)^  [a-z-]+:\s*$' ).Count
+        ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 2
+    }
+
+    It 'guards every pull_request job against forks' {
+        $guard = 'github.event.pull_request.head.repo.full_name == github.repository'
+        ([regex]::Matches($script:text, [regex]::Escape($guard))).Count | Should -BeGreaterOrEqual 2
+    }
+
+    It 'never lets a deploy be cancelled halfway and bounds every job in time' {
+        ([regex]::Matches($script:text, 'cancel-in-progress: false')).Count | Should -BeGreaterOrEqual 2
+        ([regex]::Matches($script:text, 'timeout-minutes:')).Count | Should -BeGreaterOrEqual 2
+    }
+
+    It 'checks out without persisting the token, every time' {
+        $checkouts = ([regex]::Matches($script:text, 'uses: actions/checkout@')).Count
+        $checkouts | Should -BeGreaterOrEqual 2
+        ([regex]::Matches($script:text, 'persist-credentials: false')).Count | Should -Be $checkouts
+    }
+
+    It 'has no ${{ }} inside any run block: values reach the shell only through env:' {
+        $bad = @(Get-RunLines | Where-Object { $_ -match '\$\{\{' })
+        $bad | Should -BeNullOrEmpty -Because ($bad -join ' | ')
+    }
+
+    It 'installs the Bruno CLI without lifecycle scripts, before the SSH key is written' {
+        $npm = $script:text.IndexOf('npm ci --ignore-scripts')
+        $npm | Should -BeGreaterThan 0
+        $ssh = $script:text.IndexOf('write-ssh-config.ps1')
+        $ssh | Should -BeGreaterThan $npm
+        $script:text | Should -Not -Match 'npm (ci|install)(?! --ignore-scripts)'
+    }
+
+    It 'uses only GitHub-owned actions' {
+        $uses = @([regex]::Matches($script:text, '(?m)^\s*-?\s*uses:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value })
+        $uses.Count | Should -BeGreaterThan 0
+        $uses | Where-Object { $_ -notmatch '^actions/' } | Should -BeNullOrEmpty
+    }
+
+    It 'passes the password and the key only in env: of a step' {
+        $script:text | Should -Match 'EE_SSH_KEY: \$\{\{ secrets\.EE_SSH_KEY \}\}'
+        $script:text | Should -Match 'EE_BASIC_AUTH_PASSWORD: \$\{\{ secrets\.EE_BASIC_AUTH_PASSWORD \}\}'
+    }
+
+    It 'masks the derived Authorization value' {
+        $script:text | Should -Match '::add-mask::'
+    }
+
+    It 'does not upload Bruno reports' {
+        $script:text | Should -Not -Match 'upload-artifact'
+    }
+}
+
+Describe 'deploy/ci/resolve-targets.ps1' {
+    BeforeAll {
+        $script:resolve = Join-Path $script:root 'deploy/ci/resolve-targets.ps1'
+        function script:Invoke-Resolve([string[]] $Arguments) {
+            $out = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+            $env:GITHUB_OUTPUT = $out
+            try {
+                $null = & pwsh -NoProfile -File $script:resolve @Arguments 2>&1
+                @{ Code = $LASTEXITCODE; Out = $(if (Test-Path $out) { Get-Content $out } else { @() }) }
+            }
+            finally { Remove-Item env:GITHUB_OUTPUT -ErrorAction SilentlyContinue }
+        }
+    }
+    It 'names the env after the branch, as locally' {
+        $r = Invoke-Resolve @('-Branch', 'feature/Add-X')
+        $r.Code | Should -Be 0
+        $r.Out | Should -Contain 'targets=add-x'
+        $r.Out | Should -Contain 'branch=feature/Add-X'
+    }
+    It 'uses the env input when given' {
+        (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'demo')).Out | Should -Contain 'targets=demo'
+    }
+    It 'rejects an unsafe branch: <_>' -ForEach @('a;b', '-rf', 'a b', 'x$(id)') {
+        (Invoke-Resolve @('-Branch', $_)).Code | Should -Not -Be 0
+    }
+    It 'rejects an env that is not in normal form' {
+        (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'Demo X')).Code | Should -Not -Be 0
+    }
+}
+
+Describe 'the other CI scripts' {
+    It '<_> exists and parses' -ForEach 'update-comment.ps1' {
+        $path = Join-Path $script:root "deploy/ci/$_"
+        $path | Should -Exist
+        $errors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+        $errors | Should -BeNullOrEmpty
+    }
+    It 'tools/workflow-check.ps1 pins its image by digest' {
+        $file = Join-Path $script:root 'tools/workflow-check.ps1'
+        $file | Should -Exist
+        Get-Content -Raw $file | Should -Match 'actionlint:[0-9.]+@sha256:[0-9a-f]{64}'
+    }
+}

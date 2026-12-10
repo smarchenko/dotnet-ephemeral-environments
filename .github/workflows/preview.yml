@@ -1,0 +1,225 @@
+# Preview envs on the Hetzner server (stage 6b-1): docs/server.md section 10, docs/superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md
+#
+#   Run workflow (deploy)    deploys the chosen branch as an env, runs the Bruno smoke test, comments on its pull request
+#   Run workflow (destroy)   removes the env
+#   push to a PR branch      redeploys the envs that branch already has (none = nothing happens)
+#   PR closed                removes every env of that branch
+#
+# Rules this file keeps (tests/deploy/PreviewWorkflow.Tests.ps1 checks them):
+#   - no `${{ }}` inside `run:`: every outside value (branch, inputs, secrets) goes through `env:`;
+#   - the secrets are the Environment `preview`'s, and only the steps that need them get them;
+#   - pull_request jobs run only for branches of this repository (a fork gets no secrets and no job);
+#   - the logic is in PowerShell (deploy/ci/*, deploy/*.ps1), not here.
+name: preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the branch you picked in "Use workflow from"
+        type: choice
+        options: [deploy, destroy]
+        default: deploy
+      env:
+        description: Env name (empty = named after the branch)
+        type: string
+        default: ''
+      force:
+        description: Take over an env that runs another branch
+        type: boolean
+        default: false
+  pull_request:
+    types: [synchronize, closed]
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy') ||
+      (github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: preview
+    concurrency:
+      group: preview-${{ inputs.env || github.event.pull_request.head.ref || github.ref_name }}
+      cancel-in-progress: false
+    env:
+      BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      OWNER: ${{ github.repository_owner }}
+      EE_SERVER_HOST: ee-server
+      EE_DOMAIN: ${{ vars.EE_DOMAIN }}
+      EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # First, so no install-time code of a dependency runs while the key or the password exist.
+      - name: Install the Bruno CLI (no lifecycle scripts)
+        working-directory: tests/bruno
+        run: npm ci --ignore-scripts
+      - name: Check the branch name and name the branch
+        shell: pwsh
+        run: |
+          Import-Module ./deploy/lib/EphemeralEnvs.Ci.psm1
+          Assert-SafeRefName -Value $env:BRANCH -Name 'branch'
+          git checkout -B $env:BRANCH
+          "EE_REGISTRY=ghcr.io/$($env:OWNER.ToLowerInvariant())/ee" | Add-Content -LiteralPath $env:GITHUB_ENV
+      - name: Mask the derived Authorization value
+        shell: bash
+        env:
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: |
+          echo "::add-mask::$(printf '%s:%s' "$EE_BASIC_AUTH_USER" "$EE_BASIC_AUTH_PASSWORD" | base64 -w0)"
+      - name: Prepare ssh to the server
+        shell: pwsh
+        env:
+          EE_SSH_KEY: ${{ secrets.EE_SSH_KEY }}
+          EE_SERVER_ADDRESS: ${{ secrets.EE_SERVER_ADDRESS }}
+          EE_SERVER_HOSTKEY: ${{ vars.EE_SERVER_HOSTKEY }}
+        run: ./deploy/ci/write-ssh-config.ps1
+      - name: Which envs
+        id: targets
+        shell: pwsh
+        env:
+          ENV_INPUT: ${{ inputs.env }}
+          EXISTING_ONLY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: |
+          $params = @{ Branch = $env:BRANCH; Env = "$env:ENV_INPUT" }
+          if ($env:EXISTING_ONLY -eq 'true') { $params.Existing = $true }
+          ./deploy/ci/resolve-targets.ps1 @params
+      - name: Log in to ghcr.io
+        if: steps.targets.outputs.targets != ''
+        shell: bash
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+      - name: Deploy
+        id: deploy
+        if: steps.targets.outputs.targets != ''
+        shell: pwsh
+        env:
+          TARGETS: ${{ steps.targets.outputs.targets }}
+          FORCE: ${{ inputs.force }}
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: |
+          foreach ($name in ($env:TARGETS -split ' ')) {
+              ./deploy/deploy.ps1 -Server -Env $name -Force:($env:FORCE -eq 'true')
+          }
+      - name: Smoke test (Bruno)
+        id: smoke
+        if: steps.targets.outputs.targets != ''
+        shell: pwsh
+        working-directory: tests/bruno
+        env:
+          TARGETS: ${{ steps.targets.outputs.targets }}
+          QA_TOKEN: ci
+          BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: |
+          $failed = @()
+          foreach ($name in ($env:TARGETS -split ' ')) {
+              $apiHost = "$name-api.$($env:EE_DOMAIN)"
+              npx bru run --env dev --env-var "baseUrl=https://$apiHost" --env-var "apiHost=$apiHost" --reporter-skip-headers X-QA-Token Authorization
+              if ($LASTEXITCODE -ne 0) { $failed += $name }
+          }
+          if ($failed) { throw "Smoke test failed for: $($failed -join ', ')" }
+      - name: Comment on the pull request
+        if: always() && steps.deploy.outcome == 'success'
+        shell: pwsh
+        env:
+          TARGETS: ${{ steps.targets.outputs.targets }}
+          SMOKE: ${{ steps.smoke.outcome == 'success' && 'passed' || (steps.smoke.outcome == 'failure' && 'failed' || 'skipped') }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pr = if ($env:PR_NUMBER) { [int] $env:PR_NUMBER } else { 0 }
+          foreach ($name in ($env:TARGETS -split ' ')) {
+              ./deploy/ci/update-comment.ps1 -Env $name -Branch $env:BRANCH -Smoke $env:SMOKE -Pr $pr
+          }
+
+  destroy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'destroy') ||
+      (github.event_name == 'pull_request' && github.event.action == 'closed' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: preview
+    concurrency:
+      group: preview-${{ inputs.env || github.event.pull_request.head.ref || github.ref_name }}
+      cancel-in-progress: false
+    env:
+      BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      OWNER: ${{ github.repository_owner }}
+      EE_SERVER_HOST: ee-server
+      EE_DOMAIN: ${{ vars.EE_DOMAIN }}
+      EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
+    steps:
+      # The scripts that destroy come from the base of a closed pull request, not from the branch being closed.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Check the branch name
+        shell: pwsh
+        run: |
+          Import-Module ./deploy/lib/EphemeralEnvs.Ci.psm1
+          Assert-SafeRefName -Value $env:BRANCH -Name 'branch'
+          "EE_REGISTRY=ghcr.io/$($env:OWNER.ToLowerInvariant())/ee" | Add-Content -LiteralPath $env:GITHUB_ENV
+      - name: Prepare ssh to the server
+        shell: pwsh
+        env:
+          EE_SSH_KEY: ${{ secrets.EE_SSH_KEY }}
+          EE_SERVER_ADDRESS: ${{ secrets.EE_SERVER_ADDRESS }}
+          EE_SERVER_HOSTKEY: ${{ vars.EE_SERVER_HOSTKEY }}
+        run: ./deploy/ci/write-ssh-config.ps1
+      - name: Which envs
+        id: targets
+        shell: pwsh
+        env:
+          ENV_INPUT: ${{ inputs.env }}
+          EXISTING_ONLY: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: |
+          $params = @{ Branch = $env:BRANCH; Env = "$env:ENV_INPUT" }
+          if ($env:EXISTING_ONLY -eq 'true') { $params.Existing = $true }
+          ./deploy/ci/resolve-targets.ps1 @params
+      - name: Destroy
+        id: destroy
+        if: steps.targets.outputs.targets != ''
+        shell: pwsh
+        env:
+          TARGETS: ${{ steps.targets.outputs.targets }}
+          EVENT: ${{ github.event_name }}
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+        run: |
+          if ($env:EVENT -eq 'pull_request') {
+              ./deploy/destroy.ps1 -Server -Branch $env:BRANCH
+          }
+          else {
+              foreach ($name in ($env:TARGETS -split ' ')) { ./deploy/destroy.ps1 -Server -Env $name }
+          }
+      - name: Edit the pull request comment
+        if: steps.destroy.outcome == 'success'
+        shell: pwsh
+        env:
+          TARGETS: ${{ steps.targets.outputs.targets }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pr = if ($env:PR_NUMBER) { [int] $env:PR_NUMBER } else { 0 }
+          foreach ($name in ($env:TARGETS -split ' ')) {
+              ./deploy/ci/update-comment.ps1 -Env $name -Branch $env:BRANCH -Removed -Pr $pr
+          }

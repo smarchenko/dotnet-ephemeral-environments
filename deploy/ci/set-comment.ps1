@@ -10,7 +10,9 @@
 param(
     [Parameter(Mandatory)] [string] $Env,
     [Parameter(Mandatory)] [ValidateRange(1, 1000000)] [int] $Pr,
-    [Parameter(Mandatory)] [string] $Body
+    [Parameter(Mandatory)] [string] $Body,
+    # Edit only: when the env has no comment yet, do nothing (a removal must not create one).
+    [switch] $OnlyIfExists
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +27,10 @@ $comments = @(gh api "repos/$repo/issues/$Pr/comments" --paginate | ConvertFrom-
 if ($LASTEXITCODE -ne 0) { throw 'Could not list the comments.' }
 $existing = Select-PreviewComment -Comments $comments -Marker $marker
 $payload = @{ body = $Body } | ConvertTo-Json -Compress
+if (-not $existing -and $OnlyIfExists) {
+    Write-Host "No preview comment of $Env on PR #${Pr}: nothing to edit."
+    return
+}
 if ($existing) {
     $payload | gh api -X PATCH "repos/$repo/issues/comments/$($existing.id)" --input - | Out-Null
     Write-Host "Edited the preview comment of $Env on PR #$Pr."
