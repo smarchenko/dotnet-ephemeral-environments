@@ -570,9 +570,31 @@ cd tests/bruno; $env:BASIC_AUTH_USER='qa'; $env:BASIC_AUTH_PASSWORD='<password>'
 npx bru run --env dev --env-var baseUrl=https://demo-api.preview.<domain> --env-var apiHost=demo-api.preview.<domain> --reporter-skip-headers X-QA-Token Authorization
 ```
 
+### Preview from GitHub
+
+The workflow **preview** (`.github/workflows/preview.yml`) runs the same scripts on a GitHub runner against the server.
+One-time setup (key, Environment `preview`, package access): [server.md](server.md#10-ci-deploy-from-github).
+
+| You do | What happens |
+|---|---|
+| **Actions > preview > Run workflow**, `deploy`, a branch (env name empty = from the branch) | Builds the commit, pushes to ghcr.io, deploys, runs the Bruno smoke test, posts **one comment** with the links in the open PR of the branch |
+| Push to a branch that **has an env** | The env is redeployed, the same comment is edited. A branch with no env: nothing happens (green) |
+| Run workflow, `destroy` | Removes the env (or all envs of the branch); the comment says so |
+| **Close or merge the PR** | Removes every env of the head branch with the scripts of the **base** branch tip; the comment becomes "Preview removed" |
+
+A failed smoke test turns the job red but **the env stays** (to look at); the comment says `failed`. The input `force`
+allows an env owned by another branch. A pull request from a fork is ignored. Logs hold no IP, password or key (checked
+on the acceptance run; the derived Authorization header is masked). Several runs for one env wait in a queue, none is
+cancelled. Locally, `db-*` on an env that CI deployed need its worktree on this machine: deploy it here once, or use
+`-Server` only for `list`/`destroy`.
+
 **Server problems.**
 - *The certificate is not issued* (the browser warns, `ssh ee-server docker exec ee-platform-traefik-1 ls -la /acme` shows
   0 bytes): `ssh ee-server docker logs ee-platform-traefik-1`; with `EE_ACME_STAGING=true` the certificate is a test one.
+- *A CI step fails with `exit code 1` right after a script printed success*: a native command left a non-zero
+  `$LASTEXITCODE` (GitHub's pwsh ends a step with it); probes must reset it, like `Test-DockerImage`.
+- *The workflow cannot push images (`403`)*: the repository needs **Write** under the package's *Manage Actions access*
+  (`ee/api`, `ee/web`, `ee/migrator`).
 - *The pull fails*: the packages `api`, `web`, `migrator` on ghcr.io must be public.
 - *A push answers 403 on a manifest*: already handled (no attestations); `docker login ghcr.io` again if the token expired.
 - *ssh asks for a key passphrase on every command*: load the key once with `ssh-agent`, see [server.md](server.md).

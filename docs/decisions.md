@@ -171,6 +171,17 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - The `*.preview` DNS zone is created by hand and only the record is Terraform (2026-12-08); two Hetzner projects, so the
   DNS token on the server cannot touch servers.
 
+- Preview deploy from GitHub (2026-12-10): `workflow_dispatch` plus PR `synchronize` (redeploys only envs the branch already
+  has) and `closed` (destroys all envs of the head branch). Not `opened`/labels: a PR does not deploy by itself; labels
+  come in 6b-2. A GitHub-hosted runner runs our PowerShell scripts, Docker over SSH to the server, images to ghcr.io with
+  `GITHUB_TOKEN`; one PR comment per env, edited on later runs.
+- The workflow is injection-safe by rule (2026-12-10): values reach shell only through `env:`, branch names are checked
+  (`^[A-Za-z0-9._/-]+$`), no `pull_request_target`, fork PRs ignored, `persist-credentials: false`, `npm ci
+  --ignore-scripts` before the key exists, secrets per step, `destroy` runs the scripts of the base branch tip. Pinned by
+  `tests/deploy/PreviewWorkflow.Tests.ps1`.
+- The CI key is separate from the user's (2026-12-10): no passphrase, `authorized_keys` of `deploy` by hand on the running
+  server, `ci_ssh_public_keys` for a rebuilt one; `user_data` is ignored so a new key never replaces the server.
+
 ## Open topics
 
 - QA access to previews (auth), cost and limits, a shared staging env: decide at the stage that needs them.

@@ -621,6 +621,14 @@ required check, add it in the ruleset when you want it to be.
 Trivy has no rules for Hetzner, so it finds little in this Terraform today; it is here for Dockerfiles and
 Kubernetes manifests that may join `infra/`.
 
+### Preview workflow
+
+`preview.yml` and the scripts it calls (`deploy/ci/*`, `deploy/lib/EphemeralEnvs.Ci.psm1`) are tested without GitHub:
+`tests/deploy/PreviewWorkflow.Tests.ps1` (the security rules of the YAML), `Ci.Tests.ps1` (comment text, name checks).
+The workflow itself can only be tried on GitHub, and the **Run workflow** button exists once the file is on `master`.
+A change to the destroy path takes effect for closed PRs only after it is merged (destroy uses the base branch scripts).
+How to use it: [environments.md](environments.md#preview-from-github).
+
 ### Workflow checks
 
 `./tools/workflow-check.ps1` lints `.github/workflows` with [actionlint](https://github.com/rhysd/actionlint) (syntax,
