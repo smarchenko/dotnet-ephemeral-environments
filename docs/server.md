@@ -211,6 +211,57 @@ If a push answers `403` on an attestation manifest: the script already builds wi
 `ee/migrator` public (GitHub > your profile > Packages > the package > Package settings > Change visibility) and run
 the same command again: the images are already in the registry, nothing is built twice.
 
+## 10. CI: deploy from GitHub
+
+The workflow `.github/workflows/preview.yml` deploys with the same scripts: **Actions > preview > Run workflow** (branch,
+`deploy` or `destroy`, optional env name). After that a push to the branch redeploys the env, and closing the PR
+removes it. It needs a key, the server's address and the password as **secrets of a GitHub Environment**, set once.
+Do every step yourself; **never paste a key, password or token into a chat** (the commands below ask for values
+themselves, hidden). `<owner>/<repo>` is your repository, `<address>` the server's IP.
+
+**1. A key only for CI** (separate from yours, so you can revoke it alone; it equals root on the server, treat it so):
+```powershell
+ssh-keygen -t ed25519 -f "$HOME\.ssh\ee_ci" -C ee-ci -N '""'
+```
+
+**2. Let the server accept it** (the public half only):
+```powershell
+Get-Content "$HOME\.ssh\ee_ci.pub" | ssh ee-server "cat >> ~/.ssh/authorized_keys"
+ssh -i "$HOME\.ssh\ee_ci" -o IdentitiesOnly=yes deploy@<address> echo ok      # prints: ok
+```
+Then keep a rebuilt server in step: put the same public line in `terraform.tfvars` as
+`ci_ssh_public_keys = ["ssh-ed25519 AAAA... ee-ci"]` and run `terraform plan`: it must say **No changes** (a new key
+never replaces the running server; `user_data` is ignored on purpose).
+
+**3. The server's host key** (so the runner does not trust the first connection blindly). Compare two fingerprints:
+```powershell
+ssh-keyscan -t ed25519 <address> 2>$null | ssh-keygen -lf -
+ssh-keygen -l -F <address>
+```
+The `SHA256:...` parts must be identical. If the second prints nothing, connect once with `ssh ee-server` and retry.
+
+**4. Let the workflow push the images.** The packages were made with your personal token, so `GITHUB_TOKEN` may not
+write to them yet. For each of `ee/api`, `ee/web`, `ee/migrator`: GitHub > your profile > Packages > the package >
+**Package settings > Manage Actions access > Add repository** > this repository > role **Write**. They stay public.
+
+**5. The Environment `preview` and its values** (it is created by the first command):
+```powershell
+gh api -X PUT repos/<owner>/<repo>/environments/preview
+Get-Content -Raw "$HOME\.ssh\ee_ci" | gh secret set EE_SSH_KEY --env preview --repo <owner>/<repo>
+gh secret set EE_SERVER_ADDRESS --env preview --repo <owner>/<repo>            # asks for the value: the server's IP
+gh secret set EE_BASIC_AUTH_PASSWORD --env preview --repo <owner>/<repo>       # asks: the same password as in .ee/server.env
+gh variable set EE_DOMAIN --env preview --repo <owner>/<repo> --body "preview.<your domain>"
+gh variable set EE_BASIC_AUTH_USER --env preview --repo <owner>/<repo> --body qa
+ssh-keyscan -t ed25519 <address> 2>$null | ForEach-Object { ($_ -split ' ', 2)[1] } | gh variable set EE_SERVER_HOSTKEY --env preview --repo <owner>/<repo>
+```
+Check (names only, values stay hidden): `gh secret list --env preview --repo <owner>/<repo>` shows the three secrets,
+`gh variable list --env preview --repo <owner>/<repo>` the three variables. Do **not** add required reviewers or a branch
+restriction: any branch must be deployable, the protection is that only you can push and run workflows.
+
+**Revoke the CI key** (leak or a new laptop): delete its line from `~/.ssh/authorized_keys` on the server, delete the
+secret `EE_SSH_KEY`, make a new pair (steps 1, 2, 5). The workflow itself must be on `master` before the **Run workflow**
+button appears.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

@@ -17,3 +17,7 @@ ssh_public_key = ""
 # server_type = "cx23"
 # location    = "nbg1"
 # image       = "ubuntu-26.04"
+
+# Public keys of the CI that deploys from GitHub (stage 6b, docs/server.md section 10). Optional; the running server
+# gets a new key by hand, this only matters when the server is built again.
+# ci_ssh_public_keys = ["ssh-ed25519 AAAA... ee-ci"]
