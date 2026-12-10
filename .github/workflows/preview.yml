@@ -167,10 +167,11 @@ jobs:
       EE_DOMAIN: ${{ vars.EE_DOMAIN }}
       EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
     steps:
-      # The scripts that destroy come from the base of a closed pull request, not from the branch being closed.
+      # The scripts that destroy come from the base BRANCH of a closed pull request (its tip now, after a merge too), not
+      # from the branch being closed. Not base.sha: that is the tip from before this PR's own files existed.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event.pull_request.base.ref || github.sha }}
           persist-credentials: false
       - name: Check the branch name
         shell: pwsh
