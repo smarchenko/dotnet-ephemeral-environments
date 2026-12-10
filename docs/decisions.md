@@ -177,8 +177,14 @@ Decisions that still hold, one line each, with the date they were made. Details 
   `GITHUB_TOKEN`; one PR comment per env, edited on later runs.
 - The workflow is injection-safe by rule (2026-12-10): values reach shell only through `env:`, branch names are checked
   (`^[A-Za-z0-9._/-]+$`), no `pull_request_target`, fork PRs ignored, `persist-credentials: false`, `npm ci
-  --ignore-scripts` before the key exists, secrets per step, `destroy` runs the scripts of the base branch tip. Pinned by
-  `tests/deploy/PreviewWorkflow.Tests.ps1`.
+  --ignore-scripts` before the key exists, secrets per step, least permissions per job (`packages: write` only for
+  deploy), `destroy` runs the scripts of the base branch tip. Pinned by `tests/deploy/PreviewWorkflow.Tests.ps1`.
+  The base-branch checkout is **not a security boundary**: on `pull_request` GitHub runs the workflow file of the PR
+  itself, so a writer can change it and read the secrets. The real limit is one collaborator + 2FA; the switch to flip
+  with a second one is a required reviewer on the Environment.
+- A lookup that fails must fail (2026-12-10, review of 6b-1): `Get-DeployedEnvs` throws when `docker ps` fails (else
+  closing a PR "found no env" and left it running); a manual `destroy` of an env of another branch needs `force`, like
+  deploy (`destroy.ps1 -AsBranch`).
 - The CI key is separate from the user's (2026-12-10): no passphrase, `authorized_keys` of `deploy` by hand on the running
   server, `ci_ssh_public_keys` for a rebuilt one; `user_data` is ignored so a new key never replaces the server.
 

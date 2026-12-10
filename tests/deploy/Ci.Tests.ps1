@@ -10,7 +10,7 @@ Describe 'Assert-SafeRefName' {
     It 'accepts a normal branch name' {
         { Assert-SafeRefName -Value 'feature/Add-X_1.2' -Name 'branch' } | Should -Not -Throw
     }
-    It "rejects <_>" -ForEach @('', '-rf', 'a;b', 'a b', '$(x)', 'a..b', 'a`b', 'a|b', 'a&b', 'a"b', 'a<b', "a`nb", ('a' * 201)) {
+    It "rejects <_>" -ForEach @('', '-rf', 'a;b', 'a b', '$(x)', 'a..b', 'a`b', 'a|b', 'a&b', 'a"b', 'a<b', "a`nb", "ok`n", ('a' * 201)) {
         { Assert-SafeRefName -Value $_ -Name 'branch' } | Should -Throw "*branch*not allowed*"
     }
 }
@@ -28,7 +28,7 @@ Describe 'New-SshConfig' {
     It 'takes a host name too' {
         { New-SshConfig -Address 'server.example.test' -KeyPath '/k' } | Should -Not -Throw
     }
-    It 'rejects <_> as an address' -ForEach @('1.2.3.4; rm -rf /', '', 'a b', "1.2.3.4`nProxyCommand x", '-oProxyCommand=x') {
+    It 'rejects <_> as an address' -ForEach @('1.2.3.4; rm -rf /', '', 'a b', "1.2.3.4`nProxyCommand x", "203.0.113.7`n", "host.example`n", '-oProxyCommand=x') {
         { New-SshConfig -Address $_ -KeyPath '/k' } | Should -Throw
     }
 }

@@ -1072,7 +1072,10 @@ function Get-DeployedEnvs {
         One row per deployed env (from container labels), plus databases ee_* that have no env (Orphan = $true).
     #>
     param()
-    $names = @(docker ps -a --filter label=ee.env --format '{{.Label "ee.env"}}' | Sort-Object -Unique)
+    $listed = @(docker ps -a --filter label=ee.env --format '{{.Label "ee.env"}}')
+    # An engine that cannot answer is not "no envs": CI would read it as nothing to remove and stay green.
+    if ($LASTEXITCODE -ne 0) { throw "docker ps failed (exit code $LASTEXITCODE): cannot tell which envs are deployed." }
+    $names = @($listed | Sort-Object -Unique)
 
     $rows = @(foreach ($name in $names) {
             $containers = @(Get-EnvContainers -EnvName $name | Where-Object { $_.Service -in 'api', 'web' })
@@ -1249,9 +1252,20 @@ function Invoke-EnvDestroy {
     param(
         [Parameter(Mandatory, ParameterSetName = 'Env')] [string] $Env,
         [Parameter(Mandatory, ParameterSetName = 'Branch')] [AllowEmptyString()] [string] $Branch,
+        # With -Env: the branch that asks (CI). An env of another branch needs -Force, as it does for deploy.
+        [Parameter(ParameterSetName = 'Env')] [string] $AsBranch,
         [switch] $Force
     )
-    if ($PSCmdlet.ParameterSetName -eq 'Env') { Invoke-SingleEnvDestroy -Env $Env -Force:$Force; return }
+    if ($PSCmdlet.ParameterSetName -eq 'Env') {
+        if ($AsBranch) {
+            $owner = Get-EnvOwner @(Get-EnvContainers -EnvName (Get-EnvName -Env $Env))
+            if ($owner -and $owner -ne $AsBranch -and -not $Force) {
+                throw "Env '$Env' was deployed from branch '$owner' (you are destroying it from '$AsBranch'). Use -Force to remove it."
+            }
+        }
+        Invoke-SingleEnvDestroy -Env $Env -Force:$Force
+        return
+    }
 
     $names = @(Get-EnvsOfBranch -Rows @(Get-DeployedEnvs) -Branch $Branch)
     if ($names.Count -eq 0) {

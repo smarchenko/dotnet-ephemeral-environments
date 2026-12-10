@@ -23,6 +23,10 @@ param(
     [AllowEmptyString()]
     [string] $Branch,
 
+    # With -Env, for CI: the branch that asks. An env deployed from another branch is destroyed only with -Force.
+    [Parameter(ParameterSetName = 'Env')]
+    [string] $AsBranch,
+
     # Required for a production env (prod, production).
     [switch] $Force,
 
@@ -33,5 +37,5 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-$destroyArgs = if ($PSCmdlet.ParameterSetName -eq 'Branch') { @{ Branch = $Branch } } else { @{ Env = $Env } }
+$destroyArgs = if ($PSCmdlet.ParameterSetName -eq 'Branch') { @{ Branch = $Branch } } else { @{ Env = $Env; AsBranch = $AsBranch } }
 Use-DockerEnv -Server:$Server { Invoke-EnvDestroy @destroyArgs -Force:$Force }

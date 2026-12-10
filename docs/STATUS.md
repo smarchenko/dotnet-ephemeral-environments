@@ -53,6 +53,13 @@ A PoC, but as close to a real project as reasonable.
 
 ## Deferred minors (from final reviews; the user decides)
 
+- 6b-1 review (2026-12-10), not fixed: the concurrency group is built from the raw inputs, not the normalised env name,
+  and GitHub keeps one waiting run per group, so a queued destroy can be replaced by a later run of that branch (the env
+  stays; a server-side lock or the nightly cleanup of stage 7 closes it); if several envs of a branch are destroyed and
+  one fails, the others get no "removed" comment; a first deploy that dies before the containers exist leaves a database
+  that `destroy -Branch` cannot find (it finds envs by container label); Dependabot PRs get no secrets, so `preview`
+  turns red on them (skip the job for that actor when Dependabot is on).
+
 - FF1: the widget shows "unavailable" on a stats 404 instead of hiding (by the user's layout decision); the Web's
   stats call is not cancelled when products fail (extra warning log).
 - D1: `feature/dev`, `fix/dev`, `Dev` also map to env `dev` and skip the owner check; `development.md` Database

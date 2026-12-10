@@ -26,7 +26,7 @@ if ($Env) {
 elseif ($Existing) {
     $targets = @(& "$PSScriptRoot/../list.ps1" -Server -Branch $Branch -Names)
     foreach ($name in $targets) {
-        if ($name -notmatch '^[a-z0-9][a-z0-9-]*$') { throw "The server reported an env name that is not in normal form: '$name'." }
+        if ($name -notmatch '^[a-z0-9][a-z0-9-]*\z') { throw "The server reported an env name that is not in normal form: '$name'." }
     }
 }
 else {
