@@ -281,3 +281,18 @@ Describe 'Every deploy script can target the server' {
         (Get-Command (Join-Path $script:root "deploy/$_.ps1")).Parameters.Keys | Should -Contain 'Server'
     }
 }
+
+Describe 'Test-DockerImage' {
+    # GitHub's pwsh step ends with `exit $LASTEXITCODE`: a probe for a missing image must not fail the whole step.
+    It 'leaves LASTEXITCODE at 0 when the image does not exist' {
+        Mock docker { $global:LASTEXITCODE = 1 } -ModuleName EphemeralEnvs.Deploy
+        $global:LASTEXITCODE = 0
+        InModuleScope EphemeralEnvs.Deploy { Test-DockerImage 'ee/api:wt-nothing' } | Should -BeFalse
+        $global:LASTEXITCODE | Should -Be 0
+    }
+
+    It 'says true for an existing image' {
+        Mock docker { $global:LASTEXITCODE = 0 } -ModuleName EphemeralEnvs.Deploy
+        InModuleScope EphemeralEnvs.Deploy { Test-DockerImage 'ee/api:wt-there' } | Should -BeTrue
+    }
+}

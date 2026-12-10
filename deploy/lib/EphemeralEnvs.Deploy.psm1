@@ -624,7 +624,10 @@ function Update-EnvWorktree([string] $EnvName, [string] $Sha) {
 
 function Test-DockerImage([string] $Name) {
     docker image inspect $Name *> $null
-    $LASTEXITCODE -eq 0
+    $found = $LASTEXITCODE -eq 0
+    # "Not found" is an answer, not a failure: a leftover 1 would end a CI step (it exits with $LASTEXITCODE).
+    $global:LASTEXITCODE = 0
+    $found
 }
 
 function Test-RegistryImage([string] $Ref) {
