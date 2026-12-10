@@ -28,6 +28,17 @@ variable "ssh_public_key" {
   }
 }
 
+variable "ci_ssh_public_keys" {
+  description = "Public keys (.pub content) of the CI that deploys from GitHub (stage 6b): authorised for the user deploy, after ssh_public_key. Only a server built from scratch gets them from here; the running one gets them by hand (docs/server.md)."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for k in var.ci_ssh_public_keys : startswith(trimspace(k), "ssh-")])
+    error_message = "Give public keys (the content of a .pub file, starting with ssh-), never a private key, and no empty entries."
+  }
+}
+
 variable "preview_label" {
   description = "Environments live under <env>.<preview_label>.<domain>."
   type        = string

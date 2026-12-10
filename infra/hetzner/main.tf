@@ -6,9 +6,11 @@ provider "hcloud" {
 }
 
 locals {
-  # First boot of the server. Changing it replaces the server.
+  # First boot of the server (it runs once). Changing it later does NOT touch the running server (see the lifecycle
+  # below): a new key is added there by hand, and this keeps a rebuilt server in step.
   cloud_init = templatefile("${path.module}/cloud-init.yaml", {
-    ssh_public_key = trimspace(var.ssh_public_key)
+    ssh_public_key     = trimspace(var.ssh_public_key)
+    ci_ssh_public_keys = [for k in var.ci_ssh_public_keys : trimspace(k)]
   })
 }
 
@@ -42,4 +44,9 @@ resource "hcloud_server" "preview" {
   ssh_keys     = [hcloud_ssh_key.deploy.id]
   firewall_ids = [hcloud_firewall.web.id]
   user_data    = local.cloud_init
+
+  lifecycle {
+    # Adding a CI key to cloud-init must not replace the running server (it would lose the platform and every env).
+    ignore_changes = [user_data]
+  }
 }

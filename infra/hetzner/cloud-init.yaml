@@ -1,6 +1,6 @@
 #cloud-config
 # First boot of the preview server: Docker, one user for deployments, SSH by key only, security updates.
-# A Terraform template: only ssh_public_key is replaced.
+# A Terraform template: ssh_public_key and ci_ssh_public_keys are replaced.
 
 groups:
   - docker
@@ -14,6 +14,9 @@ users:
     lock_passwd: true
     ssh_authorized_keys:
       - "${ssh_public_key}"
+%{ for key in ci_ssh_public_keys ~}
+      - "${key}"
+%{ endfor ~}
 
 ssh_pwauth: false
 disable_root: true

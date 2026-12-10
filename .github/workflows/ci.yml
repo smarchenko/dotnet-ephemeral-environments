@@ -95,6 +95,16 @@ jobs:
         shell: pwsh
         run: ./tools/infra-check.ps1
 
+  # The workflows themselves (actionlint, docs/development.md#workflow-checks). Not required yet.
+  workflow-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: actionlint
+        shell: pwsh
+        run: ./tools/workflow-check.ps1
+
   # Required check too (docs/migrations.md). Always reports: with no new migration the script passes and says so.
   old-version-compat:
     runs-on: ubuntu-latest

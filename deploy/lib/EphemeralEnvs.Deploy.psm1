@@ -414,8 +414,13 @@ function Invoke-PlatformSql {
     )
     $container = Get-PlatformPostgresContainer
     $output = $Sql | docker exec -i $container psql -U postgres -X -q -A -t -v ON_ERROR_STOP=1 -d $Database 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "SQL on '$Database' failed (exit code $LASTEXITCODE): $($output -join "`n")" }
+    if ($LASTEXITCODE -ne 0) { throw "SQL on '$Database' failed (exit code $LASTEXITCODE): $(Hide-SqlLiterals ($output -join "`n"))" }
     $output
+}
+
+function Hide-SqlLiterals([string] $Text) {
+    # psql echoes the failing statement (a CREATE ROLE ... PASSWORD '...' must not reach a log): '...' becomes '***'.
+    [regex]::Replace($Text, "'(?:[^']|'')*'", "'***'")
 }
 
 function Get-EnvContainers {
@@ -1216,7 +1221,44 @@ function Invoke-EnvDbConnect {
     Write-Host "  Without a port or password: ./deploy/db-connect.ps1 -Env $envName -Psql"
 }
 
+function Get-EnvsOfBranch {
+    <#
+    .SYNOPSIS
+        Names of the envs deployed from exactly this branch (case-sensitive, orphan databases skipped). An empty branch
+        is refused: an empty filter would select every env.
+    #>
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Rows,
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Branch
+    )
+    if ([string]::IsNullOrWhiteSpace($Branch)) { throw 'The branch is empty: refusing to select every env.' }
+    @($Rows | Where-Object { -not $_.Orphan -and $_.Branch -ceq $Branch } | ForEach-Object { $_.Env })
+}
+
 function Invoke-EnvDestroy {
+    <#
+    .SYNOPSIS
+        -Env: removes one env (see Invoke-SingleEnvDestroy). -Branch: removes every env deployed from that branch (exact
+        name, read from the ee.branch label); none is a success. This is what closing a pull request calls.
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Env')]
+    param(
+        [Parameter(Mandatory, ParameterSetName = 'Env')] [string] $Env,
+        [Parameter(Mandatory, ParameterSetName = 'Branch')] [AllowEmptyString()] [string] $Branch,
+        [switch] $Force
+    )
+    if ($PSCmdlet.ParameterSetName -eq 'Env') { Invoke-SingleEnvDestroy -Env $Env -Force:$Force; return }
+
+    $names = @(Get-EnvsOfBranch -Rows @(Get-DeployedEnvs) -Branch $Branch)
+    if ($names.Count -eq 0) {
+        Write-Host "No env was deployed from branch '$Branch': nothing to remove." -ForegroundColor Green
+        return
+    }
+    foreach ($name in $names) { Invoke-SingleEnvDestroy -Env $name -Force:$Force }
+}
+
+function Invoke-SingleEnvDestroy {
     <#
     .SYNOPSIS
         Removes everything of an env: containers, network, volumes, database, role, worktree, .ee/envs/<env>,
@@ -1314,7 +1356,7 @@ function Invoke-EnvImagePrune {
 Export-ModuleMember -Function Get-EnvName, ConvertTo-DbName, New-DbPassword, Get-RepoRoot, Resolve-Commit,
 Invoke-Native, Use-DockerEnv, Invoke-PlatformCompose, Start-Platform, Invoke-PlatformSql, Get-EnvContainers,
 Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVariables, Invoke-EnvDeploy,
-Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy,
+Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy, Get-EnvsOfBranch,
 Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
 ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv, Test-ComposeHasService, Assert-ProductionDeployIsClean, Get-LatencySummary,
 Format-LatencySummary, Format-BackfillLogLine, Invoke-EnvBackfillRun

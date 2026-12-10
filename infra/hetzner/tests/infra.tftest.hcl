@@ -80,3 +80,52 @@ run "rejects_a_private_key_instead_of_the_public_one" {
 
   expect_failures = [var.ssh_public_key]
 }
+
+run "without_ci_keys_the_deploy_user_has_one_key" {
+  assert {
+    condition     = length(yamldecode(local.cloud_init).users[0].ssh_authorized_keys) == 1
+    error_message = "By default only the user's own key is authorised."
+  }
+}
+
+run "ci_keys_are_authorised_after_the_users_own_key" {
+  variables {
+    ci_ssh_public_keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIci1key ee-ci",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIci2key ee-ci-2",
+    ]
+  }
+
+  assert {
+    condition     = yamldecode(local.cloud_init).users[0].ssh_authorized_keys == [trimspace(var.ssh_public_key), var.ci_ssh_public_keys[0], var.ci_ssh_public_keys[1]]
+    error_message = "deploy must get its own key first, then every CI key, in order."
+  }
+}
+
+run "rejects_a_private_key_among_the_ci_keys" {
+  command = plan
+
+  variables {
+    ci_ssh_public_keys = ["-----BEGIN OPENSSH PRIVATE KEY-----"]
+  }
+
+  expect_failures = [var.ci_ssh_public_keys]
+}
+
+run "rejects_an_empty_ci_key" {
+  command = plan
+
+  variables {
+    ci_ssh_public_keys = [""]
+  }
+
+  expect_failures = [var.ci_ssh_public_keys]
+}
+
+# A key added later must not replace the running server (its cloud-init runs once, at the first boot).
+run "changing_cloud_init_does_not_replace_the_running_server" {
+  assert {
+    condition     = strcontains(file("${path.module}/main.tf"), "ignore_changes = [user_data]")
+    error_message = "hcloud_server.preview must ignore changes of user_data."
+  }
+}

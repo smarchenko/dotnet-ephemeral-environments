@@ -112,7 +112,7 @@ function New-BasicAuthUsers {
     $env:EE_HT_PASSWORD = $Password
     try {
         $output = docker run --rm --env EE_HT_USER --env EE_HT_PASSWORD $script:HtpasswdImage `
-            sh -c 'printf %s "$EE_HT_PASSWORD" | htpasswd -niB "$EE_HT_USER"' 2>&1
+            sh -c 'printf %s "$EE_HT_PASSWORD" | htpasswd -niB -C 12 "$EE_HT_USER"' 2>&1
         $code = $LASTEXITCODE
     }
     finally {

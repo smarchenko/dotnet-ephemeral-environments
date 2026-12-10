@@ -6,13 +6,22 @@
     Containers, network and volumes of ee-<env> -> database and role ee_<env> -> worktree .ee/worktrees/<env> ->
     images ee/*:wt-<env>. Every step tolerates "already gone", so a half-deployed env can be destroyed and running it
     twice is fine. Images ee/*:<sha12> stay (other envs may use the same commit): remove unused ones with ./deploy/prune-images.ps1.
+    -Branch <name> removes every env deployed from that branch (exact name; none = nothing to do): what closing a pull
+    request runs.
 .EXAMPLE
     ./deploy/destroy.ps1 -Env demo-x
+.EXAMPLE
+    ./deploy/destroy.ps1 -Branch feature/x
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Env')]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Env')]
     [string] $Env,
+
+    # Every env deployed from this branch (instead of -Env).
+    [Parameter(Mandatory, ParameterSetName = 'Branch')]
+    [AllowEmptyString()]
+    [string] $Branch,
 
     # Required for a production env (prod, production).
     [switch] $Force,
@@ -24,4 +33,5 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-Use-DockerEnv -Server:$Server { Invoke-EnvDestroy -Env $Env -Force:$Force }
+$destroyArgs = if ($PSCmdlet.ParameterSetName -eq 'Branch') { @{ Branch = $Branch } } else { @{ Env = $Env } }
+Use-DockerEnv -Server:$Server { Invoke-EnvDestroy @destroyArgs -Force:$Force }

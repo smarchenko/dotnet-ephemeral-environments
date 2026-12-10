@@ -1,0 +1,119 @@
+# Helpers of the preview workflow (.github/workflows/preview.yml): safe names, the runner's ssh files, the pull request
+# comment. Pure functions, tested in tests/deploy/Ci.Tests.ps1; the workflow only wires them to steps.
+
+$ErrorActionPreference = 'Stop'
+
+function Assert-SafeRefName {
+    <#
+    .SYNOPSIS
+        Throws unless the value is safe to hand to git, ssh, docker and gh: 1-200 characters of [A-Za-z0-9._/-], not
+        starting with '-' (would be read as an option) and without '..'. Branch names and inputs come from outside.
+    #>
+    param(
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Value,
+        [Parameter(Mandatory)] [string] $Name
+    )
+    if ($Value.Length -lt 1 -or $Value.Length -gt 200 -or $Value -notmatch '^[A-Za-z0-9._/-]+$' -or $Value.StartsWith('-') -or $Value.Contains('..')) {
+        throw "$Name '$Value' is not allowed (1-200 characters of letters, digits, . _ / -; no leading '-', no '..')."
+    }
+}
+
+function Assert-SafeAddress([string] $Address) {
+    $ipv4 = '^(\d{1,3}\.){3}\d{1,3}$'
+    $hostName = '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'
+    if ($Address -notmatch $ipv4 -and $Address -notmatch $hostName) { throw "Server address '$Address' is not an IPv4 address or a host name." }
+}
+
+function New-SshConfig {
+    <# .SYNOPSIS The ~/.ssh/config block of the runner: Host ee-server, user deploy, the CI key only, a known host only. #>
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Address,
+        [Parameter(Mandatory)] [string] $KeyPath
+    )
+    Assert-SafeAddress $Address
+    if ($KeyPath -match '[\r\n]') { throw 'Key path must be one line.' }
+    @(
+        'Host ee-server'
+        "    HostName $Address"
+        '    User deploy'
+        "    IdentityFile $KeyPath"
+        '    IdentitiesOnly yes'
+        '    StrictHostKeyChecking yes'
+        ''
+    ) -join "`n"
+}
+
+function New-KnownHostsLine {
+    <# .SYNOPSIS A known_hosts line pinning the server's host key (type and key; a whole ssh-keyscan line is accepted). #>
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Address,
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $HostKey
+    )
+    Assert-SafeAddress $Address
+    $tokens = @("$HostKey".Trim() -split '\s+' | Where-Object { $_ })
+    if ($tokens.Count -lt 2) { throw 'The host key must be "<type> <key>", e.g. "ssh-ed25519 AAAA...".' }
+    $type, $key = $tokens[-2], $tokens[-1]
+    if ($type -notmatch '^(ssh-[a-z0-9]+|ecdsa-sha2-[a-z0-9]+)$' -or $key -notmatch '^[A-Za-z0-9+/=]+$') { throw 'The host key is malformed.' }
+    "$Address $type $key"
+}
+
+function Get-PreviewMarker([Parameter(Mandatory)] [string] $Env) { "<!-- ee-preview:$Env -->" }
+
+# A value inside a code span: no backticks, no line breaks, so it cannot open markup, mentions or headings.
+function ConvertTo-CodeSpan([AllowEmptyString()] [string] $Value) {
+    '`' + (($Value -replace '[`\r\n]', '').Trim()) + '`'
+}
+
+function New-PreviewComment {
+    <# .SYNOPSIS Text of the one comment a preview env gets on its pull request (edited on every deploy). #>
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Env,
+        [Parameter(Mandatory)] [string] $Branch,
+        [Parameter(Mandatory)] [string] $Commit,
+        [Parameter(Mandatory)] [string] $DeployedAt,
+        [Parameter(Mandatory)] [string] $WebUrl,
+        [Parameter(Mandatory)] [string] $ApiUrl,
+        [Parameter(Mandatory)] [ValidateSet('passed', 'failed', 'skipped')] [string] $Smoke,
+        [string] $RunUrl
+    )
+    $icon = switch ($Smoke) { 'passed' { 'passed' } 'failed' { 'FAILED' } default { 'skipped' } }
+    $lines = @(
+        (Get-PreviewMarker -Env $Env)
+        "### Preview $(ConvertTo-CodeSpan $Env)"
+        ''
+        "- Web: $(ConvertTo-CodeSpan $WebUrl)"
+        "- API: $(ConvertTo-CodeSpan $ApiUrl) (Swagger: ``/swagger``)"
+        "- Branch: $(ConvertTo-CodeSpan $Branch), commit $(ConvertTo-CodeSpan $Commit)"
+        "- Deployed: $(ConvertTo-CodeSpan $DeployedAt)"
+        "- Smoke test (Bruno): **$icon**"
+    )
+    if ($RunUrl) { $lines += "- Run: $RunUrl" }
+    $lines += @('', 'The page asks for the preview password (user `qa`).')
+    $lines -join "`n"
+}
+
+function New-PreviewRemovedComment {
+    <# .SYNOPSIS The same comment after the env is destroyed. #>
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Env,
+        [Parameter(Mandatory)] [string] $Branch
+    )
+    @((Get-PreviewMarker -Env $Env), "### Preview $(ConvertTo-CodeSpan $Env)", '', "Preview removed (branch $(ConvertTo-CodeSpan $Branch)).") -join "`n"
+}
+
+function Select-PreviewComment {
+    <# .SYNOPSIS The comment to edit: written by github-actions[bot] and starting with the marker. Anyone can copy a marker. #>
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Comments,
+        [Parameter(Mandatory)] [string] $Marker
+    )
+    $Comments | Where-Object { $_.user.login -ceq 'github-actions[bot]' -and "$($_.body)".StartsWith($Marker, [StringComparison]::Ordinal) } |
+        Select-Object -First 1
+}
+
+Export-ModuleMember -Function Assert-SafeRefName, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
+New-PreviewRemovedComment, Select-PreviewComment
