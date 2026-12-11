@@ -556,11 +556,12 @@ from zero). Settings live in `.ee/server.env` (template `deploy/server.env.examp
 ./deploy/destroy.ps1 -Server -Env demo          # containers, database, role, local worktree
 ./deploy/destroy.ps1 -Server -Branch feature/x  # every env deployed from that branch (exact name; none = nothing to do)
 ./deploy/list.ps1 -Server -Branch feature/x -Names   # only the env names of that branch, one per line (for scripts)
+./deploy/list.ps1 -Server -Json                 # the envs as one JSON array (Env, Branch, Commit, DeployedAt, Flags, Url), for scripts
 ./deploy/prune-images.ps1 -Server               # images the server pulled and no env uses
 ```
 What differs from local: `https://<env>.preview.<domain>` and `https://<env>-api.preview.<domain>` behind one password
 (user `qa`); only the committed code is deployed; the dashboards, Postgres and OTLP are reachable only through an SSH
-tunnel; the platform changes only with `platform.ps1 up -Server -Recreate`. `destroy` does not delete the images from
+tunnel ([how](server.md#8-start-the-platform-on-the-server)); the platform changes only with `platform.ps1 up -Server -Recreate`. `destroy` does not delete the images from
 the registry (ghcr.io keeps them; delete old ones on GitHub). A `-Server` command on an env needs its worktree
 `.ee/worktrees/<env>` on this machine (it is made by the deploy that ran here).
 
@@ -580,7 +581,16 @@ One-time setup (key, Environment `preview`, package access): [server.md](server.
 | **Actions > preview > Run workflow**, `deploy`, a branch (env name empty = from the branch) | Builds the commit, pushes to ghcr.io, deploys, runs the Bruno smoke test, posts **one comment** with the links in the open PR of the branch |
 | Push to a branch that **has an env** | The env is redeployed, the same comment is edited. A branch with no env: nothing happens (green) |
 | Run workflow, `destroy` | Removes the env (or all envs of the branch); the comment says so |
+| Run workflow, `list` | Changes nothing: a table of **every env on the server** (env, branch, flags, commit, time, link) in the summary of the run |
 | **Close or merge the PR** | Removes every env of the head branch with the scripts of the **base** branch tip; the comment becomes "Preview removed" |
+
+**Flags and several envs of one branch.** The field `flags` of Run workflow takes what `deploy.ps1 -Flags` takes, switching
+flags **on**: `ProductStats` (on in Api and Web), `Web:NewBadge` (only Web), `ProductStats=false` (off); empty = the
+defaults of `appsettings.json`, all off. With the field `env` that gives variants of one branch to compare, e.g. run
+twice from the same branch: `env=flag-on`, `flags=ProductStats` and `env=flag-off`, no flags. Each env has its own
+comment (with a `Flags:` line). **A push keeps each env's flags** (read from its label `ee.flags`, the Flags column of
+`list`), so it does not turn them off. Change the flags of an env by running `deploy` again with the same `env`.
+Keep a few envs per branch: the server has 4 GB and no memory limits yet.
 
 A failed smoke test turns the job red but **the env stays** (to look at); the comment says `failed`. The input `force`
 allows an env owned by another branch (deploy over it, or destroy it). A pull request from a fork is ignored. Logs hold no IP, password or key (checked

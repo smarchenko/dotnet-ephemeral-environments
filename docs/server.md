@@ -185,6 +185,19 @@ Test-NetConnection 162.55.181.126 -Port 8090     # TcpTestSucceeded : False  (th
 ```
 The dashboards, Postgres and the Traefik API are reached through an SSH tunnel; `up -Server` prints the command.
 
+**Open the dashboards** (they listen on the server's `127.0.0.1` only, so there is no access without the tunnel and no
+password page: the SSH key is the login). In a separate PowerShell window, which stays open while you use them:
+```powershell
+ssh -N -L 28090:127.0.0.1:8090 -L 28888:127.0.0.1:18888 ee-server        # Ctrl+C closes the tunnel
+```
+| What | Address while the tunnel is open |
+|---|---|
+| Traefik (routers, services, middlewares) | <http://localhost:28090/dashboard/> (the trailing `/` matters) |
+| Aspire (traces, logs, metrics of every env) | <http://localhost:28888> |
+
+`ee-server` is the `Host` block of your `~/.ssh/config` (section 6), not a certificate. Add `-L 25442:127.0.0.1:5442` for
+Postgres, or use `db-connect.ps1 -Server`. The Traefik dashboard shows the QA password's hash: do not share screenshots of it.
+
 ## 9. Deploy an env to the server
 
 The images are built on your machine and pushed to a registry (GitHub's `ghcr.io`); the server only pulls them.

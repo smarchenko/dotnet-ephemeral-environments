@@ -35,6 +35,12 @@ Describe 'preview.yml' {
         $script:text | Should -Not -Match '(?m)\b(opened|reopened|labeled)\b'
     }
 
+    It 'offers the list action, and its job can read the repository and nothing else' {
+        $script:text | Should -Match 'options: \[deploy, destroy, list\]'
+        $script:text | Should -Match '(?m)^  list:\s*$'
+        $script:text | Should -Match "inputs\.action == 'list'"
+    }
+
     It 'gives every job only the permissions it needs: contents: read by default, packages: write only to deploy' {
         function Get-Permissions([string] $pattern) {
             $block = [regex]::Match($script:text, $pattern).Groups[1].Value
@@ -43,11 +49,21 @@ Describe 'preview.yml' {
         Get-Permissions '(?m)^permissions:[ ]*\r?\n((?:[ ]+\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read')
         Get-Permissions '(?ms)^  deploy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'packages: write', 'pull-requests: write')
         Get-Permissions '(?ms)^  destroy:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read', 'pull-requests: write')
+        Get-Permissions '(?ms)^  list:.*?^    permissions:[ ]*\r?\n((?:[ ]{6}\S[^\r\n]*\r?\n)+)' | Should -Be @('contents: read')
+    }
+
+    It 'takes the flags as an input and hands them to the scripts only through env:' {
+        $script:text | Should -Match '(?ms)workflow_dispatch:.*?
+      flags:\s*
+        description:'
+        $script:text | Should -Match 'FLAGS_INPUT: \$\{\{ inputs\.flags \}\}'
+        $script:text | Should -Match 'FLAGS_MAP: \$\{\{ steps\.targets\.outputs\.flags \}\}'
+        $script:text | Should -Match 'ConvertFrom-Json -AsHashtable'
     }
 
     It 'uses the Environment preview in every job' {
         $jobs = [regex]::Matches($script:text, '(?m)^  [a-z-]+:\s*$' ).Count
-        ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 2
+        ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 3
     }
 
     It 'guards every pull_request job against forks' {
@@ -57,7 +73,7 @@ Describe 'preview.yml' {
 
     It 'never lets a deploy be cancelled halfway and bounds every job in time' {
         ([regex]::Matches($script:text, 'cancel-in-progress: false')).Count | Should -BeGreaterOrEqual 2
-        ([regex]::Matches($script:text, 'timeout-minutes:')).Count | Should -BeGreaterOrEqual 2
+        ([regex]::Matches($script:text, 'timeout-minutes:')).Count | Should -BeGreaterOrEqual 3
     }
 
     It 'checks out without persisting the token, every time' {
@@ -126,16 +142,92 @@ Describe 'deploy/ci/resolve-targets.ps1' {
     It 'uses the env input when given' {
         (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'demo')).Out | Should -Contain 'targets=demo'
     }
-    It 'rejects an unsafe branch: <_>' -ForEach @('a;b', '-rf', 'a b', 'x$(id)') {
+    It 'writes the flags of the target as a JSON map' {
+        $r = Invoke-Resolve @('-Branch', 'feature/Add-X', '-Flags', 'ProductStats')
+        $r.Code | Should -Be 0
+        $r.Out | Should -Contain 'flags={"add-x":"ProductStats"}'
+    }
+    It 'writes an empty string when no flags are given' {
+        (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'demo')).Out | Should -Contain 'flags={"demo":""}'
+    }
+    It 'refuses unsafe flags before writing anything' {
+        $r = Invoke-Resolve @('-Branch', 'feature/x', '-Flags', 'a;b')
+        $r.Code | Should -Not -Be 0
+        $r.Out.Count | Should -Be 0
+    }
+    It 'rejects an unsafe branch: <_>\' -ForEach @('a;b', '-rf', 'a b', 'x$(id)') {
         (Invoke-Resolve @('-Branch', $_)).Code | Should -Not -Be 0
     }
     It 'rejects an env that is not in normal form' {
         (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'Demo X')).Code | Should -Not -Be 0
     }
+
+    # A push: the envs and their flags come from the server, here from a fake list.ps1 next to a copy of the script.
+    Context '-Existing' {
+        BeforeAll {
+            $deploy = Join-Path $TestDrive 'existing/deploy'
+            $null = New-Item -ItemType Directory -Force (Join-Path $deploy 'ci')
+            Copy-Item (Join-Path $script:root 'deploy/lib') $deploy -Recurse
+            Copy-Item $script:resolve (Join-Path $deploy 'ci')
+            Set-Content (Join-Path $deploy 'list.ps1') 'param([switch] $Server, [string] $Branch, [switch] $Json) $env:FAKE_ENVS'
+            $script:realResolve = $script:resolve
+            $script:resolve = Join-Path $deploy 'ci/resolve-targets.ps1'
+        }
+        AfterAll {
+            $script:resolve = $script:realResolve
+            Remove-Item env:FAKE_ENVS -ErrorAction SilentlyContinue
+        }
+        It 'takes the envs of the branch, each with the flags it has' {
+            $env:FAKE_ENVS = '[{"Env":"flag-off","Flags":""},{"Env":"flag-on","Flags":"Api:A=true;Web:A=true"}]'
+            $r = Invoke-Resolve @('-Branch', 'feature/x', '-Existing')
+            $r.Code | Should -Be 0
+            $r.Out | Should -Contain 'targets=flag-off flag-on'
+            $r.Out | Should -Contain 'flags={"flag-off":"","flag-on":"Api:A=true,Web:A=true"}'
+        }
+        It 'has no target when the branch has no env' {
+            $env:FAKE_ENVS = '[]'
+            $r = Invoke-Resolve @('-Branch', 'feature/x', '-Existing')
+            $r.Code | Should -Be 0
+            $r.Out | Should -Contain 'targets='
+            $r.Out | Should -Contain 'flags={}'
+        }
+    }
+}
+
+# The real list.ps1 next to a fake module instead of Docker: what resolve-targets and summarize-envs read.
+Describe 'deploy/list.ps1 -Json' {
+    BeforeAll {
+        $deploy = Join-Path $TestDrive 'list/deploy'
+        $null = New-Item -ItemType Directory -Force (Join-Path $deploy 'lib')
+        Copy-Item (Join-Path $script:root 'deploy/list.ps1') $deploy
+        Set-Content (Join-Path $deploy 'lib/EphemeralEnvs.Deploy.psm1') @'
+function Use-DockerEnv { param([scriptblock] $ScriptBlock, [switch] $Server) & $ScriptBlock }
+function Get-DeployedEnvs { if ($env:FAKE_ROWS) { $env:FAKE_ROWS | ConvertFrom-Json } }
+function Get-EnvsOfBranch { param($Rows, $Branch) @($Rows | Where-Object Branch -ceq $Branch | ForEach-Object Env) }
+'@
+        $script:list = Join-Path $deploy 'list.ps1'
+        function script:Invoke-List([string[]] $Arguments) { (& pwsh -NoProfile -File $script:list @Arguments) -join '' }
+    }
+    AfterAll { Remove-Item env:FAKE_ROWS -ErrorAction SilentlyContinue }
+
+    It 'prints [] when the server has no env' {
+        $env:FAKE_ROWS = ''
+        Invoke-List @('-Json') | Should -BeExactly '[]'
+    }
+    It 'prints [] when the branch has no env' {
+        $env:FAKE_ROWS = '[{"Env":"a","Branch":"feature/a","Orphan":false}]'
+        Invoke-List @('-Json', '-Branch', 'feature/x') | Should -BeExactly '[]'
+    }
+    It 'prints an array even for one env, without the orphan databases' {
+        $env:FAKE_ROWS = '[{"Env":"a","Branch":"feature/a","Orphan":false},{"Env":"gone","Branch":"(database only)","Orphan":true}]'
+        $json = Invoke-List @('-Json')
+        $json | Should -BeLike '`[{"Env":"a",*}`]'
+        @($json | ConvertFrom-Json).Env | Should -Be 'a'
+    }
 }
 
 Describe 'the other CI scripts' {
-    It '<_> exists and parses' -ForEach 'update-comment.ps1' {
+    It '<_> exists and parses' -ForEach 'update-comment.ps1', 'summarize-envs.ps1' {
         $path = Join-Path $script:root "deploy/ci/$_"
         $path | Should -Exist
         $errors = $null

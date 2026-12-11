@@ -18,6 +18,35 @@ function Assert-SafeRefName {
     }
 }
 
+function Assert-SafeFlags {
+    <#
+    .SYNOPSIS
+        Throws unless the flags (the -Flags list of deploy.ps1: Name, Name=false, Api:Name, Web:Name=true, comma
+        separated) are plain: empty, or up to 200 characters of letters, digits and _ : , = . -. They come from outside.
+    #>
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Value)
+    if ($Value -ne '' -and $Value -notmatch '^[A-Za-z0-9_:,=.-]{1,200}\z') {
+        throw "Flags '$Value' are not allowed (up to 200 characters of letters, digits and _ : , = . -)."
+    }
+}
+
+function ConvertTo-FlagsList {
+    <# .SYNOPSIS The label ee.flags of an env (Api:A=true;Web:B=false) as the list deploy.ps1 -Flags takes (Api:A=true,Web:B=false). #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Label)
+    $list = $Label -replace ';', ','
+    Assert-SafeFlags $list
+    $list
+}
+
+function ConvertFrom-EnvListJson {
+    <# .SYNOPSIS The envs of `list.ps1 -Json` as objects with Env and Flags (already as a -Flags list). #>
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Json)
+    foreach ($row in @($Json | ConvertFrom-Json)) {
+        [pscustomobject]@{ Env = "$($row.Env)"; Flags = ConvertTo-FlagsList "$($row.Flags)" }
+    }
+}
+
 function Assert-SafeAddress([string] $Address) {
     $ipv4 = '^(\d{1,3}\.){3}\d{1,3}\z'
     $hostName = '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?\z'
@@ -66,6 +95,25 @@ function ConvertTo-CodeSpan([AllowEmptyString()] [string] $Value) {
     '`' + (($Value -replace '[`\r\n]', '').Trim()) + '`'
 }
 
+function New-EnvTable {
+    <#
+    .SYNOPSIS
+        Markdown table of the envs (rows of `list.ps1 -Json`) for the summary of a run. Values come from labels on the
+        server, so each goes through a code span and a pipe cannot add a column. Web is a link only for our own https address.
+    #>
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Rows)
+    if ($Rows.Count -eq 0) { return 'No environments.' }
+    $cell = { param([string] $Value) (ConvertTo-CodeSpan $Value) -replace '\|', '\|' }
+    $lines = @('| Env | Branch | Flags | Commit | Deployed | Web |', '| --- | --- | --- | --- | --- | --- |')
+    foreach ($row in $Rows) {
+        $flags = if ($row.Flags) { & $cell "$($row.Flags)" } else { 'defaults' }
+        $web = if ("$($row.Url)" -match '^https://[A-Za-z0-9.-]+$') { "$($row.Url)" } else { & $cell "$($row.Url)" }
+        $lines += "| $(& $cell "$($row.Env)") | $(& $cell "$($row.Branch)") | $flags | $(& $cell "$($row.Commit)") | $(& $cell "$($row.DeployedAt)") | $web |"
+    }
+    $lines -join "`n"
+}
+
 function New-PreviewComment {
     <# .SYNOPSIS Text of the one comment a preview env gets on its pull request (edited on every deploy). #>
     [OutputType([string])]
@@ -77,7 +125,9 @@ function New-PreviewComment {
         [Parameter(Mandatory)] [string] $WebUrl,
         [Parameter(Mandatory)] [string] $ApiUrl,
         [Parameter(Mandatory)] [ValidateSet('passed', 'failed', 'skipped')] [string] $Smoke,
-        [string] $RunUrl
+        [string] $RunUrl,
+        # The -Flags list the env runs with; empty = the defaults of the apps.
+        [AllowEmptyString()] [string] $Flags = ''
     )
     $icon = switch ($Smoke) { 'passed' { 'passed' } 'failed' { 'FAILED' } default { 'skipped' } }
     $lines = @(
@@ -87,6 +137,7 @@ function New-PreviewComment {
         "- Web: $(ConvertTo-CodeSpan $WebUrl)"
         "- API: $(ConvertTo-CodeSpan $ApiUrl) (Swagger: ``/swagger``)"
         "- Branch: $(ConvertTo-CodeSpan $Branch), commit $(ConvertTo-CodeSpan $Commit)"
+        "- Flags: $(if ($Flags) { ConvertTo-CodeSpan $Flags } else { 'defaults' })"
         "- Deployed: $(ConvertTo-CodeSpan $DeployedAt)"
         "- Smoke test (Bruno): **$icon**"
     )
@@ -115,5 +166,5 @@ function Select-PreviewComment {
         Select-Object -First 1
 }
 
-Export-ModuleMember -Function Assert-SafeRefName, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
+Export-ModuleMember -Function Assert-SafeRefName, New-EnvTable, Assert-SafeFlags, ConvertTo-FlagsList, ConvertFrom-EnvListJson, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
 New-PreviewRemovedComment, Select-PreviewComment

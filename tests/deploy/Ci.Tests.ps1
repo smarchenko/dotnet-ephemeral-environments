@@ -15,6 +15,68 @@ Describe 'Assert-SafeRefName' {
     }
 }
 
+Describe 'Assert-SafeFlags' {
+    It 'accepts <_>' -ForEach @('', 'ProductStats', 'Web:NewBadge', 'Api:ProductStats=false,Web:NewBadge') {
+        { Assert-SafeFlags $_ } | Should -Not -Throw
+    }
+    It 'rejects <_>' -ForEach @('a;b', 'a b', '$(x)', 'a|b', 'a`b', "ok`n", ('a' * 201)) {
+        { Assert-SafeFlags $_ } | Should -Throw '*not allowed*'
+    }
+}
+
+Describe 'ConvertTo-FlagsList' {
+    It 'turns the label of the server into the list deploy.ps1 takes' {
+        ConvertTo-FlagsList 'Api:A=true;Web:B=false' | Should -Be 'Api:A=true,Web:B=false'
+    }
+    It 'keeps an empty label empty' { ConvertTo-FlagsList '' | Should -Be '' }
+    It 'refuses a label that is not flags' { { ConvertTo-FlagsList 'a;b b' } | Should -Throw }
+}
+
+Describe 'ConvertFrom-EnvListJson' {
+    It 'gives each env and its flags as a list' {
+        $json = '[{"Env":"a","Branch":"feature/a","Flags":"Api:A=true;Web:A=true"},{"Env":"b","Branch":"feature/a","Flags":""}]'
+        $rows = @(ConvertFrom-EnvListJson $json)
+        $rows.Count | Should -Be 2
+        $rows[0].Env | Should -Be 'a'
+        $rows[0].Flags | Should -Be 'Api:A=true,Web:A=true'
+        $rows[1].Flags | Should -Be ''
+    }
+    It 'gives nothing for an empty list' { @(ConvertFrom-EnvListJson '[]').Count | Should -Be 0 }
+}
+
+Describe 'New-EnvTable' {
+    BeforeAll {
+        $script:rows = @(
+            [pscustomobject]@{ Env = 'flag-on'; Branch = 'feature/x'; Commit = 'abcdef123456'; DeployedAt = '2026-12-10T08:00:00Z'; Flags = 'Api:A=true;Web:A=true'; Url = 'https://flag-on.preview.example.test' }
+            [pscustomobject]@{ Env = 'flag-off'; Branch = 'feature/x'; Commit = 'abcdef123456'; DeployedAt = '2026-12-10T08:05:00Z'; Flags = ''; Url = 'https://flag-off.preview.example.test' }
+        )
+    }
+    It 'has a header, a separator and one line per env' {
+        $lines = (New-EnvTable $script:rows) -split "`n"
+        $lines.Count | Should -Be 4
+        $lines[0] | Should -Be '| Env | Branch | Flags | Commit | Deployed | Web |'
+        $lines[1] | Should -Match '^\|(\s*---\s*\|){6}$'
+    }
+    It 'shows the flags of each env and says defaults for none' {
+        $text = New-EnvTable $script:rows
+        $text | Should -Match 'Api:A=true;Web:A=true'
+        $text | Should -Match 'flag-off.*defaults'
+    }
+    It 'links the Web address' {
+        New-EnvTable $script:rows | Should -Match 'https://flag-on\.preview\.example\.test'
+    }
+    It 'keeps six columns when a value has a pipe, a backtick or a newline' {
+        $hostile = @($script:rows[0].PSObject.Copy())
+        $hostile[0].Branch = "a|b`c`nd"
+        $hostile[0].Flags = 'x|y'
+        $line = ((New-EnvTable $hostile) -split "`n")[2]
+        @($line -split '(?<!\\)\|').Count | Should -Be 8
+    }
+    It 'says so when there is no env' {
+        New-EnvTable @() | Should -Be 'No environments.'
+    }
+}
+
 Describe 'New-SshConfig' {
     It 'writes the block the workflow needs' {
         $text = New-SshConfig -Address '203.0.113.7' -KeyPath '/home/runner/.ssh/ee_ci'
@@ -64,6 +126,11 @@ Describe 'Preview comments' {
         $text | Should -Match 'abcdef123456'
         $text | Should -Match 'passed'
         (New-PreviewComment @script:args1 -Smoke failed) | Should -Match 'failed'
+    }
+    It 'shows the flags of the env, or says defaults' {
+        $lines = (New-PreviewComment @script:args1 -Smoke passed -Flags 'Api:A=true,Web:A=true') -split "`n"
+        $lines | Should -Contain '- Flags: `Api:A=true,Web:A=true`'
+        (New-PreviewComment @script:args1 -Smoke passed) -split "`n" | Should -Contain '- Flags: defaults'
     }
     It 'never mentions a password or an authorization value' {
         $text = New-PreviewComment @script:args1 -Smoke passed
