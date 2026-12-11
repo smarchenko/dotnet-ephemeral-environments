@@ -86,3 +86,4 @@ Several environments side by side, one per branch:
 | [docs/architecture.md](docs/architecture.md) | Repository layout, CQRS, naming and validation rules, architecture tests |
 | [docs/STATUS.md](docs/STATUS.md), [docs/decisions.md](docs/decisions.md) | Current step and roadmap; decisions that still hold |
 | [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs, starting with the [overall design](docs/superpowers/specs/2026-11-11-branch-deployment-design.md) |
+
