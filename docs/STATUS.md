@@ -21,14 +21,9 @@ A PoC, but as close to a real project as reasonable.
   destroys, one PR comment, red smoke keeps the env, no IP/password/key in logs. [Spec](superpowers/specs/2026-12-09-stage-6b-preview-deploy-design.md),
   [plan](superpowers/plans/2026-12-09-stage-6b-preview-deploy.md); how to use: [environments.md](environments.md#preview-from-github).
   Fixes found by the run: destroy checked out `base.sha` (now the base branch), `Test-DockerImage` leaked `$LASTEXITCODE`.
-  **Now: 6b-2** (decided 2026-12-10: no labels; a `flags` input on Run workflow, several envs per branch with their own flags,
-  a push keeps each env's flags, a `list` action with a table in the run summary). [Spec](superpowers/specs/2026-12-10-stage-6b2-preview-flags-design.md),
-  [plan](superpowers/plans/2026-12-10-stage-6b2-preview-flags.md) (4 tasks), inline, branch `feature/preview-flags`, ledger
-  `.superpowers/sdd/2026-12-10-stage-6b2-preview-flags/`. Tasks 1-3 and the docs of Task 4 are done and committed. **Next:** the
-  user's acceptance run on GitHub (plan Task 4 step 2: two envs `flag-on`/`flag-off`, push keeps flags, action `list`, `flags=a;b`
-  refused, close PR), then Claude scans the run logs for IP/password/key (`gh run view --log`) and closes 6b-2.
-  The run found two push failures, both fixed with tests: `$existing` = the switch `$Existing` in `resolve-targets.ps1`
-  (committed), and `list.ps1 -Json` printed nothing instead of `[]` with no env (waits for the user's commit and push).
+- **Stage 6b-2 closed** (2026-12-11, PR #35 merged after the acceptance run): `flags` input, several envs per branch, a push
+  keeps each env's flags, action `list`; run logs scanned, no IP/password/key. [Spec](superpowers/specs/2026-12-10-stage-6b2-preview-flags-design.md),
+  [plan](superpowers/plans/2026-12-10-stage-6b2-preview-flags.md). **Next:** the user picks the next stage from the roadmap.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -50,7 +45,7 @@ A PoC, but as close to a real project as reasonable.
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
-| 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | |
+| 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
 | 7 | Nightly cleanup | |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
@@ -59,6 +54,9 @@ A PoC, but as close to a real project as reasonable.
 | C3 | (opt., last) CQRS with a separate read store | |
 
 ## Deferred minors (from final reviews; the user decides)
+
+- 6b-2: bad `flags` are refused by the "Which envs" step, after the SSH key is written to the runner (no connection is
+  made); checking them in an earlier step would refuse them before the key exists.
 
 - 6b-1 review (2026-12-10), not fixed: the concurrency group is built from the raw inputs, not the normalised env name,
   and GitHub keeps one waiting run per group, so a queued destroy can be replaced by a later run of that branch (the env
