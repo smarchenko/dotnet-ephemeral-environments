@@ -44,7 +44,9 @@ Use-DockerEnv -Server:$Server {
         return
     }
     if ($Json) {
-        @($envs | Where-Object { -not $_.Orphan } | Select-Object Env, Branch, Commit, DeployedAt, Flags, Url) | ConvertTo-Json -AsArray -Compress
+        # -InputObject, not a pipe: an empty pipe prints nothing at all instead of [].
+        $rows = @($envs | Where-Object { -not $_.Orphan } | Select-Object Env, Branch, Commit, DeployedAt, Flags, Url)
+        ConvertTo-Json -InputObject $rows -Compress
         return
     }
     if ($envs.Count -eq 0) {

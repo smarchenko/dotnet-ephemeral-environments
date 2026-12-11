@@ -27,7 +27,8 @@ A PoC, but as close to a real project as reasonable.
   `.superpowers/sdd/2026-12-10-stage-6b2-preview-flags/`. Tasks 1-3 and the docs of Task 4 are done and committed. **Next:** the
   user's acceptance run on GitHub (plan Task 4 step 2: two envs `flag-on`/`flag-off`, push keeps flags, action `list`, `flags=a;b`
   refused, close PR), then Claude scans the run logs for IP/password/key (`gh run view --log`) and closes 6b-2.
-  The run found: a push failed in `resolve-targets.ps1` (`$existing` = the switch `$Existing`); fixed with tests, waits for the user's commit and push.
+  The run found two push failures, both fixed with tests: `$existing` = the switch `$Existing` in `resolve-targets.ps1`
+  (committed), and `list.ps1 -Json` printed nothing instead of `[]` with no env (waits for the user's commit and push).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec

@@ -194,6 +194,38 @@ Describe 'deploy/ci/resolve-targets.ps1' {
     }
 }
 
+# The real list.ps1 next to a fake module instead of Docker: what resolve-targets and summarize-envs read.
+Describe 'deploy/list.ps1 -Json' {
+    BeforeAll {
+        $deploy = Join-Path $TestDrive 'list/deploy'
+        $null = New-Item -ItemType Directory -Force (Join-Path $deploy 'lib')
+        Copy-Item (Join-Path $script:root 'deploy/list.ps1') $deploy
+        Set-Content (Join-Path $deploy 'lib/EphemeralEnvs.Deploy.psm1') @'
+function Use-DockerEnv { param([scriptblock] $ScriptBlock, [switch] $Server) & $ScriptBlock }
+function Get-DeployedEnvs { if ($env:FAKE_ROWS) { $env:FAKE_ROWS | ConvertFrom-Json } }
+function Get-EnvsOfBranch { param($Rows, $Branch) @($Rows | Where-Object Branch -ceq $Branch | ForEach-Object Env) }
+'@
+        $script:list = Join-Path $deploy 'list.ps1'
+        function script:Invoke-List([string[]] $Arguments) { (& pwsh -NoProfile -File $script:list @Arguments) -join '' }
+    }
+    AfterAll { Remove-Item env:FAKE_ROWS -ErrorAction SilentlyContinue }
+
+    It 'prints [] when the server has no env' {
+        $env:FAKE_ROWS = ''
+        Invoke-List @('-Json') | Should -BeExactly '[]'
+    }
+    It 'prints [] when the branch has no env' {
+        $env:FAKE_ROWS = '[{"Env":"a","Branch":"feature/a","Orphan":false}]'
+        Invoke-List @('-Json', '-Branch', 'feature/x') | Should -BeExactly '[]'
+    }
+    It 'prints an array even for one env, without the orphan databases' {
+        $env:FAKE_ROWS = '[{"Env":"a","Branch":"feature/a","Orphan":false},{"Env":"gone","Branch":"(database only)","Orphan":true}]'
+        $json = Invoke-List @('-Json')
+        $json | Should -BeLike '`[{"Env":"a",*}`]'
+        @($json | ConvertFrom-Json).Env | Should -Be 'a'
+    }
+}
+
 Describe 'the other CI scripts' {
     It '<_> exists and parses' -ForEach 'update-comment.ps1', 'summarize-envs.ps1' {
         $path = Join-Path $script:root "deploy/ci/$_"
