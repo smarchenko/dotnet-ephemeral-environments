@@ -161,6 +161,37 @@ Describe 'deploy/ci/resolve-targets.ps1' {
     It 'rejects an env that is not in normal form' {
         (Invoke-Resolve @('-Branch', 'feature/x', '-Env', 'Demo X')).Code | Should -Not -Be 0
     }
+
+    # A push: the envs and their flags come from the server, here from a fake list.ps1 next to a copy of the script.
+    Context '-Existing' {
+        BeforeAll {
+            $deploy = Join-Path $TestDrive 'existing/deploy'
+            $null = New-Item -ItemType Directory -Force (Join-Path $deploy 'ci')
+            Copy-Item (Join-Path $script:root 'deploy/lib') $deploy -Recurse
+            Copy-Item $script:resolve (Join-Path $deploy 'ci')
+            Set-Content (Join-Path $deploy 'list.ps1') 'param([switch] $Server, [string] $Branch, [switch] $Json) $env:FAKE_ENVS'
+            $script:realResolve = $script:resolve
+            $script:resolve = Join-Path $deploy 'ci/resolve-targets.ps1'
+        }
+        AfterAll {
+            $script:resolve = $script:realResolve
+            Remove-Item env:FAKE_ENVS -ErrorAction SilentlyContinue
+        }
+        It 'takes the envs of the branch, each with the flags it has' {
+            $env:FAKE_ENVS = '[{"Env":"flag-off","Flags":""},{"Env":"flag-on","Flags":"Api:A=true;Web:A=true"}]'
+            $r = Invoke-Resolve @('-Branch', 'feature/x', '-Existing')
+            $r.Code | Should -Be 0
+            $r.Out | Should -Contain 'targets=flag-off flag-on'
+            $r.Out | Should -Contain 'flags={"flag-off":"","flag-on":"Api:A=true,Web:A=true"}'
+        }
+        It 'has no target when the branch has no env' {
+            $env:FAKE_ENVS = '[]'
+            $r = Invoke-Resolve @('-Branch', 'feature/x', '-Existing')
+            $r.Code | Should -Be 0
+            $r.Out | Should -Contain 'targets='
+            $r.Out | Should -Contain 'flags={}'
+        }
+    }
 }
 
 Describe 'the other CI scripts' {

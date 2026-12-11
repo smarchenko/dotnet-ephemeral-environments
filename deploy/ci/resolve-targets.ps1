@@ -28,8 +28,9 @@ if ($Env) {
     $targets = @(Get-EnvName -Env $Env)
 }
 elseif ($Existing) {
-    $existing = @(ConvertFrom-EnvListJson ((& "$PSScriptRoot/../list.ps1" -Server -Branch $Branch -Json) -join ''))
-    $targets = @($existing | ForEach-Object { $_.Env })
+    # Not $existing: variables ignore case, so that is the [switch] $Existing and cannot hold the rows.
+    $deployed = @(ConvertFrom-EnvListJson ((& "$PSScriptRoot/../list.ps1" -Server -Branch $Branch -Json) -join ''))
+    $targets = @($deployed | ForEach-Object { $_.Env })
     foreach ($name in $targets) {
         if ($name -notmatch '^[a-z0-9][a-z0-9-]*\z') { throw "The server reported an env name that is not in normal form: '$name'." }
     }
@@ -40,7 +41,7 @@ else {
 
 $flagsOf = [ordered]@{}
 foreach ($name in $targets) {
-    $flagsOf[$name] = if ($Existing) { @($existing | Where-Object Env -eq $name)[0].Flags } else { $Flags }
+    $flagsOf[$name] = if ($Existing) { @($deployed | Where-Object Env -eq $name)[0].Flags } else { $Flags }
 }
 
 Write-Host "Branch '$Branch': $(if ($targets.Count) { 'env ' + ($targets -join ', ') } else { 'no env' })"
