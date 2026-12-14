@@ -29,7 +29,7 @@ A PoC, but as close to a real project as reasonable.
   branch `feature/nightly-cleanup`, ledger `.superpowers/sdd/2026-12-12-stage-7-nightly-cleanup/`. Task 1 (plan function and
   texts) committed; Task 2 (server inventory, prune dry run) committed;
   Task 3 (`cleanup.ps1`, reminder comment) committed;
-  Task 4 committed. Final review done, its minors fixed (**uncommitted, waits for the user's review/commit**); next: PR, then
+  Task 4 committed. Final review done, its minors fixed and committed; next: PR, then
   the user's acceptance after the merge (plan Task 4 step 6). Docker Linux engine fixed (2026-12-14, BuildKit state reset).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
