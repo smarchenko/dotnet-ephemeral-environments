@@ -27,8 +27,8 @@ A PoC, but as close to a real project as reasonable.
 - **Now: stage 7, nightly cleanup** (2026-12-11): [spec](superpowers/specs/2026-12-11-stage-7-nightly-cleanup-design.md) approved (2026-12-12);
   [plan](superpowers/plans/2026-12-12-stage-7-nightly-cleanup.md) (4 tasks), Native,
   branch `feature/nightly-cleanup`, ledger `.superpowers/sdd/2026-12-12-stage-7-nightly-cleanup/`. Task 1 (plan function and
-  texts) done, **uncommitted, waits for the user's review/commit**; next: Task 2 (server inventory, prune dry run).
-  Blocker: the Docker Linux engine is stopped (`500`; Windows engine works) — start it before Task 2 step 5; `ApiContract*` tests not run.
+  texts) committed; Task 2 (server inventory, prune dry run) done, **uncommitted, waits for the user's review/commit**;
+  next: Task 3 (`cleanup.ps1`, reminder comment). Docker Linux engine fixed (2026-12-14, BuildKit state reset).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
