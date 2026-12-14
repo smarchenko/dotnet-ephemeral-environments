@@ -1299,9 +1299,17 @@ function Invoke-EnvDestroy {
         [Parameter(Mandatory, ParameterSetName = 'Branch')] [AllowEmptyString()] [string] $Branch,
         # With -Env: the branch that asks (CI). An env of another branch needs -Force, as it does for deploy.
         [Parameter(ParameterSetName = 'Env')] [string] $AsBranch,
+        # With -Env: the deploy time (label ee.deployed-at) the caller decided about; an env deployed since then stays.
+        [Parameter(ParameterSetName = 'Env')] [string] $IfDeployedAt,
         [switch] $Force
     )
     if ($PSCmdlet.ParameterSetName -eq 'Env') {
+        if ($IfDeployedAt) {
+            $times = @(Get-EnvContainers -EnvName (Get-EnvName -Env $Env) | ForEach-Object { $_.Labels['ee.deployed-at'] } | Where-Object { $_ })
+            if (@($times | Where-Object { $_ -ne $IfDeployedAt }).Count) {
+                throw "Env '$Env' was deployed again since $IfDeployedAt; it is left alone."
+            }
+        }
         if ($AsBranch) {
             $owner = Get-EnvOwner @(Get-EnvContainers -EnvName (Get-EnvName -Env $Env))
             if ($owner -and $owner -ne $AsBranch -and -not $Force) {

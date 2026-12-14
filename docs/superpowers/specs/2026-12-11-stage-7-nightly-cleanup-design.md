@@ -163,7 +163,11 @@ Deviations from the plan:
   have dropped a live env's database as an orphan or pruned every image. `deploy`, `db-*` and `destroy` stop too.
 - Pull requests are read with all pages and matched to the branch case-sensitively.
 - A removal or reminder that failed is listed only under "Failed", not under "Removed" or "Reminders".
+- `destroy.ps1 -IfDeployedAt` (final review): an env deployed again since the cleanup read it is left alone.
 
 Accepted risk:
 - A retry of a failed first deploy that runs at the same moment as the cleanup: its database is older than 24 h and has
   no containers yet, so it can be dropped under the deploy. Deploying again repairs it.
+- A deploy of an env of a closed pull request that is still running (its containers not yet recreated) at the moment of
+  the destroy is not seen by `-IfDeployedAt`; the deploy then fails or brings the env back. Deploying again repairs it.
+- A dry run does not list the images of the envs it would destroy (documented in `environments.md`).

@@ -54,9 +54,12 @@ $failed = [System.Collections.Generic.List[object]]::new()
 if (-not $DryRun) {
     foreach ($action in $plan | Where-Object Action -In 'destroy', 'drop') {
         try {
-            # -AsBranch: an env another branch took over since the inventory is left alone.
+            # -AsBranch, -IfDeployedAt: an env taken over or deployed again since the inventory is left alone.
             $arguments = @{ Server = $true; Env = $action.Env }
-            if ($action.Action -eq 'destroy') { $arguments.AsBranch = $action.Branch }
+            if ($action.Action -eq 'destroy') {
+                $arguments.AsBranch = $action.Branch
+                $arguments.IfDeployedAt = "$(@($envs | Where-Object Env -ceq $action.Env)[0].DeployedAt)"
+            }
             & "$PSScriptRoot/../destroy.ps1" @arguments | Out-Host
         }
         catch {
@@ -65,7 +68,7 @@ if (-not $DryRun) {
             continue
         }
         if ($action.Action -ne 'destroy') { continue }
-        try { & "$PSScriptRoot/update-comment.ps1" -Env $action.Env -Branch $action.Branch -Removed -Pr $action.Pr }
+        try { & "$PSScriptRoot/update-comment.ps1" -Env $action.Env -Branch $action.Branch -Removed -Pr $action.Pr -NoSummary }
         catch { $failures.Add("Env '$($action.Env)' removed, its comment not edited: $($_.Exception.Message)") }
     }
 

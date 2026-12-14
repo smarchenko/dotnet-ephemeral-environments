@@ -29,8 +29,8 @@ A PoC, but as close to a real project as reasonable.
   branch `feature/nightly-cleanup`, ledger `.superpowers/sdd/2026-12-12-stage-7-nightly-cleanup/`. Task 1 (plan function and
   texts) committed; Task 2 (server inventory, prune dry run) committed;
   Task 3 (`cleanup.ps1`, reminder comment) committed;
-  Task 4 (`cleanup.yml`, docs) done, **uncommitted, waits for the user's review/commit**; next: final review of the
-  branch, PR, then the user's acceptance after the merge (plan Task 4 step 6). Docker Linux engine fixed (2026-12-14, BuildKit state reset).
+  Task 4 committed. Final review done, its minors fixed (**uncommitted, waits for the user's review/commit**); next: PR, then
+  the user's acceptance after the merge (plan Task 4 step 6). Docker Linux engine fixed (2026-12-14, BuildKit state reset).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -54,7 +54,7 @@ A PoC, but as close to a real project as reasonable.
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
-| 7 | Nightly cleanup | |
+| 7 | Nightly cleanup | In progress |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
 | O2 | Grafana (`otel-lgtm`) on the server | |
 | 8, 9, 10 | Azure DevOps; (opt.) Azure hosting; (opt.) Umbraco | |

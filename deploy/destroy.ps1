@@ -27,6 +27,10 @@ param(
     [Parameter(ParameterSetName = 'Env')]
     [string] $AsBranch,
 
+    # With -Env, for the nightly cleanup: the deploy time it decided about. An env deployed since then stays.
+    [Parameter(ParameterSetName = 'Env')]
+    [string] $IfDeployedAt,
+
     # Required for a production env (prod, production).
     [switch] $Force,
 
@@ -37,5 +41,5 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 
-$destroyArgs = if ($PSCmdlet.ParameterSetName -eq 'Branch') { @{ Branch = $Branch } } else { @{ Env = $Env; AsBranch = $AsBranch } }
+$destroyArgs = if ($PSCmdlet.ParameterSetName -eq 'Branch') { @{ Branch = $Branch } } else { @{ Env = $Env; AsBranch = $AsBranch; IfDeployedAt = $IfDeployedAt } }
 Use-DockerEnv -Server:$Server { Invoke-EnvDestroy @destroyArgs -Force:$Force }

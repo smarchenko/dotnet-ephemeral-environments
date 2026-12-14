@@ -16,7 +16,9 @@ param(
     [switch] $Removed,
     [int] $Pr = 0,
     # The -Flags list the env runs with (empty = defaults), shown in the comment.
-    [AllowEmptyString()] [string] $Flags = ''
+    [AllowEmptyString()] [string] $Flags = '',
+    # The caller writes its own job summary (the cleanup).
+    [switch] $NoSummary
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,7 +50,7 @@ else {
         -DeployedAt ([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) -WebUrl $web -ApiUrl $api -Smoke $Smoke -RunUrl $run -Flags $Flags
 }
 
-if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ($body + "`n") }
+if ($env:GITHUB_STEP_SUMMARY -and -not $NoSummary) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ($body + "`n") }
 if ($Pr -gt 0) {
     & "$PSScriptRoot/set-comment.ps1" -Env $Env -Pr $Pr -Body $body -OnlyIfExists:$Removed
     # Deployed again or gone: a later stale period must notify again.

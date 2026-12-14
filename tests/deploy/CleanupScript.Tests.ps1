@@ -11,16 +11,22 @@ BeforeAll {
 
     Set-Content (Join-Path $script:deploy 'lib/EphemeralEnvs.Deploy.psm1') @'
 function Use-DockerEnv { param([scriptblock] $ScriptBlock, [switch] $Server) if (-not $Server) { throw 'not the server' } & $ScriptBlock }
-function Get-ServerInventory { if ($env:FAKE_INVENTORY_FAILS) { throw 'SQL failed' }; $env:FAKE_INVENTORY | ConvertFrom-Json }
+function Get-ServerInventory {
+    if ($env:FAKE_INVENTORY_FAILS) { throw 'SQL failed' }
+    $inventory = $env:FAKE_INVENTORY | ConvertFrom-Json
+    foreach ($row in $inventory.Envs) { if ($row.DeployedAt -is [DateTime]) { $row.DeployedAt = $row.DeployedAt.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } }
+    $inventory
+}
 function Invoke-EnvImagePrune { param([switch] $DryRun, [switch] $PassThru) Add-Content $env:FAKE_LOG "prune dryrun=$DryRun"; if ($PassThru) { 'ee/api:old' } }
 function Test-ProductionEnv { param([string] $EnvName) $EnvName -in 'prod', 'production' }
 '@
     # Like the real one, it reloads the module: the caller must still work after it.
     Set-Content (Join-Path $script:deploy 'destroy.ps1') @'
-param([switch] $Server, [string] $Env, [string] $AsBranch)
+param([switch] $Server, [string] $Env, [string] $AsBranch, [string] $IfDeployedAt)
 $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/lib/EphemeralEnvs.Deploy.psm1" -Force
 Add-Content $env:FAKE_LOG "destroy Server=$Server Env=$Env AsBranch=$AsBranch"
+Add-Content $env:FAKE_LOG "expects $Env $IfDeployedAt"
 if ($Env -eq $env:FAKE_FAIL) { throw "boom $Env" }
 '@
 
@@ -123,6 +129,29 @@ Describe 'cleanup.ps1' {
         $r.Log | Should -Contain 'prune dryrun=False'
         $r.Summary | Should -Match 'Removed'
         $r.Summary | Should -Match 'ee/api:old'
+    }
+
+    It 'tells destroy which deploy it decided about' {
+        $inventory = $env:FAKE_INVENTORY | ConvertFrom-Json
+        $at = $inventory.Envs[0].DeployedAt.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $r = Invoke-Ci 'cleanup.ps1'
+        $r.Log | Should -Contain "expects a $at"
+        $r.Log | Should -Contain 'expects lost '
+    }
+
+    It 'keeps its summary free of the preview comments it edits' {
+        $r = Invoke-Ci 'cleanup.ps1'
+        $r.Code | Should -Be 0 -Because $r.Output
+        $r.Summary | Should -Not -Match 'Preview removed'
+    }
+
+    It 'does not ask GitHub about an unsafe branch name, and only reports its env' {
+        Set-Server -Envs (New-Row 'bad' 'a&state=open')
+        $r = Invoke-Ci 'cleanup.ps1'
+        $r.Code | Should -Be 0 -Because $r.Output
+        @($r.Log | Where-Object { $_ -like 'gh *' }).Count | Should -Be 0
+        (Get-Destroys $r).Count | Should -Be 0
+        $r.Summary | Should -Match 'unsafe branch name'
     }
 
     It 'goes on after a failed removal, ends red and does not call it removed' {
