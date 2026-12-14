@@ -610,6 +610,43 @@ cancelled. Locally, `db-*` on an env that CI deployed need its worktree on this 
 - *ssh asks for a key passphrase on every command*: load the key once with `ssh-agent`, see [server.md](server.md).
 - *The address does not open, `curl --resolve` works*: stale DNS cache of the router, see [server.md](server.md#troubleshooting).
 
+### Nightly cleanup
+
+The workflow **cleanup** (`.github/workflows/cleanup.yml`) removes what is certainly unused on the server and reminds
+about the rest. It runs every night at 02:17 UTC (GitHub may start it later), and from **Actions > cleanup > Run workflow**.
+
+| What on the server | When | What happens |
+|---|---|---|
+| Env `prod` / `production` | always | Nothing, not even a reminder |
+| Env with a closed (or merged) PR of its branch | closed after the env's last deploy, and no open PR | **Destroyed**, its preview comment says "removed" |
+| Any other env | not deployed for 7 days or more | A **reminder** comment in the open PR (without one: only in the summary). Never removed for its age |
+| Database without an env | older than 24 hours | **Dropped**, with its role |
+| Images pulled to the server | no env uses the tag | **Removed** |
+
+A dry run lists only the images that are unused now; a real run also removes the images of the envs it destroys first.
+An env that was deployed again while the cleanup was running is left alone (the run is red and says so).
+
+Pull requests of forks do not count. A successful deploy or a destroy of the env deletes its reminder, so a later stale
+period notifies again. The reminder is one comment per env; later nights only update the number of days.
+
+**Run workflow** is a dry run by default: the summary says what would happen, nothing changes. Switch `dry_run` off to
+clean for real; `stale_days=0` reminds about every env (to try it without waiting). From this machine you can look, with
+the settings of `.ee/server.env` and a logged-in `gh`:
+
+```powershell
+$env:GITHUB_REPOSITORY = '<owner>/<repo>'
+./deploy/ci/cleanup.ps1 -DryRun
+./deploy/ci/cleanup.ps1 -DryRun -StaleDays 0
+```
+
+Clean for real only through the workflow: from your machine the comments would be written under your name, and the
+cleanup and the preview workflow only edit and delete comments of `github-actions[bot]`.
+
+If anything cannot be read (envs, databases, pull requests), the run is red and nothing is removed. If one removal
+fails, the others still run, the run ends red and the summary names it; GitHub mails about a failed scheduled run.
+**GitHub switches a schedule off after 60 days without activity in a public repository**: switch it on again on the
+Actions page. The schedule runs the file on the default branch only.
+
 ## Troubleshooting
 
 **"Failed executing DbCommand ... `__EFMigrationsHistory`" on the first deploy.** Expected: the migration bundle

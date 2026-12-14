@@ -11,7 +11,8 @@ reasonable.
 
 | Topic | What you can see | Read |
 |---|---|---|
-| Environments per branch | One command deploys a branch as its own env with its own database, behind Traefik; list, reset, destroy. **Locally and by hand** | [environments.md](docs/environments.md) |
+| Environments per branch | One command deploys a branch as its own env with its own database, behind Traefik; list, reset, destroy. Locally or on the server | [environments.md](docs/environments.md) |
+| Previews from GitHub | A branch deployed to a Hetzner server by a button, updated on every push, destroyed when its PR closes; a nightly cleanup of what nobody uses | [preview](docs/environments.md#preview-from-github), [cleanup](docs/environments.md#nightly-cleanup), [server.md](docs/server.md) |
 | Safe schema changes | Two required PR checks that stop a migration the running version would not survive; a production-like env with a million rows, load and a deploy pause; what happened when a column was simply renamed. The safe rename (expand/contract) done in five releases | [migrations.md](docs/migrations.md) |
 | Safe API changes | A PR check that stops a change of the API that breaks running clients, unless it is allowed with a reason | [api-contract.md](docs/api-contract.md) |
 | Observability | OpenTelemetry traces, logs and metrics of every env in the Aspire Dashboard; a trace id next to error messages | [environments.md](docs/environments.md#telemetry-traces-logs-metrics) |
@@ -24,8 +25,8 @@ EF Core) and PostgreSQL.
 
 ## Not there yet
 
-Environments created and destroyed automatically from GitHub pull requests, a server to run them on, security scanning,
-Kubernetes, Azure DevOps. The roadmap and the current step are in [docs/STATUS.md](docs/STATUS.md).
+A preview that starts by itself when a pull request opens (the first deploy is a button), security scanning, Kubernetes,
+Azure DevOps. The roadmap and the current step are in [docs/STATUS.md](docs/STATUS.md).
 
 ## Prerequisites
 

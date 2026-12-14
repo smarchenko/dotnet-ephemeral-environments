@@ -81,6 +81,33 @@ Describe 'Invoke-EnvDestroy -Env -AsBranch' {
     }
 }
 
+Describe 'Invoke-EnvDestroy -Env -IfDeployedAt' {
+    # The nightly cleanup decides from what it read earlier: an env deployed again since then must stay.
+    BeforeEach {
+        Mock -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy { }
+        Mock -ModuleName EphemeralEnvs.Deploy Write-Host { }
+        Mock -ModuleName EphemeralEnvs.Deploy Get-EnvContainers {
+            @('api', 'web' | ForEach-Object {
+                    [pscustomobject]@{ Service = $_; Labels = @{ 'ee.branch' = 'feature/foo'; 'ee.deployed-at' = '2026-12-13T10:00:00Z' } }
+                })
+        }
+    }
+    It 'refuses an env deployed again since the time given' {
+        { Invoke-EnvDestroy -Env 'foo' -AsBranch 'feature/foo' -IfDeployedAt '2026-12-01T10:00:00Z' } |
+            Should -Throw '*deployed again*'
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 0
+    }
+    It 'destroys it when nothing was deployed since' {
+        Invoke-EnvDestroy -Env 'foo' -AsBranch 'feature/foo' -IfDeployedAt '2026-12-13T10:00:00Z'
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 1
+    }
+    It 'destroys an env whose containers are gone' {
+        Mock -ModuleName EphemeralEnvs.Deploy Get-EnvContainers { @() }
+        Invoke-EnvDestroy -Env 'foo' -IfDeployedAt '2026-12-01T10:00:00Z'
+        Should -Invoke -ModuleName EphemeralEnvs.Deploy Invoke-SingleEnvDestroy -Times 1
+    }
+}
+
 Describe 'scripts' {
     It 'destroy.ps1 takes -Env or -Branch, not both' {
         $sets = (Get-Command (Join-Path $script:root 'deploy/destroy.ps1')).ParameterSets

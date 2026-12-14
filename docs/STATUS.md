@@ -23,7 +23,14 @@ A PoC, but as close to a real project as reasonable.
   Fixes found by the run: destroy checked out `base.sha` (now the base branch), `Test-DockerImage` leaked `$LASTEXITCODE`.
 - **Stage 6b-2 closed** (2026-12-11, PR #35 merged after the acceptance run): `flags` input, several envs per branch, a push
   keeps each env's flags, action `list`; run logs scanned, no IP/password/key. [Spec](superpowers/specs/2026-12-10-stage-6b2-preview-flags-design.md),
-  [plan](superpowers/plans/2026-12-10-stage-6b2-preview-flags.md). **Next:** the user picks the next stage from the roadmap.
+  [plan](superpowers/plans/2026-12-10-stage-6b2-preview-flags.md).
+- **Now: stage 7, nightly cleanup** (2026-12-11): [spec](superpowers/specs/2026-12-11-stage-7-nightly-cleanup-design.md) approved (2026-12-12);
+  [plan](superpowers/plans/2026-12-12-stage-7-nightly-cleanup.md) (4 tasks), Native,
+  branch `feature/nightly-cleanup`, ledger `.superpowers/sdd/2026-12-12-stage-7-nightly-cleanup/`. Task 1 (plan function and
+  texts) committed; Task 2 (server inventory, prune dry run) committed;
+  Task 3 (`cleanup.ps1`, reminder comment) committed;
+  Task 4 committed. Final review done, its minors fixed (**uncommitted, waits for the user's review/commit**); next: PR, then
+  the user's acceptance after the merge (plan Task 4 step 6). Docker Linux engine fixed (2026-12-14, BuildKit state reset).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -47,7 +54,7 @@ A PoC, but as close to a real project as reasonable.
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
-| 7 | Nightly cleanup | |
+| 7 | Nightly cleanup | In progress |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
 | O2 | Grafana (`otel-lgtm`) on the server | |
 | 8, 9, 10 | Azure DevOps; (opt.) Azure hosting; (opt.) Umbraco | |

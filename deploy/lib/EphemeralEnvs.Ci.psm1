@@ -167,4 +167,4 @@ function Select-PreviewComment {
 }
 
 Export-ModuleMember -Function Assert-SafeRefName, New-EnvTable, Assert-SafeFlags, ConvertTo-FlagsList, ConvertFrom-EnvListJson, New-SshConfig, New-KnownHostsLine, Get-PreviewMarker, New-PreviewComment,
-New-PreviewRemovedComment, Select-PreviewComment
+New-PreviewRemovedComment, Select-PreviewComment, ConvertTo-CodeSpan

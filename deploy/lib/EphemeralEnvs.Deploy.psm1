@@ -432,9 +432,13 @@ function Get-EnvContainers {
     param([Parameter(Mandatory)] [string] $EnvName)
 
     $ids = @(docker ps -a -q --filter "label=com.docker.compose.project=ee-$EnvName")
+    # Unreadable is not "no containers": the env would drop out of the list and its database would look abandoned.
+    if ($LASTEXITCODE -ne 0) { throw "docker ps failed (exit code $LASTEXITCODE): cannot read the containers of env '$EnvName'." }
     if ($ids.Count -eq 0) { return @() }
 
-    $inspected = docker inspect @ids | ConvertFrom-Json -AsHashtable
+    $json = docker inspect @ids
+    if ($LASTEXITCODE -ne 0) { throw "docker inspect failed (exit code $LASTEXITCODE): cannot read the containers of env '$EnvName'." }
+    $inspected = $json | ConvertFrom-Json -AsHashtable
     foreach ($c in $inspected) {
         $vars = @{}
         foreach ($pair in $c.Config.Env) {
@@ -1070,8 +1074,9 @@ function Get-DeployedEnvs {
     <#
     .SYNOPSIS
         One row per deployed env (from container labels), plus databases ee_* that have no env (Orphan = $true).
+        -SkipDatabases: the envs only.
     #>
-    param()
+    param([switch] $SkipDatabases)
     $listed = @(docker ps -a --filter label=ee.env --format '{{.Label "ee.env"}}')
     # An engine that cannot answer is not "no envs": CI would read it as nothing to remove and stay green.
     if ($LASTEXITCODE -ne 0) { throw "docker ps failed (exit code $LASTEXITCODE): cannot tell which envs are deployed." }
@@ -1098,6 +1103,7 @@ function Get-DeployedEnvs {
                 Orphan     = $false
             }
         })
+    if ($SkipDatabases) { return $rows }
 
     $databases = @()
     try { $databases = @(Invoke-PlatformSql -Sql "SELECT datname FROM pg_database WHERE datname LIKE 'ee\_%' ORDER BY 1;") }
@@ -1109,6 +1115,45 @@ function Get-DeployedEnvs {
             }
         })
     $rows + $orphans
+}
+
+function ConvertFrom-DatabaseAgeLines {
+    <#
+    .SYNOPSIS
+        From lines ee_<name>|<age in seconds>, the databases no env of -EnvNames maps to: Env, AgeHours (whole hours,
+        $null = unknown). Other lines are skipped.
+    #>
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Lines,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $EnvNames
+    )
+    $known = @($EnvNames | ForEach-Object { ConvertTo-DbName -EnvName $_ })
+    foreach ($line in $Lines) {
+        if ($line -notmatch '^(?<db>ee_[^|]+)\|(?<age>.*)$') { continue }
+        $db = $Matches.db
+        $age = $Matches.age.Trim()
+        if ($db -in $known) { continue }
+        [pscustomobject]@{
+            Env      = $db -replace '^ee_', '' -replace '_', '-'
+            AgeHours = if ($age -match '^\d+$') { [int] [Math]::Floor([long] $age / 3600) } else { $null }
+        }
+    }
+}
+
+function Get-ServerInventory {
+    <#
+    .SYNOPSIS
+        What the nightly cleanup decides about: Envs (rows of Get-DeployedEnvs) and Databases without an env, with their
+        age. Run inside Use-DockerEnv. Unlike list, it throws when the databases cannot be listed.
+    #>
+    param()
+    $envs = @(Get-DeployedEnvs -SkipDatabases)
+    # A database has no creation time in Postgres; its PG_VERSION file does.
+    $lines = @(Invoke-PlatformSql -Sql "SELECT datname, EXTRACT(EPOCH FROM now() - (pg_stat_file('base/' || oid || '/PG_VERSION')).modification)::bigint FROM pg_database WHERE datname LIKE 'ee\_%' ORDER BY 1;")
+    [pscustomobject]@{
+        Envs      = $envs
+        Databases = @(ConvertFrom-DatabaseAgeLines -Lines $lines -EnvNames @($envs | ForEach-Object Env))
+    }
 }
 
 function Invoke-EnvDbUpdate {
@@ -1254,9 +1299,17 @@ function Invoke-EnvDestroy {
         [Parameter(Mandatory, ParameterSetName = 'Branch')] [AllowEmptyString()] [string] $Branch,
         # With -Env: the branch that asks (CI). An env of another branch needs -Force, as it does for deploy.
         [Parameter(ParameterSetName = 'Env')] [string] $AsBranch,
+        # With -Env: the deploy time (label ee.deployed-at) the caller decided about; an env deployed since then stays.
+        [Parameter(ParameterSetName = 'Env')] [string] $IfDeployedAt,
         [switch] $Force
     )
     if ($PSCmdlet.ParameterSetName -eq 'Env') {
+        if ($IfDeployedAt) {
+            $times = @(Get-EnvContainers -EnvName (Get-EnvName -Env $Env) | ForEach-Object { $_.Labels['ee.deployed-at'] } | Where-Object { $_ })
+            if (@($times | Where-Object { $_ -ne $IfDeployedAt }).Count) {
+                throw "Env '$Env' was deployed again since $IfDeployedAt; it is left alone."
+            }
+        }
         if ($AsBranch) {
             $owner = Get-EnvOwner @(Get-EnvContainers -EnvName (Get-EnvName -Env $Env))
             if ($owner -and $owner -ne $AsBranch -and -not $Force) {
@@ -1351,12 +1404,20 @@ function Invoke-EnvImagePrune {
     .SYNOPSIS
         Removes ee/* images whose tag no deployed env (any container labelled ee.env) uses. On a server: the images the
     server pulled from the registry (the registry itself keeps them).
+        -DryRun removes nothing. -PassThru returns the removed (dry run: removable) image references.
     #>
+    param(
+        [switch] $DryRun,
+        [switch] $PassThru
+    )
     $prefix = if (Test-ServerTarget) { $env:EE_REGISTRY } else { 'ee' }
     $pattern = '^' + [regex]::Escape($prefix) + '/[^/:]+:(?<tag>.+)$'
-    $usedTags = @(docker ps -a --filter 'label=ee.env' --format '{{.Image}}' |
-            Where-Object { $_ -match $pattern } | ForEach-Object { $Matches.tag } | Sort-Object -Unique)
+    $used = @(docker ps -a --filter 'label=ee.env' --format '{{.Image}}')
+    # Unreadable is not "no env uses an image": every image would be unused.
+    if ($LASTEXITCODE -ne 0) { throw "docker ps failed (exit code $LASTEXITCODE): cannot tell which images are in use." }
+    $usedTags = @($used | Where-Object { $_ -match $pattern } | ForEach-Object { $Matches.tag } | Sort-Object -Unique)
     $images = @(docker images "$prefix/*" --format '{{.Repository}}:{{.Tag}}')
+    if ($LASTEXITCODE -ne 0) { throw "docker images failed (exit code $LASTEXITCODE): cannot list the images." }
     $unused = @(Select-UnusedEnvImages -Images $images -UsedTags $usedTags -Prefix $prefix)
 
     Write-Host "Tags in use by deployed envs: $(if ($usedTags) { $usedTags -join ', ' } else { '(none)' })"
@@ -1364,10 +1425,16 @@ function Invoke-EnvImagePrune {
         Write-Host 'No unused ee/* images.' -ForegroundColor Green
         return
     }
-    foreach ($image in $unused) {
-        Invoke-Native "Remove image $image" { docker image rm $image } | Out-Null
+    if ($DryRun) {
+        Write-Host "Would remove $($unused.Count) image(s): $($unused -join ', ')"
     }
-    Write-Host "Removed $($unused.Count) image(s). Docker frees the space of layers no other image shares." -ForegroundColor Green
+    else {
+        foreach ($image in $unused) {
+            Invoke-Native "Remove image $image" { docker image rm $image } | Out-Null
+        }
+        Write-Host "Removed $($unused.Count) image(s). Docker frees the space of layers no other image shares." -ForegroundColor Green
+    }
+    if ($PassThru) { $unused }
 }
 
 Export-ModuleMember -Function Get-EnvName, ConvertTo-DbName, New-DbPassword, Get-RepoRoot, Resolve-Commit,
@@ -1376,4 +1443,4 @@ Get-RunningApiPassword, Get-WorktreePath, Get-EnvComposeArgs, Set-EnvComposeVari
 Get-EnvState, Get-DeployedEnvs, Invoke-EnvDbUpdate, Invoke-EnvDbReset, Invoke-EnvDbConnect, Invoke-EnvDestroy, Get-EnvsOfBranch,
 Select-UnusedEnvImages, Invoke-EnvImagePrune, Get-DeclaredFlags, ConvertTo-FlagOverrides, ConvertTo-FlagsLabel,
 ConvertFrom-FlagsLabel, Get-FlagsEnvFileContent, Write-EnvFlagFiles, Assert-EnvOwner, Test-ProductionEnv, Test-ComposeHasService, Assert-ProductionDeployIsClean, Get-LatencySummary,
-Format-LatencySummary, Format-BackfillLogLine, Invoke-EnvBackfillRun
+Format-LatencySummary, Format-BackfillLogLine, Invoke-EnvBackfillRun, ConvertFrom-DatabaseAgeLines, Get-ServerInventory
