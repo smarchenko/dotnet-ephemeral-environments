@@ -192,6 +192,10 @@ Decisions that still hold, one line each, with the date they were made. Details 
   with triage rights run code with the secrets, so previews are started from Run workflow. Flags are a form field
   (`flags`) and a push keeps each env's flags from its label `ee.flags` (nothing new is stored). What runs is shown by
   the read-only action `list` (a table in the run summary), not by a web page with Docker access.
+- Nightly cleanup (2026-12-11): **an env is never removed because of its age**, an old one only gets a reminder comment.
+  Removed without a warning: an env whose PR was closed after its last deploy, a database without an env (older than
+  24 h), images no env uses. A scheduled GitHub Actions workflow with the scripts of `preview`, not a timer or a
+  controller on the server; the button is a dry run by default. Everything is read before the first change.
 
 ## Open topics
 

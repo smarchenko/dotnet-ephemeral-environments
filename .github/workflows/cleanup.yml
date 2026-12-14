@@ -1,0 +1,74 @@
+# Nightly cleanup of the preview server (stage 7): docs/environments.md "Nightly cleanup",
+# docs/superpowers/specs/2026-12-11-stage-7-nightly-cleanup-design.md
+#
+#   every night            removes what is certainly unused, reminds about stale envs on their pull requests
+#   Run workflow           the same, by default as a dry run that only writes what it would do into the summary
+#
+# Rules this file keeps (tests/deploy/CleanupWorkflow.Tests.ps1 checks them):
+#   - no `${{ }}` inside `run:`: every outside value (inputs, secrets) goes through `env:`;
+#   - the secrets are the Environment `preview`'s, and only the steps that need them get them;
+#   - the logic is in PowerShell (deploy/ci/cleanup.ps1), not here.
+name: cleanup
+
+on:
+  # Off the full hour, where GitHub delays scheduled runs most.
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only show in the summary what would happen; change nothing'
+        type: boolean
+        default: true
+      stale_days:
+        description: 'Remind about an env not deployed for this many days (0 = every env)'
+        type: string
+        default: '7'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    environment: preview
+    env:
+      OWNER: ${{ github.repository_owner }}
+      EE_SERVER_HOST: ee-server
+      EE_DOMAIN: ${{ vars.EE_DOMAIN }}
+      EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Name the registry
+        shell: pwsh
+        run: |
+          "EE_REGISTRY=ghcr.io/$($env:OWNER.ToLowerInvariant())/ee" | Add-Content -LiteralPath $env:GITHUB_ENV
+      - name: Prepare ssh to the server
+        shell: pwsh
+        env:
+          EE_SSH_KEY: ${{ secrets.EE_SSH_KEY }}
+          EE_SERVER_ADDRESS: ${{ secrets.EE_SERVER_ADDRESS }}
+          EE_SERVER_HOSTKEY: ${{ vars.EE_SERVER_HOSTKEY }}
+        run: ./deploy/ci/write-ssh-config.ps1
+      - name: Clean up
+        shell: pwsh
+        env:
+          # A schedule has no inputs: it runs for real with 7 days.
+          STALE_DAYS: ${{ inputs.stale_days || '7' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          EE_BASIC_AUTH_PASSWORD: ${{ secrets.EE_BASIC_AUTH_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $params = @{ StaleDays = [int] $env:STALE_DAYS }
+          if ($env:DRY_RUN -eq 'true') { $params.DryRun = $true }
+          ./deploy/ci/cleanup.ps1 @params

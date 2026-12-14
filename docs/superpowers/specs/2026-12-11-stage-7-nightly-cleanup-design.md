@@ -158,4 +158,12 @@ Names of functions and files beyond those above, the exact wording of comments a
 
 ## Decisions during implementation
 
-(filled before the pull request)
+Deviations from the plan:
+- A failed `docker ps`, `inspect` or `images` now throws in `Get-EnvContainers` and the image prune: an empty answer would
+  have dropped a live env's database as an orphan or pruned every image. `deploy`, `db-*` and `destroy` stop too.
+- Pull requests are read with all pages and matched to the branch case-sensitively.
+- A removal or reminder that failed is listed only under "Failed", not under "Removed" or "Reminders".
+
+Accepted risk:
+- A retry of a failed first deploy that runs at the same moment as the cleanup: its database is older than 24 h and has
+  no containers yet, so it can be dropped under the deploy. Deploying again repairs it.
