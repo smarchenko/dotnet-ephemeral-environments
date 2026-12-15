@@ -11,7 +11,7 @@ public sealed record GetProductByIdQuery(Guid Id);
 
 internal sealed class GetProductByIdHandler(IReadDb db) : IQueryHandler<GetProductByIdQuery, ProductDto?>
 {
-    public Task<ProductDto?> HandleAsync(GetProductByIdQuery query, CancellationToken cancellationToken) =>
+     public Task<ProductDto?> HandleAsync(GetProductByIdQuery query, CancellationToken cancellationToken) =>
         db.Products
             .Where(p => p.Id == query.Id)
             .Select(p => new ProductDto(p.Id, p.Title!, p.Price, p.CreatedAt))
