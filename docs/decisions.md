@@ -196,6 +196,10 @@ Decisions that still hold, one line each, with the date they were made. Details 
   Removed without a warning: an env whose PR was closed after its last deploy, a database without an env (older than
   24 h), images no env uses. A scheduled GitHub Actions workflow with the scripts of `preview`, not a timer or a
   controller on the server; the button is a dry run by default. Everything is read before the first change.
+- PR checks, step A (2026-12-14): what has an exact answer **blocks the merge** (build with warnings as errors, format,
+  .NET tests, Pester tests of the scripts, migrations, API contract); what is a heuristic (coverage) only **reports**, with no
+  threshold until the numbers are known (lines 79.6% on 2026-12-15). Checks run as `tools/*.ps1`, the same locally and in CI;
+  no third-party actions (only GitHub-owned and verified ones are allowed).
 
 ## Open topics
 

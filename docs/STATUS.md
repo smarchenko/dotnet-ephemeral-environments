@@ -33,8 +33,8 @@ A PoC, but as close to a real project as reasonable.
   much as possible). Scope (user, 2026-12-14), two steps: A cheap checks (Pester in CI, `dotnet format`, coverage report, PR
   template, CODEOWNERS), then B analyzers (C#, PowerShell) + CodeRabbit; step A: [spec](superpowers/specs/2026-12-14-stage-5a-pr-checks-design.md) and test plan approved (2026-12-14);
   [plan](superpowers/plans/2026-12-14-stage-5a-pr-checks.md) (3 tasks), Native, ledger `.superpowers/sdd/2026-12-14-stage-5a-pr-checks/`.
-  Task 1 (`tools/script-tests.ps1`, job `script-tests`) committed; Task 2 (`tools/coverage.ps1`, format step) done,
-  **awaiting the user's review/commit**. Real coverage: lines 79.6%, branches 70.6%. Already on: `protect-master` ruleset (4 required checks), secret scanning with
+  Tasks 1, 2 committed; Task 3 (PR template, CODEOWNERS, docs) done, **awaiting the user's review/commit**; then the final
+  review and the acceptance on GitHub (plan Task 3 step 5, incl. adding `script-tests` to the ruleset). Coverage: lines 79.6%, branches 70.6%. Already on: `protect-master` ruleset (4 required checks), secret scanning with
   push protection, Dependabot security updates.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.

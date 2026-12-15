@@ -609,11 +609,12 @@ dotnet format --verify-no-changes   # `dotnet format` fixes
 
 - A failed run: open it from the PR, or `gh run view --log-failed`.
 - Not in CI yet: Bruno (stage 4a part 2).
+- A new PR gets the description template `.github/pull_request_template.md` and a review request from `.github/CODEOWNERS`.
 - **Green does not mean safe to release**: the job knows nothing about the version already running (stage 4a shows this).
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
 Rulesets -> New branch ruleset**; enforcement **Active**; target **Include default branch**; turn on **Require a pull
-request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat` and `api-contract`, and tick **Require branches to be up to date
+request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat`, `api-contract` and `script-tests`, and tick **Require branches to be up to date
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 
