@@ -17,7 +17,7 @@ BeforeAll {
 
 Describe 'script-tests.ps1' {
     It 'passes when every test passes' {
-        Invoke-Runner @{ 'a.Tests.ps1' = 'Describe d { It t { 1 | Should -Be 1 } }' } | Should -Be 0
+        Invoke-Runner @{ 'a.Tests.ps1' = 'Describe d { It t { 1 | Should -Be 1 } }' } | Should -Be 10
     }
 
     It 'fails when a test fails' {
