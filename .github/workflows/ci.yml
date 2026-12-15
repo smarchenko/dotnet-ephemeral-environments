@@ -105,6 +105,20 @@ jobs:
         shell: pwsh
         run: ./tools/workflow-check.ps1
 
+  # The Pester tests of the deploy scripts (docs/development.md#ci-and-pull-requests). They guard what gets removed on
+  # the server. Becomes a required check once the user adds it to the ruleset (after the first run).
+  script-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Pester
+        shell: pwsh
+        run: Install-Module Pester -RequiredVersion 6.2.0 -Force -Scope CurrentUser
+      - name: Pester tests of tests/deploy
+        shell: pwsh
+        run: ./tools/script-tests.ps1
+
   # Required check too (docs/migrations.md). Always reports: with no new migration the script passes and says so.
   old-version-compat:
     runs-on: ubuntu-latest

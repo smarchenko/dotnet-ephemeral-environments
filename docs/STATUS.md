@@ -29,7 +29,12 @@ A PoC, but as close to a real project as reasonable.
   Acceptance: only the dry run on the real server (log clean of IP, password, key). **Not tried there** (the user closed
   the stage without it): the reminder comment, destroy of a closed PR's env, a real removal; tests cover them with fakes.
   Watch the first scheduled runs (02:17 UTC).
-- **Now: between stages**; the user picks the next one from the roadmap.
+- **Now: stage 5a, PR checks** (2026-12-14), branch `feature/pr-checks`: brainstorming (goal: automate code review as
+  much as possible). Scope (user, 2026-12-14), two steps: A cheap checks (Pester in CI, `dotnet format`, coverage report, PR
+  template, CODEOWNERS), then B analyzers (C#, PowerShell) + CodeRabbit; step A: [spec](superpowers/specs/2026-12-14-stage-5a-pr-checks-design.md) and test plan approved (2026-12-14);
+  [plan](superpowers/plans/2026-12-14-stage-5a-pr-checks.md) (3 tasks), Native, ledger `.superpowers/sdd/2026-12-14-stage-5a-pr-checks/`.
+  Task 1 (`tools/script-tests.ps1`, job `script-tests`) done, **awaiting the user's review/commit**. Already on: `protect-master` ruleset (4 required checks), secret scanning with
+  push protection, Dependabot security updates.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec

@@ -472,6 +472,9 @@ Run:
 pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
 ```
 
+CI runs them with `./tools/script-tests.ps1` (job `script-tests`); the script exits with 1 on a failed test, a test
+file that does not load, or when no test ran.
+
 `tests/deploy/ApiContract*.Tests.ps1` (the contract check) run the real oasdiff image (pinned by digest in
 `tools/lib/EphemeralEnvs.ApiContract.psm1`), so they **need Docker**; the others do not.
 
@@ -590,7 +593,8 @@ gh pr create --base master            # or the "Compare & pull request" button o
 branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)); job
 `api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)); job `infra-checks` checks the
-Terraform of the server ([how](#infrastructure-checks)). Job `build-test` on
+Terraform of the server ([how](#infrastructure-checks)); job `script-tests` runs the Pester tests of the deploy scripts
+(`./tools/script-tests.ps1`, fails also when no test ran; becomes required once you add it to the ruleset). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
 matches the code, and `dotnet test` (Testcontainers starts PostgreSQL on
 the runner). Nothing is deployed. Run the same locally:
@@ -601,7 +605,7 @@ dotnet test EphemeralEnvs.slnx -c Release --no-build
 ```
 
 - A failed run: open it from the PR, or `gh run view --log-failed`.
-- Not in CI yet: format check, Pester script tests, Bruno, coverage (stages 4a part 2 and 5a).
+- Not in CI yet: format check, Bruno, coverage (stages 4a part 2 and 5a).
 - **Green does not mean safe to release**: the job knows nothing about the version already running (stage 4a shows this).
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
