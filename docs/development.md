@@ -596,16 +596,19 @@ previous API on the new schema ([how](migrations.md#old-version-compat-the-previ
 Terraform of the server ([how](#infrastructure-checks)); job `script-tests` runs the Pester tests of the deploy scripts
 (`./tools/script-tests.ps1`, fails also when no test ran; becomes required once you add it to the ruleset). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
-matches the code, and `dotnet test` (Testcontainers starts PostgreSQL on
-the runner). Nothing is deployed. Run the same locally:
+matches the code, `dotnet test` with coverage (Testcontainers starts PostgreSQL on
+the runner; the coverage summary is in the run's summary, no threshold) and, last, `dotnet format --verify-no-changes`.
+Nothing is deployed. Run the same locally:
 
 ```powershell
 dotnet build EphemeralEnvs.slnx -c Release
 dotnet test EphemeralEnvs.slnx -c Release --no-build
+./tools/coverage.ps1                 # the tests again, with coverage: artifacts/coverage/report/index.html
+dotnet format --verify-no-changes   # `dotnet format` fixes
 ```
 
 - A failed run: open it from the PR, or `gh run view --log-failed`.
-- Not in CI yet: format check, Bruno, coverage (stages 4a part 2 and 5a).
+- Not in CI yet: Bruno (stage 4a part 2).
 - **Green does not mean safe to release**: the job knows nothing about the version already running (stage 4a shows this).
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->

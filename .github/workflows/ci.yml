@@ -29,9 +29,13 @@ jobs:
             echo "::error title=API contract::docs/api/openapi.json is stale. Build the API and commit the file."
             exit 1
           fi
-      # Testcontainers starts PostgreSQL on the runner's Docker.
-      - name: Test
-        run: dotnet test EphemeralEnvs.slnx -c Release --no-build
+      # Testcontainers starts PostgreSQL on the runner's Docker. The coverage summary goes into the run summary.
+      - name: Test (with coverage)
+        shell: pwsh
+        run: ./tools/coverage.ps1 -NoBuild
+      # Last, so that a formatting error does not hide failing tests. Fix locally: `dotnet format`.
+      - name: Code is formatted
+        run: dotnet format EphemeralEnvs.slnx --verify-no-changes --no-restore
 
   # Required check too (docs/migrations.md). Always reports: with no new migration it passes and says so.
   migration-safety:
