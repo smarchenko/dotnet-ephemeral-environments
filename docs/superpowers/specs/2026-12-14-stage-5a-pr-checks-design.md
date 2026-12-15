@@ -83,7 +83,7 @@ No business logic changes, so no mutation check.
 
 ## Decisions during implementation
 
-- The new tests of `script-tests.ps1` and `coverage.ps1` check the exit code and the message of the script, not just "a failure": a missing script also fails, so a weaker check passed before the script existed.
+- The tests of `script-tests.ps1` check the exact exit code 1 (a missing script gives another code), those of `coverage.ps1` the message of the exception: a bare "it fails" check passed before the script existed.
 - The mock of `dotnet` in `Coverage.Tests.ps1` shares state through `$global:CoverageTest` (a mock body does not see `$script:` of the test); it is removed after each test.
 - `dotnet format` runs with `--no-restore` after the build; the SDK of the Linux container gave exit code 0.
 - Real coverage on 2026-12-15: lines 79.6%, branches 70.6%, 9 assemblies, no migrations.

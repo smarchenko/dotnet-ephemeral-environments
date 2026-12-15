@@ -73,6 +73,6 @@ Describe 'coverage.ps1' {
         New-Item -ItemType Directory -Path (Join-Path $state.Out 'results/old') -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $state.Out 'results/old/coverage.cobertura.xml') -Value '<old/>'
         & $script:Script -OutputDir $state.Out -NoBuild
-        $state.OldSeen | Should -BeFalse
+        $state.OldSeen | Should -Be $false
     }
 }

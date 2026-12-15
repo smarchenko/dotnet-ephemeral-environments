@@ -459,11 +459,11 @@ always wins.
 
 The PowerShell module of the multi-env scripts (`deploy/lib/EphemeralEnvs.Deploy.psm1`) has unit tests in
 `tests/deploy/` (env name rules, database name, password, which images `prune-images.ps1` removes). The scripts
-themselves are described in [environments.md](environments.md). They need **PowerShell 7.2+** and **Pester 5.5+**
+themselves are described in [environments.md](environments.md). They need **PowerShell 7.2+** and **Pester 6.2.0** (the version CI installs; 5.5+ also works)
 (Windows ships Pester 3.4, which cannot run them). One-time install:
 
 ```powershell
-Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
+Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck
 ```
 
 Run:
