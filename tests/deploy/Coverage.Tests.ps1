@@ -2,6 +2,8 @@
 # tools/coverage.ps1 runs the .NET tests with coverage and puts a summary into the job summary. A red test run must
 # stay red, and a report from an older run must never be shown as the current one. `dotnet` is mocked.
 # The state shared with the mock lives in $global:CoverageTest (a mock body does not see the test's $script: scope).
+# GITHUB_ACTIONS is cleared: on a runner the script would print `::error`, which GitHub shows as a real error annotation
+# on the PR for a failure these tests cause on purpose.
 
 BeforeAll {
     $script:Script = Join-Path $PSScriptRoot '../../tools/coverage.ps1'
@@ -20,6 +22,8 @@ Describe 'coverage.ps1' {
         }
         New-Item -ItemType File -Path $global:CoverageTest.Summary | Out-Null
         $script:savedSummaryVar = $env:GITHUB_STEP_SUMMARY
+        $script:savedActionsVar = $env:GITHUB_ACTIONS
+        $env:GITHUB_ACTIONS = $null
         $env:GITHUB_STEP_SUMMARY = $global:CoverageTest.Summary
 
         Mock dotnet {
@@ -44,6 +48,7 @@ Describe 'coverage.ps1' {
 
     AfterEach {
         $env:GITHUB_STEP_SUMMARY = $script:savedSummaryVar
+        $env:GITHUB_ACTIONS = $script:savedActionsVar
         Remove-Variable CoverageTest -Scope Global -ErrorAction Ignore
     }
 

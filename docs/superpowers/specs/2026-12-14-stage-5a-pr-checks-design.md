@@ -87,3 +87,4 @@ No business logic changes, so no mutation check.
 - The mock of `dotnet` in `Coverage.Tests.ps1` shares state through `$global:CoverageTest` (a mock body does not see `$script:` of the test); it is removed after each test.
 - `dotnet format` runs with `--no-restore` after the build; the SDK of the Linux container gave exit code 0.
 - Real coverage on 2026-12-15: lines 79.6%, branches 70.6%, 9 assemblies, no migrations.
+- Found on the first PR run: the failure cases of `Coverage.Tests.ps1` printed `::error` on the runner (`GITHUB_ACTIONS=true`), and GitHub showed 2 red annotations on the PR. The tests now clear `GITHUB_ACTIONS` (and restore it); reproduced locally with `GITHUB_ACTIONS=true`: 2 lines before, 0 after. The tests of `script-tests.ps1` run the script in a child process with captured output, so they never leaked.
