@@ -459,11 +459,11 @@ always wins.
 
 The PowerShell module of the multi-env scripts (`deploy/lib/EphemeralEnvs.Deploy.psm1`) has unit tests in
 `tests/deploy/` (env name rules, database name, password, which images `prune-images.ps1` removes). The scripts
-themselves are described in [environments.md](environments.md). They need **PowerShell 7.2+** and **Pester 5.5+**
+themselves are described in [environments.md](environments.md). They need **PowerShell 7.2+** and **Pester 6.2.0** (the version CI installs; 5.5+ also works)
 (Windows ships Pester 3.4, which cannot run them). One-time install:
 
 ```powershell
-Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
+Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck
 ```
 
 Run:
@@ -471,6 +471,9 @@ Run:
 ```powershell
 pwsh -NoProfile -c "Invoke-Pester tests/deploy -Output Detailed"
 ```
+
+CI runs them with `./tools/script-tests.ps1` (job `script-tests`); the script exits with 1 on a failed test, a test
+file that does not load, or when no test ran.
 
 `tests/deploy/ApiContract*.Tests.ps1` (the contract check) run the real oasdiff image (pinned by digest in
 `tools/lib/EphemeralEnvs.ApiContract.psm1`), so they **need Docker**; the others do not.
@@ -590,23 +593,28 @@ gh pr create --base master            # or the "Compare & pull request" button o
 branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)); job
 `api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)); job `infra-checks` checks the
-Terraform of the server ([how](#infrastructure-checks)). Job `build-test` on
+Terraform of the server ([how](#infrastructure-checks)); job `script-tests` runs the Pester tests of the deploy scripts
+(`./tools/script-tests.ps1`, fails also when no test ran; becomes required once you add it to the ruleset). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
-matches the code, and `dotnet test` (Testcontainers starts PostgreSQL on
-the runner). Nothing is deployed. Run the same locally:
+matches the code, `dotnet test` with coverage (Testcontainers starts PostgreSQL on
+the runner; the coverage summary is in the run's summary, no threshold) and, last, `dotnet format --verify-no-changes`.
+Nothing is deployed. Run the same locally:
 
 ```powershell
 dotnet build EphemeralEnvs.slnx -c Release
 dotnet test EphemeralEnvs.slnx -c Release --no-build
+./tools/coverage.ps1                 # the tests again, with coverage: artifacts/coverage/report/index.html
+dotnet format --verify-no-changes   # `dotnet format` fixes
 ```
 
 - A failed run: open it from the PR, or `gh run view --log-failed`.
-- Not in CI yet: format check, Pester script tests, Bruno, coverage (stages 4a part 2 and 5a).
+- Not in CI yet: Bruno (stage 4a part 2).
+- A new PR gets the description template `.github/pull_request_template.md` and a review request from `.github/CODEOWNERS`.
 - **Green does not mean safe to release**: the job knows nothing about the version already running (stage 4a shows this).
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
 Rulesets -> New branch ruleset**; enforcement **Active**; target **Include default branch**; turn on **Require a pull
-request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat` and `api-contract`, and tick **Require branches to be up to date
+request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat`, `api-contract` and `script-tests`, and tick **Require branches to be up to date
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 
