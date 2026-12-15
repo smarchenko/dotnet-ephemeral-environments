@@ -29,13 +29,15 @@ A PoC, but as close to a real project as reasonable.
   Acceptance: only the dry run on the real server (log clean of IP, password, key). **Not tried there** (the user closed
   the stage without it): the reminder comment, destroy of a closed PR's env, a real removal; tests cover them with fakes.
   Watch the first scheduled runs (02:17 UTC).
-- **Now: stage 5a, PR checks** (2026-12-14), branch `feature/pr-checks`: brainstorming (goal: automate code review as
-  much as possible). Scope (user, 2026-12-14), two steps: A cheap checks (Pester in CI, `dotnet format`, coverage report, PR
-  template, CODEOWNERS), then B analyzers (C#, PowerShell) + CodeRabbit; step A: [spec](superpowers/specs/2026-12-14-stage-5a-pr-checks-design.md) and test plan approved (2026-12-14);
-  [plan](superpowers/plans/2026-12-14-stage-5a-pr-checks.md) (3 tasks), Native, ledger `.superpowers/sdd/2026-12-14-stage-5a-pr-checks/`.
-  Tasks 1-3 committed; final review done (no blocking findings, 4 minor notes for the user). **Next: the user's PR and
-  acceptance on GitHub** (plan Task 3 step 5, incl. adding `script-tests` to the ruleset). Coverage: lines 79.6%, branches 70.6%. Already on: `protect-master` ruleset (4 required checks), secret scanning with
-  push protection, Dependabot security updates.
+- **Stage 5a, step A closed** (2026-12-15, PR #40 merged after the user's check on GitHub): Pester tests of the scripts
+  (job `script-tests`), coverage summary and `dotnet format` in `build-test`, PR template, CODEOWNERS. Real coverage:
+  lines 79.6%, branches 70.6%, no threshold. [Spec](superpowers/specs/2026-12-14-stage-5a-pr-checks-design.md),
+  [plan](superpowers/plans/2026-12-14-stage-5a-pr-checks.md). Already on: `protect-master` ruleset (5 required checks: `build-test`, `migration-safety`, `old-version-compat`,
+  `api-contract`, `script-tests`), secret scanning with
+  push protection, Dependabot security updates. In Azure DevOps (stage 8) the template moves to `.azuredevops/` and
+  CODEOWNERS becomes a branch policy (automatically included reviewers).
+- **Now: between steps**; next is **5a step B**: analyzers for C# (Meziantou, Roslynator, ...) and PowerShell
+  (PSScriptAnalyzer) + AI review (CodeRabbit); fix the `TName` naming rule in `.editorconfig` there. Then 5b (security).
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -55,7 +57,7 @@ A PoC, but as close to a real project as reasonable.
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
-| 5a / 5b | GitHub Actions PR checks; security & supply chain | |
+| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a step A **done**; step B and 5b next |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
