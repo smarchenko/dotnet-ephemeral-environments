@@ -23,8 +23,10 @@ A comment of either tool can be wrong; check the scenario it gives before changi
 
 ## Set up (once)
 
-1. [Anthropic console](https://console.anthropic.com/): create a **separate** API key for this repository and set a monthly
-   spend limit of a few dollars.
+1. [Claude Console](https://platform.claude.com/): a spend limit belongs to a **workspace**, a key has none. So: create a
+   workspace for this repository ([Workspaces](https://platform.claude.com/settings/workspaces)), set its monthly limit to a
+   few dollars ([Spend limits](https://platform.claude.com/spending/spend-limits) -> Workspace limits), and create a
+   **separate** API key **scoped to that workspace only**.
 2. GitHub, the repository -> Settings -> Secrets and variables -> Actions -> **New repository secret**: name
    `ANTHROPIC_API_KEY`, value the key.
 3. Install the [CodeRabbit GitHub App](https://github.com/apps/coderabbitai) with access to **this repository only**.
