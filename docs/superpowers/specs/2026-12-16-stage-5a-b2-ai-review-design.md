@@ -144,5 +144,11 @@ Level: Pester (`tests/deploy/AiReviewWorkflow.Tests.ps1`, parses the YAML), plus
     is denied, since nobody can approve it). Cost if wrong: a tool the review needs is denied and the review is poorer.
     Test 5 also checks this flag.
   - The action itself skips pull requests from forks (`allow_fork_prs` defaults to `false`): a second fence next to the job `if`.
+  - Task 3, ruling: `.coderabbit.yaml` is checked by 3 Pester text tests (not "parses": PowerShell 7 has no YAML parser) and, once,
+    against the published JSON schema (`schema.v2.json`; 0 errors, and a bogus key gives an error, so the check is real; done with
+    a throwaway Python `jsonschema`, not a repo tool). The spec's `request_changes_workflow: false` is a deprecated alias: the
+    test pins `reviews.auto_approvals.enabled: false` (no request-changes, no auto-approval) and `fail_commit_status: false`.
+    The checklist and `docs/architecture.md` are `knowledge_base.code_guidelines`; generated files (openapi.json, migration
+    designers and snapshot) are excluded from review.
   - Cost: the `execution_file` output is the run's JSON; a step will read `total_cost_usd` from it into the job summary. The
     field name is confirmed on the first real run; if it is absent the summary says so and the cost is read from the console.

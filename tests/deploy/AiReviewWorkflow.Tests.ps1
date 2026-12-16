@@ -119,3 +119,25 @@ Describe 'ai-review.yml' {
         (Get-Content -Raw $checklist).Length | Should -BeGreaterThan 500
     }
 }
+
+Describe '.coderabbit.yaml' {
+    BeforeAll {
+        $script:crPath = Join-Path $script:root '.coderabbit.yaml'
+        $script:cr = if (Test-Path $script:crPath) { (Get-Content -Raw $script:crPath) -replace "`r`n", "`n" } else { '' }
+    }
+
+    It 'exists and points the review at the checklist of the repository' {
+        $script:crPath | Should -Exist
+        $script:cr | Should -Match 'docs/review-checklist\.md'
+    }
+
+    It 'never requests changes or approves on its own, and does not turn its status into a failure' {
+        $script:cr | Should -Match '(?m)^  auto_approvals:\s*\n    enabled: false\s*$'
+        $script:cr | Should -Not -Match 'request_changes_workflow:\s*true'
+        $script:cr | Should -Match '(?m)^  fail_commit_status: false\s*$'
+    }
+
+    It 'leaves style and formatting to the build' {
+        $script:cr | Should -Match '(?is)(style|formatting).*analyzers'
+    }
+}
