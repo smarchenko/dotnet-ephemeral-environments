@@ -207,6 +207,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
   justification. Roslynator's formatting is not used (one formatter: `dotnet format`). PowerShell gets PSScriptAnalyzer
   (Warning and Error block; Information does not) with a settings file of excluded rules with reasons. Both are gates that
   fail on "nothing checked". On Azure DevOps the same scripts run as a pipeline step.
+- AI review of PRs (2026-12-16, stage 5a B2), an experiment for 8-10 PRs ([ai-review.md](ai-review.md)): Claude action and
+  CodeRabbit side by side, **comments only, never a required check**. Claude with its own API key, not the token of the
+  personal subscription (that would spend personal limits and put an account token into a public repo's secrets). It runs on
+  every push (few pushes per PR, and a manual re-run would be forgotten), with read-only tools and $0.30 a run, because the PR
+  text is untrusted input. One checklist for both: `docs/review-checklist.md`.
 
 ## Open topics
 

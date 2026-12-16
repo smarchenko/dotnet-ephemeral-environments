@@ -150,5 +150,7 @@ Level: Pester (`tests/deploy/AiReviewWorkflow.Tests.ps1`, parses the YAML), plus
     test pins `reviews.auto_approvals.enabled: false` (no request-changes, no auto-approval) and `fail_commit_status: false`.
     The checklist and `docs/architecture.md` are `knowledge_base.code_guidelines`; generated files (openapi.json, migration
     designers and snapshot) are excluded from review.
+  - Task 4: docs in `docs/ai-review.md`; `README.md` does not list the PR checks, so it is unchanged. The acceptance is done after
+    the merge to master.
   - Cost: the `execution_file` output is the run's JSON; a step will read `total_cost_usd` from it into the job summary. The
     field name is confirmed on the first real run; if it is absent the summary says so and the cost is read from the console.

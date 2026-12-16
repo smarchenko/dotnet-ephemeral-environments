@@ -609,6 +609,7 @@ dotnet format --verify-no-changes   # `dotnet format` fixes
 
 - A failed run: open it from the PR, or `gh run view --log-failed`.
 - Not in CI yet: Bruno (stage 4a part 2).
+- A PR is also reviewed by AI, an experiment that never blocks the merge: Claude on every push, CodeRabbit on command ([ai-review.md](ai-review.md)).
 - A new PR gets the description template `.github/pull_request_template.md` and a review request from `.github/CODEOWNERS`.
 - **Green does not mean safe to release**: the job knows nothing about the version already running (stage 4a shows this).
 
