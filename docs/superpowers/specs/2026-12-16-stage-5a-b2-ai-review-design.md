@@ -49,11 +49,12 @@ paid plans, the managed Anthropic "Code Review" product ($15-25 per review).
   and tells the model to find the spec of the branch in `docs/superpowers/specs/` (by branch name and description), read its
   "Task" and "Test plan", and check the change against them; `docs/STATUS.md` and `docs/architecture.md` for the rest. No work
   item system exists here; the spec is the statement of the task.
-- Prompt: review the PR diff (base...head) against `docs/review-checklist.md`; say "no findings" when there are none;
-  each finding as `[blocking | should fix | note] file:line - description - scenario`; no theory. Posts one summary
-  comment plus inline comments for findings.
-- Limits: `--max-turns`, `--max-budget-usd 0.3` per run, tools restricted to read-only (`Read`, `Grep`, `Glob`,
-  `git diff|log|show`) plus posting the comment. No `Edit`, `Write` or open `Bash`.
+- Prompt: review the change (a step before the model writes the diff to `ai-review.diff`) against `docs/review-checklist.md`;
+  say "no findings" when there are none; each finding as `[blocking | should fix | note] file:line - description - scenario`;
+  no theory. The model posts inline comments; its final message is posted by a step after it as the summary comment, one per
+  PR (a later run updates it, found by a marker).
+- Limits: `--model claude-sonnet-5-5`, `--max-turns`, `--max-budget-usd 0.3` per run. Tools: `Read`, `Grep`, `Glob` and the
+  inline-comment tool. **No `Bash` at all**, no `Edit`, no `Write` (why: [Security](#security)).
 - The job is **not** a required check: an error, a budget stop or a missing key never blocks a merge.
 
 ### The checklist: `docs/review-checklist.md`

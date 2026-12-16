@@ -8,17 +8,19 @@ BeforeAll {
     $script:lines = if (Test-Path $script:path) { Get-Content $script:path } else { @() }
 
     # Lines inside `run:` (a block scalar or a one-liner): the shell code of the workflow.
-    function script:Get-RunLines {
+    function script:Get-RunLines([string[]] $Lines = $script:lines) {
         $inRun = $false; $indent = 0
-        foreach ($line in $script:lines) {
+        foreach ($line in $Lines) {
             if ($inRun) {
                 if ($line.Trim() -eq '') { continue }
                 if (($line.Length - $line.TrimStart().Length) -gt $indent) { $line; continue }
                 $inRun = $false
             }
-            if ($line -match '^(?<i>\s*)(- )?run:\s*(?<rest>.*)$') {
-                $indent = $Matches.i.Length + $(if ($line -match '^\s*- run:') { 2 } else { 0 })
-                if ($Matches.rest -match '^[|>][-+]?\s*$') { $inRun = $true } else { $Matches.rest }
+            if ($line -match '^(?<i>\s*)(?<dash>- )?run:\s*(?<rest>.*)$') {
+                # Kept before the next -match, which replaces $Matches.
+                $rest = $Matches.rest
+                $indent = $Matches.i.Length + $(if ($Matches.dash) { 2 } else { 0 })
+                if ($rest -match '^[|>][-+]?\s*$') { $inRun = $true } else { $rest }
             }
         }
     }
@@ -59,6 +61,11 @@ Describe 'preview.yml' {
         $script:text | Should -Match 'FLAGS_INPUT: \$\{\{ inputs\.flags \}\}'
         $script:text | Should -Match 'FLAGS_MAP: \$\{\{ steps\.targets\.outputs\.flags \}\}'
         $script:text | Should -Match 'ConvertFrom-Json -AsHashtable'
+    }
+
+    It 'sees the code of a step that starts with "- run:", on one line and as a block' {
+        Get-RunLines @('    steps:', '      - run: echo "${{ github.head_ref }}"') | Should -Be 'echo "${{ github.head_ref }}"'
+        Get-RunLines @('      - run: |', '          echo "${{ github.head_ref }}"', '      - uses: x') | Should -Be '          echo "${{ github.head_ref }}"'
     }
 
     It 'uses the Environment preview in every job' {

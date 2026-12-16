@@ -9,7 +9,7 @@ and the tests do not, and whether both are needed. Design and reasons:
 | | Claude | CodeRabbit |
 |---|---|---|
 | Where it is set up | `.github/workflows/ai-review.yml`, job `claude-review` | GitHub App + `.coderabbit.yaml` |
-| When | By itself: a PR is opened, reopened, marked ready or gets a push. A newer push cancels the older run | You comment `@coderabbitai review` on the PR (a repository with fewer than 10 stars has no automatic review) |
+| When | By itself: a PR is opened, reopened, marked ready or gets a push. A newer push cancels the older run; one summary comment per PR, updated by later runs | By itself or on `@coderabbitai review`; a review takes about 10 minutes. The free plan includes 1 review an hour |
 | Not on | PRs from forks, drafts, Dependabot, PRs that change only `docs/**` and `*.md` | Generated files (`openapi.json`, migration designers and snapshot) |
 | Reviews by | [review-checklist.md](review-checklist.md), the spec of the branch, the PR title and description, any file of the repo | [review-checklist.md](review-checklist.md), [architecture.md](architecture.md), the repo, the PR description |
 | Can do | Read the files of the repo and comment. **No shell at all**: a step prepares the diff for it and another posts its summary | Comment. No approval, no "request changes" |
@@ -39,7 +39,7 @@ secret exists, a real review after. After the merge:
 1. New branch, a small change in `src/` with an obvious problem, for example a query without a limit. Push, open a PR.
 2. The check `ai-review / claude-review` runs for a few minutes. Expect a comment on the PR from `github-actions`, and the
    line `Claude review cost: ...` in the summary of the run (Actions tab -> the run).
-3. Comment `@coderabbitai review` on the PR. Expect a walkthrough and comments from `coderabbitai`.
+3. Wait for a walkthrough and comments from `coderabbitai` (about 10 minutes). Nothing started: comment `@coderabbitai review` on the PR.
 4. A PR that changes only a `.md` file: no `ai-review` run at all.
 5. Close both without merging.
 
@@ -70,4 +70,4 @@ One row per pull request with code. After 8-10 rows: keep both, keep one or neit
 
 | PR | Claude found | CodeRabbit found | True / false positives | Only one found it | Needed context beyond the diff | Claude cost |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| [#45](https://github.com/smarchenko/dotnet-ephemeral-environments/pull/45) this feature itself, under 1 min / 10 min | A new summary comment on every push; the spec contradicted itself after a late change | A test scanner was blind to `- run:` steps (the same hole in the preview workflow's test); docs said "every push" without the exceptions | 4 true, 0 false | All four: no overlap | No: everything was in the diff | $0.16 |

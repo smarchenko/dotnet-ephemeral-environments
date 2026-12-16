@@ -9,6 +9,24 @@ BeforeAll {
     $script:text = if (Test-Path $script:path) { (Get-Content -Raw $script:path) -replace "`r`n", "`n" } else { '' }
     $script:lines = $script:text -split "`n"
 
+    # The shell code of a workflow: the value of every `run:` (a block scalar or a one-liner).
+    function script:Get-RunLines([string[]] $Lines) {
+        $inRun = $false; $indent = 0
+        foreach ($line in $Lines) {
+            if ($inRun) {
+                if ($line.Trim() -eq '') { continue }
+                if (($line.Length - $line.TrimStart().Length) -gt $indent) { $line; continue }
+                $inRun = $false
+            }
+            if ($line -match '^(?<i>\s*)(?<dash>- )?run:\s*(?<rest>.*)$') {
+                # Kept before the next -match, which replaces $Matches.
+                $rest = $Matches.rest
+                $indent = $Matches.i.Length + $(if ($Matches.dash) { 2 } else { 0 })
+                if ($rest -match '^[|>][-+]?\s*$') { $inRun = $true } else { $rest }
+            }
+        }
+    }
+
     # The lines of a block scalar (`key: |`), without the key line.
     function script:Get-Block([string] $Key) {
         $inBlock = $false; $indent = 0
@@ -107,19 +125,19 @@ Describe 'ai-review.yml' {
 
     It 'keeps every ${{ }} out of run: lines' {
         $script:text | Should -Not -BeNullOrEmpty
-        $inRun = $false; $indent = 0; $bad = @()
-        foreach ($line in $script:lines) {
-            if ($inRun) {
-                if ($line.Trim() -eq '') { continue }
-                if (($line.Length - $line.TrimStart().Length) -gt $indent) { if ($line -match '\$\{\{') { $bad += $line }; continue }
-                $inRun = $false
-            }
-            if ($line -match '^(?<i>\s*)(- )?run:\s*(?<rest>.*)$') {
-                $indent = $Matches.i.Length + $(if ($line -match '^\s*- run:') { 2 } else { 0 })
-                if ($Matches.rest -match '^[|>][-+]?\s*$') { $inRun = $true } elseif ($Matches.rest -match '\$\{\{') { $bad += $line }
-            }
-        }
-        $bad | Should -BeNullOrEmpty
+        @(Get-RunLines $script:lines) | Where-Object { $_ -match '\$\{\{' } | Should -BeNullOrEmpty
+    }
+
+    It 'sees the code of a step that starts with "- run:", on one line and as a block' {
+        Get-RunLines @('    steps:', '      - run: echo "${{ github.event.pull_request.title }}"') | Should -Be 'echo "${{ github.event.pull_request.title }}"'
+        Get-RunLines @('      - run: |', '          echo "${{ github.head_ref }}"', '      - uses: x') | Should -Be '          echo "${{ github.head_ref }}"'
+    }
+
+    It 'keeps one summary comment per pull request: it updates its own comment, found by a marker' {
+        $post = [regex]::Match($script:text, '(?ms)name: Post the summary.*?(?=^      # )').Value
+        $post | Should -Match '<!-- ai-review:summary -->'
+        $post | Should -Match '--method PATCH'
+        $post | Should -Not -Match '--edit-last'
     }
 
     It 'gives the model the checklist, the specs, and the title and body of the pull request as untrusted context' {

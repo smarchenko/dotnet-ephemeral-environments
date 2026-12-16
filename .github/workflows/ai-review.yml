@@ -101,8 +101,19 @@ jobs:
           $text = if ($result -and $result.subtype -eq 'success' -and $result.result) { [string]$result.result }
                   else { "The review did not finish ($(if ($result) { $result.subtype } else { 'no result' })). See the log of the run." }
           $body = Join-Path $env:RUNNER_TEMP 'ai-review-summary.md'
-          "**Claude review**`n`n$text" | Set-Content -LiteralPath $body -Encoding utf8
-          gh pr comment $env:PR_NUMBER --repo $env:REPO --body-file $body
+          # One summary per pull request: a later run updates the comment of the first. Found by the marker, because other
+          # workflows comment as github-actions too.
+          $marker = '<!-- ai-review:summary -->'
+          "$marker`n**Claude review**`n`n$text" | Set-Content -LiteralPath $body -Encoding utf8
+          $existing = gh api "repos/$($env:REPO)/issues/$($env:PR_NUMBER)/comments" --paginate --jq ".[] | select(.user.login == `"github-actions[bot]`" and (.body | startswith(`"$marker`"))) | .id" |
+              Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { throw 'Reading the comments of the pull request failed.' }
+          if ($existing) {
+              gh api --method PATCH "repos/$($env:REPO)/issues/comments/$existing" -F "body=@$body" --silent
+          }
+          else {
+              gh pr comment $env:PR_NUMBER --repo $env:REPO --body-file $body
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Posting the summary comment failed.' }
       # What the run cost, for the experiment table (docs/ai-review.md). Never fails the job.
       - name: Cost of the run
