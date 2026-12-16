@@ -1,0 +1,32 @@
+# CodeRabbit (GitHub App) for this repository. Docs: docs/ai-review.md. Spec: docs/superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md
+# The repository has fewer than 10 stars, so a review starts when you comment `@coderabbitai review` on the pull request.
+# Schema: https://www.coderabbit.ai/integrations/schema.v2.json
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+language: en-US
+early_access: false
+
+reviews:
+  profile: chill
+  # It only comments: no "request changes", no automatic approval, and its status never fails.
+  auto_approvals:
+    enabled: false
+  fail_commit_status: false
+  poem: false
+  high_level_summary: true
+  path_filters:
+    - '!docs/api/openapi.json'
+    - '!**/Migrations/*.Designer.cs'
+    - '!**/Migrations/*ModelSnapshot.cs'
+  path_instructions:
+    - path: '**'
+      instructions: |
+        Review by docs/review-checklist.md (data, security, "what if", compliance with the spec in docs/superpowers/specs/).
+        Report only what the change touches, each finding with a concrete scenario. Do not comment on style or formatting: the
+        build checks them: dotnet format and the analyzers (Meziantou, Roslynator, PSScriptAnalyzer).
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - 'docs/review-checklist.md'
+      - 'docs/architecture.md'

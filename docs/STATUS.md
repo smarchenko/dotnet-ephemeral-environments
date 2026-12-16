@@ -41,8 +41,9 @@ A PoC, but as close to a real project as reasonable.
   (`tools/script-analysis.ps1`, job `script-analysis`). [Spec](superpowers/specs/2026-12-15-stage-5a-b1-analyzers-design.md),
   [plan](superpowers/plans/2026-12-15-stage-5a-b1-analyzers.md). The user skipped the acceptance (adding `script-analysis` to
   the ruleset `protect-master`, throwaway PRs with violations): the job runs, but is not required until it is added.
-- **Next: stage 5a step B2**: AI review by the Claude action and CodeRabbit side by side, the review checklist moved into
-  the repo; security: same-repo branches only, minimal permissions, a budget limit, a separate API key. Needs brainstorming first.
+- **Now: stage 5a step B2** (2026-12-16): AI review as an experiment. User chose: Claude action with its own API key ($5
+  credit, a couple of dollars) + CodeRabbit (free, public repo); a Claude run on every push of an eligible PR ($0.30 cap per run, newer push cancels older, docs-only ignored), read-only tools,
+  not a required check. [Spec](superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md) written; spec and test plan approved (2026-12-16); [plan](superpowers/plans/2026-12-16-stage-5a-b2-ai-review.md) written (4 tasks), Native, ledger `.superpowers/sdd/2026-12-16-stage-5a-b2-ai-review/`. PR #45 open, the first real run works (Claude $0.16). Fixes for both reviewers' findings done, **awaiting the user's review/commit**; then merge.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
