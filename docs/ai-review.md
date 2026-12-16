@@ -12,8 +12,8 @@ and the tests do not, and whether both are needed. Design and reasons:
 | When | By itself: a PR is opened, reopened, marked ready or gets a push. A newer push cancels the older run | You comment `@coderabbitai review` on the PR (a repository with fewer than 10 stars has no automatic review) |
 | Not on | PRs from forks, drafts, Dependabot, PRs that change only `docs/**` and `*.md` | Generated files (`openapi.json`, migration designers and snapshot) |
 | Reviews by | [review-checklist.md](review-checklist.md), the spec of the branch, the PR title and description, any file of the repo | [review-checklist.md](review-checklist.md), [architecture.md](architecture.md), the repo, the PR description |
-| Can do | Read and comment. No edits, no other commands | Comment. No approval, no "request changes" |
-| Costs | API tokens, at most $0.30 a run | Nothing (public repository) |
+| Can do | Read the files of the repo and comment. **No shell at all**: a step prepares the diff for it and another posts its summary | Comment. No approval, no "request changes" |
+| Costs | API tokens, a run is stopped at about $0.30 (it can overshoot by a step) | Nothing (public repository) |
 
 **Neither blocks a merge.** Do not add `claude-review` to the required checks of `protect-master`: it does not run on every
 PR, and it fails when the key has no credit.
@@ -31,7 +31,8 @@ A comment of either tool can be wrong; check the scenario it gives before changi
 
 ## Check that it works
 
-The workflow must be on `master` first (merge the PR that adds it).
+A `pull_request` workflow runs from the branch of the pull request, so it already runs on the PR that adds it: red until the
+secret exists, a real review after. After the merge:
 
 1. New branch, a small change in `src/` with an obvious problem, for example a query without a limit. Push, open a PR.
 2. The check `ai-review / claude-review` runs for a few minutes. Expect a comment on the PR from `github-actions`, and the
@@ -42,10 +43,14 @@ The workflow must be on `master` first (merge the PR that adds it).
 
 ## When it does not work
 
+- **The job fails before the review, at "Install Bun" or with "is not allowed to be used".** The repository allows only
+  GitHub-owned and verified actions, and the Claude action uses `oven-sh/setup-bun` inside. Settings -> Actions -> General ->
+  Allow ... actions: add `oven-sh/setup-bun@*` to the allowed patterns.
 - **The job is red, no comment.** Open the log of the step "Review the pull request". Usual reasons: the secret is missing or
   misspelled, the key has no credit, the run hit `--max-budget-usd` or `--max-turns`.
-- **The job is green, no comment.** A tool the model needed was denied (the list is `--allowedTools` in the workflow), or
-  `GITHUB_TOKEN` was not allowed to comment. The log says which.
+- **A comment "The review did not finish (...)".** The reason is in the brackets, usually the budget or the turn limit.
+- **A summary, but no inline comments.** Either no finding was tied to a line, or a tool call was denied. The public log shows
+  only the number of denied calls (`permission_denials_count`). Do not re-run with debug logging: the full log is public.
 - **The cost says `unknown`.** Read it in the Anthropic console (Usage).
 - **CodeRabbit is silent.** The App is not installed on this repository, or the command was not posted as a PR comment.
 

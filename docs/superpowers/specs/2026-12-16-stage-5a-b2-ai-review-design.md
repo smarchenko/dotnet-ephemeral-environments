@@ -79,8 +79,10 @@ what Claude found, what CodeRabbit found, true/false, cost, and whether a findin
 ## Security
 
 - A public repo: a fork PR gets no secrets anyway; the guard also keeps the job from running on one at all.
-- The PR text and the code are **untrusted input** to the model (prompt injection). The damage is limited by the tools:
-  read-only, no shell, no write access to the repo, a comment is the only output, and the key has a spend limit.
+- The PR text and the code are **untrusted input** to the model (prompt injection), the API key and the token are in the
+  environment of the job, and comments are public. So the model has **no shell at all** (even `git diff` or `gh pr comment` could
+  read a secret, write a file or post it): only `Read`, `Grep`, `Glob` in the checkout (not `.git/`) and the inline-comment tool.
+  The diff is prepared and the summary is posted by steps outside the model. The key has a spend limit.
 - Permissions are least-privilege per job; the key is a repository secret used by one step; the action is pinned by SHA.
   The workflow is pinned by a Pester test, like `preview.yml` ([PreviewWorkflow.Tests.ps1](../../../tests/deploy/PreviewWorkflow.Tests.ps1)).
 - The key lives in the Anthropic console with a monthly spend limit (the user sets it); the budget flag is a second fence.
@@ -152,5 +154,10 @@ Level: Pester (`tests/deploy/AiReviewWorkflow.Tests.ps1`, parses the YAML), plus
     designers and snapshot) are excluded from review.
   - Task 4: docs in `docs/ai-review.md`; `README.md` does not list the PR checks, so it is unchanged. The acceptance is done after
     the merge to master.
+  - Final review (2026-12-16), replaces the tool list of the Design section and the `gh pr view/diff` ruling: the allowed `git` and
+    `gh` commands could read the key (`gh pr comment --body-file /proc/self/environ`) and write files (`git log --output=`). Now:
+    no `Bash`; a step writes `ai-review.diff`; a step posts the model's final message as the summary; `--model claude-sonnet-5-5`
+    is pinned so that the cap is enough for a review. Tests compare the trigger, the job guard, `claude_args` and the action's
+    inputs exactly. Not provable before a real run: that the bundled CLI takes this model id and these rules.
   - Cost: the `execution_file` output is the run's JSON; a step will read `total_cost_usd` from it into the job summary. The
     field name is confirmed on the first real run; if it is absent the summary says so and the cost is read from the console.

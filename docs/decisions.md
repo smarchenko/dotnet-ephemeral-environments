@@ -210,8 +210,8 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - AI review of PRs (2026-12-16, stage 5a B2), an experiment for 8-10 PRs ([ai-review.md](ai-review.md)): Claude action and
   CodeRabbit side by side, **comments only, never a required check**. Claude with its own API key, not the token of the
   personal subscription (that would spend personal limits and put an account token into a public repo's secrets). It runs on
-  every push (few pushes per PR, and a manual re-run would be forgotten), with read-only tools and $0.30 a run, because the PR
-  text is untrusted input. One checklist for both: `docs/review-checklist.md`.
+  every push (few pushes per PR, and a manual re-run would be forgotten), capped at about $0.30 a run. **The model gets no shell,
+  not even `git` or `gh`**: the key and the token are in the job's environment, the PR text is untrusted and comments are public. One checklist for both: `docs/review-checklist.md`.
 
 ## Open topics
 

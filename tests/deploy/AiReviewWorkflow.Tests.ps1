@@ -26,18 +26,26 @@ BeforeAll {
 Describe 'ai-review.yml' {
     It 'exists' { $script:path | Should -Exist }
 
-    It 'runs on pull_request only, on open, reopen, ready and every push; docs-only changes do not start it' {
-        $script:text | Should -Match '(?m)^on:\s*\n  pull_request:\s*\n    types: \[opened, reopened, ready_for_review, synchronize\]'
-        $script:text | Should -Not -Match 'pull_request_target'
-        $script:text | Should -Not -Match 'issue_comment'
-        $script:text | Should -Not -Match 'workflow_dispatch'
-        $script:text | Should -Match "(?m)^    paths-ignore:\s*\n      - 'docs/\*\*'\s*\n      - '\*\*/\*\.md'\s*\n"
+    It 'has exactly this trigger: pull_request on open, reopen, ready and every push, without docs-only changes' {
+        $on = [regex]::Match($script:text, '(?ms)^on:\n.*?(?=^permissions:)').Value
+        $code = @($on -split "`n" | Where-Object { $_.Trim() -and $_ -notmatch '^\s*#' }) -join "`n"
+        $code | Should -BeExactly (@(
+                'on:'
+                '  pull_request:'
+                '    types: [opened, reopened, ready_for_review, synchronize]'
+                '    paths-ignore:'
+                "      - 'docs/**'"
+                "      - '**/*.md'") -join "`n")
     }
 
-    It 'starts the job only for a same-repository, non-draft pull request that Dependabot did not open' {
-        $script:text | Should -Match 'github\.event\.pull_request\.head\.repo\.full_name == github\.repository'
-        $script:text | Should -Match 'github\.event\.pull_request\.draft == false'
-        $script:text | Should -Match "github\.actor != 'dependabot\[bot\]'"
+    It 'has one job, and it starts only for a same-repository, non-draft pull request that Dependabot did not open' {
+        $jobs = [regex]::Match($script:text, '(?ms)^jobs:\n.*').Value
+        @([regex]::Matches($jobs, '(?m)^  [\w-]+:\s*$')).Count | Should -Be 1
+        $if = [regex]::Match($script:text, '(?ms)^    if: >-\n(.*?)^    runs-on:').Groups[1].Value
+        $if | Should -BeExactly (@(
+                '      github.event.pull_request.head.repo.full_name == github.repository &&'
+                '      github.event.pull_request.draft == false &&'
+                "      github.actor != 'dependabot[bot]'", '') -join "`n")
     }
 
     It 'gives the job exactly contents: read and pull-requests: write, bounds it in time and cancels an older run of the same PR' {
@@ -61,23 +69,33 @@ Describe 'ai-review.yml' {
         $script:text | Should -Match '(?m)^\s+uses: anthropics/claude-code-action@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*$'
     }
 
-    It 'caps the run and lets the model use only read tools, git reads and comments' {
-        $args_ = (Get-Block 'claude_args') -join "`n"
-        $args_ | Should -Match '--max-budget-usd 0\.3\b'
-        $args_ | Should -Match '--max-turns \d+'
-        $args_ | Should -Match '--permission-mode default\b'
-        $tools = [regex]::Match($args_, '--allowedTools\s+"([^"]+)"').Groups[1].Value -split ','
-        $tools | Should -Not -BeNullOrEmpty
-        $tools | Should -Not -Contain 'Edit'
-        $tools | Should -Not -Contain 'Write'
-        $tools | Should -Not -Contain 'MultiEdit'
-        $tools | Should -Not -Contain 'NotebookEdit'
-        $tools | Should -Not -Contain 'Bash'
-        $bash = $tools | Where-Object { $_ -like 'Bash(*' }
-        $bash | Should -Not -BeNullOrEmpty
-        foreach ($rule in $bash) {
-            $rule | Should -Match '^Bash\((git (diff|log|show)|gh pr (comment|view|diff)):\*\)$' -Because "the rule $rule is not on the list of read-only commands"
-        }
+    It 'runs the model with exactly these arguments: a cap, no shell, no writes, one tool that posts' {
+        # The whole block is pinned: a second --allowedTools, another permission mode or one more tool must fail here.
+        # No Bash on purpose: with any git or gh command the model could read the key and put it into a public comment.
+        $args_ = @(Get-Block 'claude_args' | ForEach-Object { $_.Trim() }) -join "`n"
+        $args_ | Should -BeExactly (@(
+                '--model claude-sonnet-5-5'
+                '--max-turns 20'
+                '--max-budget-usd 0.3'
+                '--permission-mode default'
+                '--allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment"'
+                '--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**)"') -join "`n")
+    }
+
+    It 'gives the action these four inputs and no others' {
+        $step = [regex]::Match($script:text, '(?ms)uses: anthropics/claude-code-action@.*?(?=^      - |^      # )').Value
+        @([regex]::Matches($step, '(?m)^          ([a-z_]+):') | ForEach-Object { $_.Groups[1].Value }) |
+            Should -Be @('anthropic_api_key', 'github_token', 'prompt', 'claude_args')
+    }
+
+    It 'prepares the diff before the model runs and posts the summary after it, both outside the model' {
+        $diff = $script:text.IndexOf('name: Diff of the pull request')
+        $model = $script:text.IndexOf('uses: anthropics/claude-code-action@')
+        $post = $script:text.IndexOf('name: Post the summary')
+        $diff | Should -BeGreaterThan -1
+        $model | Should -BeGreaterThan $diff
+        $post | Should -BeGreaterThan $model
+        $script:text | Should -Match 'gh pr comment'
     }
 
     It 'uses the API key in one with: input and nowhere else' {
@@ -111,6 +129,8 @@ Describe 'ai-review.yml' {
         $prompt | Should -Match 'github\.event\.pull_request\.title'
         $prompt | Should -Match 'github\.event\.pull_request\.body'
         $prompt | Should -Match '(?i)untrusted'
+        $prompt | Should -Match 'github\.head_ref'
+        $prompt | Should -Match 'ai-review\.diff'
     }
 
     It 'reads a checklist that exists in the repository' {
