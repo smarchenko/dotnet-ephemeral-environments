@@ -41,9 +41,11 @@ A PoC, but as close to a real project as reasonable.
   (`tools/script-analysis.ps1`, job `script-analysis`). [Spec](superpowers/specs/2026-12-15-stage-5a-b1-analyzers-design.md),
   [plan](superpowers/plans/2026-12-15-stage-5a-b1-analyzers.md). The user skipped the acceptance (adding `script-analysis` to
   the ruleset `protect-master`, throwaway PRs with violations): the job runs, but is not required until it is added.
-- **Now: stage 5a step B2** (2026-12-16): AI review as an experiment. User chose: Claude action with its own API key ($5
-  credit, a couple of dollars) + CodeRabbit (free, public repo); a Claude run on every push of an eligible PR ($0.30 cap per run, newer push cancels older, docs-only ignored), read-only tools,
-  not a required check. [Spec](superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md) written; spec and test plan approved (2026-12-16); [plan](superpowers/plans/2026-12-16-stage-5a-b2-ai-review.md) written (4 tasks), Native, ledger `.superpowers/sdd/2026-12-16-stage-5a-b2-ai-review/`. PR #45 open, the first real run works (Claude $0.16). Fixes for both reviewers' findings done, **awaiting the user's review/commit**; then merge.
+- **Stage 5a, step B2 closed** (2026-12-16, PR #45 merged): AI review as an experiment, Claude action (own key, no shell,
+  reads only the checkout, ~$0.16 a run) + CodeRabbit, comments only. [How to use](ai-review.md),
+  [spec](superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md). Open: fill the experiment table on the next PRs with code;
+  after 8-10 decide to keep both, one or none.
+- **Next: stage 5b** (security and supply chain: CodeQL, Dependabot, Trivy, hadolint, zizmor, actions pinned by SHA). Needs brainstorming first.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -63,7 +65,7 @@ A PoC, but as close to a real project as reasonable.
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
-| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a steps A and B1 **done**; B2 and 5b next |
+| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a **done** (A, B1, B2); 5b next |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
