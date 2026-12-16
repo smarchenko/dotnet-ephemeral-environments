@@ -116,12 +116,29 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Install Pester
+      # PSScriptAnalyzer too: the tests of tools/script-analysis.ps1 are among them.
+      - name: Install Pester and PSScriptAnalyzer
         shell: pwsh
-        run: Install-Module Pester -RequiredVersion 6.2.0 -Force -Scope CurrentUser
+        run: |
+          Install-Module Pester -RequiredVersion 6.2.0 -Force -Scope CurrentUser
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
       - name: Pester tests of tests/deploy
         shell: pwsh
         run: ./tools/script-tests.ps1
+
+  # PSScriptAnalyzer on the PowerShell scripts (docs/development.md#code-quality). Becomes a required check once the user
+  # adds it to the ruleset (after the first run).
+  script-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
+      - name: Analyse deploy/, tools/ and tests/deploy
+        shell: pwsh
+        run: ./tools/script-analysis.ps1
 
   # Required check too (docs/migrations.md). Always reports: with no new migration the script passes and says so.
   old-version-compat:

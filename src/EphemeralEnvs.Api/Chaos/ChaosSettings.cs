@@ -26,12 +26,12 @@ public sealed record ChaosSettings
     public bool IsOn => FailureRate > 0 || DelayMs > 0;
 
     public bool Applies(PathString path) =>
-        Paths.Any(prefix => path.StartsWithSegments(new PathString(prefix.Length > 1 ? prefix.TrimEnd('/') : string.Empty)));
+        Paths.Any(prefix => path.StartsWithSegments(new PathString(prefix.Length > 1 ? prefix.TrimEnd('/') : string.Empty), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Field name (as in the JSON) → what is wrong; empty = valid.</summary>
-    public Dictionary<string, string[]> Validate()
+    public IReadOnlyDictionary<string, string[]> Validate()
     {
-        var errors = new Dictionary<string, string[]>();
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (double.IsNaN(FailureRate) || FailureRate is < 0 or > 1)
         {
             errors["failureRate"] = ["Must be between 0 and 1."];
@@ -47,7 +47,7 @@ public sealed record ChaosSettings
             errors["statusCode"] = ["Must be an error status, 400 to 599."];
         }
 
-        if (Paths is not { Length: > 0 } || Paths.Any(p => p is null || !p.StartsWith('/')))
+        if (Paths is not { Length: > 0 } || Paths.Any(p => p?.StartsWith('/') != true))
         {
             errors["paths"] = ["Must be a non-empty list of path prefixes, each starting with '/'."];
         }

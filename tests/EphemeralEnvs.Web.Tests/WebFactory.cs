@@ -24,9 +24,9 @@ public sealed partial class WebFactory(
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
-        builder.UseSetting("Api:InternalBaseUrl", ApiBaseUrl);
-        builder.UseSetting("Api:PublicBaseUrl", ApiBaseUrl);
-        builder.UseSetting("App:EnvironmentName", "test");
+        builder.UseSetting("Api:InternalBaseUrl", ApiBaseUrl)
+            .UseSetting("Api:PublicBaseUrl", ApiBaseUrl)
+            .UseSetting("App:EnvironmentName", "test");
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
@@ -63,10 +63,10 @@ public sealed partial class WebFactory(
             ? values.Select(v => v.Split(';')[0]).Single(v => v.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal))
             : throw new InvalidOperationException("No antiforgery cookie was set.");
 
-        return (WebUtility.HtmlDecode(token.Groups[1].Value), cookie);
+        return (WebUtility.HtmlDecode(token.Groups["token"].Value), cookie);
     }
 
     // <input name="__RequestVerificationToken" type="hidden" value="..." /> as rendered by the form tag helper.
-    [GeneratedRegex("""name="__RequestVerificationToken"[^>]*?value="([^"]+)"[^>]*>""")]
+    [GeneratedRegex("""name="__RequestVerificationToken"[^>]*?value="(?<token>[^"]+)"[^>]*>""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex TokenInput();
 }

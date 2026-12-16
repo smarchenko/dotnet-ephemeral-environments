@@ -69,7 +69,7 @@ Console.WriteLine();
 foreach (var error in errors)
 {
     // The ::error:: prefix makes GitHub Actions show the line on the pull request.
-    Console.WriteLine((Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" ? "::error::" : "ERROR: ") + error);
+    Console.WriteLine((string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.Ordinal) ? "::error::" : "ERROR: ") + error);
 }
 
 return 1;

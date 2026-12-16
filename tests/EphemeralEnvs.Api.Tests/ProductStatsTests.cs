@@ -11,7 +11,7 @@ public sealed class ProductStatsTests(PostgresFixture postgres) : IClassFixture<
     [Fact]
     public async Task Stats_FlagOff_Returns404()
     {
-        using var factory = new ApiFactory(postgres.ConnectionString, Flag("false"));
+        await using var factory = new ApiFactory(postgres.ConnectionString, Flag("false"));
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(new Uri("/products/stats", UriKind.Relative));
@@ -22,7 +22,7 @@ public sealed class ProductStatsTests(PostgresFixture postgres) : IClassFixture<
     [Fact]
     public async Task Stats_FlagOn_MatchesProductList()
     {
-        using var factory = new ApiFactory(postgres.ConnectionString, Flag("true"));
+        await using var factory = new ApiFactory(postgres.ConnectionString, Flag("true"));
         using var client = factory.CreateClient();
         await client.PostAsJsonAsync("/products", new CreateProductRequest { Name = "Cheap", Price = 1.00m });
         await client.PostAsJsonAsync("/products", new CreateProductRequest { Name = "Dear", Price = 3.00m });
@@ -47,7 +47,7 @@ public sealed class ProductStatsEmptyTests(PostgresFixture postgres) : IClassFix
     [Fact]
     public async Task Stats_FlagOn_EmptyDatabase_ReturnsZeroAndNulls()
     {
-        using var factory = new ApiFactory(postgres.ConnectionString, ProductStatsTests.Flag("true"));
+        await using var factory = new ApiFactory(postgres.ConnectionString, ProductStatsTests.Flag("true"));
         using var client = factory.CreateClient();
 
         var stats = await client.GetFromJsonAsync<ProductStatsDto>("/products/stats");

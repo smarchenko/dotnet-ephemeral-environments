@@ -11,7 +11,7 @@ namespace EphemeralEnvs.Api.Infrastructure;
 /// </summary>
 internal static class ContractDocument
 {
-    public static bool IsBeingGenerated => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+    public static bool IsBeingGenerated => string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, "GetDocument.Insider", StringComparison.Ordinal);
 
     public static IEnumerable<KeyValuePair<string, string?>> Settings()
     {

@@ -17,9 +17,9 @@ public sealed class ApiFactory(
 {
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:Default", connectionString);
-        builder.UseSetting("Cors:AllowedOrigins", "http://localhost:5080");
-        builder.UseSetting("Swagger:Enabled", "true");
+        builder.UseSetting("ConnectionStrings:Default", connectionString)
+            .UseSetting("Cors:AllowedOrigins", "http://localhost:5080")
+            .UseSetting("Swagger:Enabled", "true");
 
         foreach (var (key, value) in extra ?? new Dictionary<string, string?>())
         {

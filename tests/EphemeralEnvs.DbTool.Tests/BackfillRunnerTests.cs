@@ -97,7 +97,7 @@ public sealed class BackfillRunnerTests(PostgresDatabaseFixture postgres)
 
         Assert.Equal(3, Assert.Single(results).Batches);
         // Three batches had rows: three pauses (less a little for the timer's resolution).
-        Assert.True(clock.Elapsed >= 3 * delay - TimeSpan.FromMilliseconds(60), $"took only {clock.Elapsed}");
+        Assert.True(clock.Elapsed >= (3 * delay) - TimeSpan.FromMilliseconds(60), $"took only {clock.Elapsed}");
     }
 
     [Fact]

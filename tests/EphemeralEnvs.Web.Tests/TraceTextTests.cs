@@ -18,8 +18,7 @@ public sealed class TraceTextTests
     public void WithTraceId_AppendsTheActivityTraceId()
     {
         using var activity = new Activity("test");
-        activity.SetParentId(TraceParent);
-        activity.Start();
+        activity.SetParentId(TraceParent).Start();
 
         Assert.Equal($"{Message} (trace {TraceId})", TraceText.WithTraceId(Message, activity));
     }

@@ -164,6 +164,6 @@ public sealed partial class FeatureFlagPageTests
 
     private static List<string> Rows(string html) => TableRow().Matches(html).Select(m => m.Value).ToList();
 
-    [GeneratedRegex("<tr>.*?</tr>", RegexOptions.Singleline)]
+    [GeneratedRegex("<tr>.*?</tr>", RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex TableRow();
 }

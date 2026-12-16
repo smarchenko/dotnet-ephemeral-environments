@@ -62,7 +62,6 @@ Describe 'preview.yml' {
     }
 
     It 'uses the Environment preview in every job' {
-        $jobs = [regex]::Matches($script:text, '(?m)^  [a-z-]+:\s*$' ).Count
         ([regex]::Matches($script:text, '(?m)^\s+environment: preview\s*$')).Count | Should -BeGreaterOrEqual 3
     }
 

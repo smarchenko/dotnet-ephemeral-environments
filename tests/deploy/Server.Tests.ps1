@@ -150,7 +150,7 @@ Describe 'New-BasicAuthUsers' {
     It 'makes a bcrypt line that htpasswd accepts for a password with $, # and a space' {
         $engine = $null
         if (Get-Command docker -ErrorAction SilentlyContinue) {
-            try { $engine = Invoke-LocalEngine { docker info --format '{{.OSType}}' 2>$null } } catch { }
+            try { $engine = Invoke-LocalEngine { docker info --format '{{.OSType}}' 2>$null } } catch { Write-Verbose "No answer from the local engine: $_" }
         }
         if ("$engine".Trim() -ne 'linux') { Set-ItResult -Skipped -Because 'no Linux Docker engine'; return }
 

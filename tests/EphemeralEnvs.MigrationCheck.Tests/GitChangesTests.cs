@@ -2,8 +2,6 @@ namespace EphemeralEnvs.MigrationCheck.Tests;
 
 public sealed class GitChangesTests
 {
-    private const string Migrations = "src/EphemeralEnvs.Data/Migrations/";
-
     [Fact]
     public void Parse_ReadsStatusAndPath_AndUntrackedFilesAsAdded()
     {
