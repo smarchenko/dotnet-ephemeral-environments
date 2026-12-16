@@ -166,5 +166,7 @@ Level: Pester (`tests/deploy/AiReviewWorkflow.Tests.ps1`, parses the YAML), plus
     deny rule. Probed with the CLI and a canary file outside the working directory: with the three tools allowed both Read and
     Grep read it; without them both are denied, reads inside still work, and `Read(./.git/**)` also denies Grep of `.git`. So
     the fix is to drop them from the list, not to add deny rules.
+  - Found by the Claude review on PR #45: `github.actor` is who triggered the run, so a push or a re-run by the owner would
+    start the job on a Dependabot PR. The guard also checks the author: `github.event.pull_request.user.login`.
   - Cost: the `execution_file` output is the run's JSON; a step will read `total_cost_usd` from it into the job summary. The
     field name is confirmed on the first real run; if it is absent the summary says so and the cost is read from the console.
