@@ -6,7 +6,8 @@
 #   - runs only for a pull request from this repository (a fork gets no secrets and no job), not a draft, not Dependabot;
 #   - the model can read the files of the checkout and post inline comments, nothing else. NO Bash, not even git or gh:
 #     the key and the token are in the environment of the job, and one shell command could put them into a public comment.
-#     A step before it prepares the diff, a step after it posts the summary;
+#     Read, Grep and Glob are deliberately NOT in --allowedTools: without a rule they read the checkout only, with one they
+#     read any path, the environment of the process included. A step before it prepares the diff, a step after it posts the summary;
 #   - a run is stopped at about $0.30 (--max-budget-usd) or 10 minutes; a newer push cancels the older run;
 #   - the API key is one `with:` input of one step; no `${{ }}` inside `run:`;
 #   - the Claude action is pinned by its commit SHA (it holds the key).
@@ -85,7 +86,7 @@ jobs:
             --max-turns 20
             --max-budget-usd 0.3
             --permission-mode default
-            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment"
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**)"
       - name: Post the summary
         if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}

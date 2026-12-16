@@ -90,13 +90,15 @@ Describe 'ai-review.yml' {
     It 'runs the model with exactly these arguments: a cap, no shell, no writes, one tool that posts' {
         # The whole block is pinned: a second --allowedTools, another permission mode or one more tool must fail here.
         # No Bash on purpose: with any git or gh command the model could read the key and put it into a public comment.
+        # No Read, Grep or Glob in --allowedTools on purpose: in the list they read ANY path (/proc/self/environ has the key).
+        # Without them the CLI still lets them read the checkout and denies everything outside it.
         $args_ = @(Get-Block 'claude_args' | ForEach-Object { $_.Trim() }) -join "`n"
         $args_ | Should -BeExactly (@(
                 '--model claude-sonnet-5-5'
                 '--max-turns 20'
                 '--max-budget-usd 0.3'
                 '--permission-mode default'
-                '--allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment"'
+                '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
                 '--disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**)"') -join "`n")
     }
 

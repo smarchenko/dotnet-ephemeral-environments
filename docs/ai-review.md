@@ -12,7 +12,7 @@ and the tests do not, and whether both are needed. Design and reasons:
 | When | By itself: a PR is opened, reopened, marked ready or gets a push. A newer push cancels the older run; one summary comment per PR, updated by later runs | By itself or on `@coderabbitai review`; a review takes about 10 minutes. The free plan includes 1 review an hour |
 | Not on | PRs from forks, drafts, Dependabot, PRs that change only `docs/**` and `*.md` | Generated files (`openapi.json`, migration designers and snapshot) |
 | Reviews by | [review-checklist.md](review-checklist.md), the spec of the branch, the PR title and description, any file of the repo | [review-checklist.md](review-checklist.md), [architecture.md](architecture.md), the repo, the PR description |
-| Can do | Read the files of the repo and comment. **No shell at all**: a step prepares the diff for it and another posts its summary | Comment. No approval, no "request changes" |
+| Can do | Read the files of the checkout (nothing outside it) and comment. **No shell at all**: a step prepares the diff for it and another posts its summary | Comment. No approval, no "request changes" |
 | Costs | API tokens, a run is stopped at about $0.30 (it can overshoot by a step) | Nothing (public repository) |
 
 **Neither blocks a merge.** Do not add `claude-review` to the required checks of `protect-master`: it does not run on every
@@ -61,7 +61,8 @@ secret exists, a real review after. After the merge:
 - Turn Claude off: Actions tab -> `ai-review` -> `...` -> Disable workflow. Revoke the key in the console to be sure.
 - Turn CodeRabbit off: GitHub -> Settings -> Applications -> CodeRabbit -> remove the repository.
 - Change what is checked: edit [review-checklist.md](review-checklist.md), both tools read it.
-- Change the limit or the tools: `claude_args` in the workflow. `tests/deploy/AiReviewWorkflow.Tests.ps1` pins them on purpose,
+- Change the limit or the tools: `claude_args` in the workflow. Never add `Read`, `Grep` or `Glob` to `--allowedTools`: that lets
+  the model read any path, including the API key in the process environment. `tests/deploy/AiReviewWorkflow.Tests.ps1` pins them on purpose,
   so a change of a limit is a change of its test.
 
 ## The experiment

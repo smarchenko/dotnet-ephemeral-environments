@@ -53,8 +53,8 @@ paid plans, the managed Anthropic "Code Review" product ($15-25 per review).
   say "no findings" when there are none; each finding as `[blocking | should fix | note] file:line - description - scenario`;
   no theory. The model posts inline comments; its final message is posted by a step after it as the summary comment, one per
   PR (a later run updates it, found by a marker).
-- Limits: `--model claude-sonnet-5-5`, `--max-turns`, `--max-budget-usd 0.3` per run. Tools: `Read`, `Grep`, `Glob` and the
-  inline-comment tool. **No `Bash` at all**, no `Edit`, no `Write` (why: [Security](#security)).
+- Limits: `--model claude-sonnet-5-5`, `--max-turns`, `--max-budget-usd 0.3` per run. Tools: `Read`, `Grep`, `Glob` inside the
+  checkout only (they are **not** in `--allowedTools`, which would open every path) and the inline-comment tool. **No `Bash` at all**, no `Edit`, no `Write` (why: [Security](#security)).
 - The job is **not** a required check: an error, a budget stop or a missing key never blocks a merge.
 
 ### The checklist: `docs/review-checklist.md`
@@ -83,6 +83,8 @@ what Claude found, what CodeRabbit found, true/false, cost, and whether a findin
 - The PR text and the code are **untrusted input** to the model (prompt injection), the API key and the token are in the
   environment of the job, and comments are public. So the model has **no shell at all** (even `git diff` or `gh pr comment` could
   read a secret, write a file or post it): only `Read`, `Grep`, `Glob` in the checkout (not `.git/`) and the inline-comment tool.
+  The read tools are limited to the checkout by **not** allowing them: the CLI permits reads in the working directory without a
+  rule and denies the rest in a headless run, while `Read` in `--allowedTools` permits any path.
   The diff is prepared and the summary is posted by steps outside the model. The key has a spend limit.
 - Permissions are least-privilege per job; the key is a repository secret used by one step; the action is pinned by SHA.
   The workflow is pinned by a Pester test, like `preview.yml` ([PreviewWorkflow.Tests.ps1](../../../tests/deploy/PreviewWorkflow.Tests.ps1)).
@@ -160,5 +162,9 @@ Level: Pester (`tests/deploy/AiReviewWorkflow.Tests.ps1`, parses the YAML), plus
     no `Bash`; a step writes `ai-review.diff`; a step posts the model's final message as the summary; `--model claude-sonnet-5-5`
     is pinned so that the cap is enough for a review. Tests compare the trigger, the job guard, `claude_args` and the action's
     inputs exactly. Not provable before a real run: that the bundled CLI takes this model id and these rules.
+  - Found by the Claude review on PR #45: with `Read,Grep,Glob` in `--allowedTools` a `Grep` of `/proc` was not covered by the
+    deny rule. Probed with the CLI and a canary file outside the working directory: with the three tools allowed both Read and
+    Grep read it; without them both are denied, reads inside still work, and `Read(./.git/**)` also denies Grep of `.git`. So
+    the fix is to drop them from the list, not to add deny rules.
   - Cost: the `execution_file` output is the run's JSON; a step will read `total_cost_usd` from it into the job summary. The
     field name is confirmed on the first real run; if it is absent the summary says so and the cost is read from the console.
