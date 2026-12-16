@@ -29,6 +29,10 @@ Describe 'script-analysis.ps1' {
         Invoke-Runner @{ 'clean.ps1' = "Write-Output 'ok'"; 'bad.psm1' = "Invoke-Expression 'Get-Date'" } | Should -Be 1
     }
 
+    It 'fails when a script has a syntax error' {
+        Invoke-Runner @{ 'broken.ps1' = 'function f { if ($x { 1 }' } | Should -Be 1
+    }
+
     It 'fails when there is no script to analyse' {
         Invoke-Runner @{} | Should -Be 1
     }

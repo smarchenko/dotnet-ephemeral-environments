@@ -200,6 +200,13 @@ Decisions that still hold, one line each, with the date they were made. Details 
   .NET tests, Pester tests of the scripts, migrations, API contract); what is a heuristic (coverage) only **reports**, with no
   threshold until the numbers are known (lines 79.6% on 2026-12-15). Checks run as `tools/*.ps1`, the same locally and in CI;
   no third-party actions (only GitHub-owned and verified ones are allowed).
+- Analyzers (2026-12-16, stage 5a B1): C# gets Meziantou.Analyzer and Roslynator.Analyzers as `GlobalPackageReference`
+  (central, pinned) plus `CA2100` and `CA5394`; all as warnings, which `TreatWarningsAsErrors` makes errors. Off: the
+  documentation rules of Roslynator (CS1591 is off already), and a closed list of Meziantou/CA rules that do not fit this
+  code; every switch-off has a reason in `AnalyzerConfig.Tests.ps1`. A single wrong hit is a `SuppressMessage` with a
+  justification. Roslynator's formatting is not used (one formatter: `dotnet format`). PowerShell gets PSScriptAnalyzer
+  (Warning and Error block; Information does not) with a settings file of excluded rules with reasons. Both are gates that
+  fail on "nothing checked". On Azure DevOps the same scripts run as a pipeline step.
 
 ## Open topics
 

@@ -45,7 +45,7 @@ foreach ($item in $Path) {
     if ($files.Count -eq 0) { continue }
     $rules = if ($resolved.StartsWith($testsRoot, [StringComparison]::OrdinalIgnoreCase)) { $excluded + $testOnlyExcluded } else { $excluded }
     foreach ($file in $files) {
-        foreach ($finding in Invoke-ScriptAnalyzer -Path $file.FullName -ExcludeRule $rules -Severity Warning, Error) {
+        foreach ($finding in Invoke-ScriptAnalyzer -Path $file.FullName -ExcludeRule $rules -Severity ParseError, Warning, Error) {
             $findings.Add($finding)
         }
     }

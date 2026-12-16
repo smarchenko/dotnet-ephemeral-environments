@@ -593,7 +593,7 @@ gh pr create --base master            # or the "Compare & pull request" button o
 branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)); job
 `api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)); job `infra-checks` checks the
-Terraform of the server ([how](#infrastructure-checks)); job `script-tests` runs the Pester tests of the deploy scripts
+Terraform of the server ([how](#infrastructure-checks)); job `script-analysis` runs PSScriptAnalyzer on the scripts ([how](#code-quality)); job `script-tests` runs the Pester tests of the deploy scripts
 (`./tools/script-tests.ps1`, fails also when no test ran; becomes required once you add it to the ruleset). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
 matches the code, `dotnet test` with coverage (Testcontainers starts PostgreSQL on
@@ -614,7 +614,7 @@ dotnet format --verify-no-changes   # `dotnet format` fixes
 
 **Protect `master`** (once, on GitHub, after the first run so the check can be picked): repository **Settings -> Rules ->
 Rulesets -> New branch ruleset**; enforcement **Active**; target **Include default branch**; turn on **Require a pull
-request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat`, `api-contract` and `script-tests`, and tick **Require branches to be up to date
+request before merging** (0 approvals: you are alone) and **Require status checks to pass** with the checks `build-test`, `migration-safety`, `old-version-compat`, `api-contract`, `script-tests` and `script-analysis`, and tick **Require branches to be up to date
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 
@@ -660,6 +660,19 @@ The rules live in `Directory.Build.props` and `.editorconfig` and are enforced *
   (used to keep all EF Core assemblies on one patch version). MSBuild warnings (e.g. MSB3277 version
   conflicts) also fail the build.
 - Line endings are LF everywhere (`.editorconfig` + `.gitattributes`), because CI runs on Linux.
+- **Two more C# analyzers** (stage 5a B1, `Directory.Packages.props`, version-pinned, in every project):
+  Meziantou.Analyzer (`MA*`: culture and comparison, regex timeouts, async, disposal) and Roslynator.Analyzers (`RCS*`:
+  simplifications, argument order, read-only members). On top, the built-in `CA2100` (SQL built from strings) and `CA5394`
+  (insecure `Random`). Their formatting part is not used: `dotnet format` stays the only formatter.
+- **A rule is switched off only in `.editorconfig`** (`dotnet_diagnostic.<Id>.severity = none`, in the block "Analyzers
+  (stage 5a B1)", with a comment). The test `tests/deploy/AnalyzerConfig.Tests.ps1` holds the closed list of switched-off
+  `MA`/`RCS`/`CA` rules with a reason for each: a new switch-off without a line there fails the test (severity `none`, `silent` or `suggestion`, a lowered `category-*`, or `roslynator_analyzers.enabled_by_default = false`), so it is a visible decision. `NoWarn` and `#pragma` are not watched.
+- **One wrong finding in one place** gets `[SuppressMessage("Category", "RuleId", Justification = "why")]`, never a switch-off.
+- **PowerShell:** `./tools/script-analysis.ps1` runs PSScriptAnalyzer (`Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0
+  -Scope CurrentUser`) on `deploy/`, `tools/` and `tests/deploy/`; Warning and Error fail, and so does "no script found". The
+  excluded rules, each with a reason, are in `tools/PSScriptAnalyzerSettings.psd1`; one place is excused with
+  `[Diagnostics.CodeAnalysis.SuppressMessageAttribute('RuleName', '', Justification = '...')]`. CI job: `script-analysis`.
+- **Not caught by any of this** (CodeQL, stage 5b, and AI review, stage 5a B2): injection through data flow, XSS, a missing owner check.
 
 Check formatting the same way CI will:
 

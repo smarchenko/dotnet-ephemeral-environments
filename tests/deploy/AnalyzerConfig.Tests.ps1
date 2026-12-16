@@ -23,8 +23,14 @@ BeforeAll {
         $section = ''
         foreach ($line in Get-Content -LiteralPath $Path) {
             if ($line -match '^\s*\[(?<name>.+)\]\s*$') { $section = $Matches['name']; continue }
-            if ($line -match '^\s*dotnet_diagnostic\.(?<rule>(MA|RCS|CA)\d+)\.severity\s*=\s*none\b') {
+            if ($line -match '^\s*dotnet_diagnostic\.(?<rule>(MA|RCS|CA)\d+)\.severity\s*=\s*(none|silent|suggestion)\b') {
                 "$section::$($Matches['rule'])"
+            }
+            elseif ($line -match '^\s*dotnet_analyzer_diagnostic\.(?<cat>category-[\w-]+)\.severity\s*=\s*(none|silent|suggestion)\b') {
+                "$section::$($Matches['cat'])"
+            }
+            elseif ($line -match '^\s*roslynator_analyzers\.enabled_by_default\s*=\s*false\b') {
+                "$section::roslynator-enabled-by-default"
             }
         }
     }
@@ -33,6 +39,18 @@ BeforeAll {
 }
 
 Describe 'analyzer switches in .editorconfig' {
+    It 'sees a lowered rule (not only "none"), a lowered category and a disabled Roslynator' {
+        $file = Join-Path $TestDrive '.editorconfig'
+        Set-Content -LiteralPath $file -Value @(
+            '[*.cs]'
+            'dotnet_diagnostic.MA0006.severity = suggestion'
+            'dotnet_diagnostic.RCS1170.severity = silent'
+            'dotnet_analyzer_diagnostic.category-roslynator.severity = none'
+            'roslynator_analyzers.enabled_by_default = false'
+            'dotnet_diagnostic.CA2100.severity = warning')
+        @(Get-SwitchedOffRules $file) | Should -Be @('*.cs::MA0006', '*.cs::RCS1170', '*.cs::category-roslynator', '*.cs::roslynator-enabled-by-default')
+    }
+
     It 'switches off no rule that is not in the list of this test' {
         $extra = $script:Found | Where-Object { -not $script:AllowedOff.ContainsKey($_) }
         $extra | Should -BeNullOrEmpty -Because 'a rule is not switched off quietly: add it to the list with a reason'
