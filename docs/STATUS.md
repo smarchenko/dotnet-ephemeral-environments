@@ -36,12 +36,13 @@ A PoC, but as close to a real project as reasonable.
   `api-contract`, `script-tests`), secret scanning with
   push protection, Dependabot security updates. In Azure DevOps (stage 8) the template moves to `.azuredevops/` and
   CODEOWNERS becomes a branch policy (automatically included reviewers).
-- **Now: stage 5a step B1** (2026-12-15), branch `feature/analyzers`: C# and PowerShell analyzers (B2 later: AI review by
-  Claude + CodeRabbit side by side, with the review checklist moved into the repo; security: same-repo branches only,
-  a budget limit, a separate API key). User chose Roslynator too (2026-12-15). [Spec](superpowers/specs/2026-12-15-stage-5a-b1-analyzers-design.md)
-  written (Meziantou + Roslynator + CA2100/CA5394 + PSScriptAnalyzer, `TName` fix), and test plan approved (2026-12-15); [plan](superpowers/plans/2026-12-15-stage-5a-b1-analyzers.md) (4 tasks),
-  Native, ledger `.superpowers/sdd/2026-12-15-stage-5a-b1-analyzers/`.
-  Tasks 1-3 committed; Task 4 (docs) and the final-review fixes (ParseError in the gate, stricter allow-list test) done, **awaiting the user's review/commit**. Then: PR, acceptance (add `script-analysis` to the ruleset `protect-master`; a throwaway PR with a C# and a PowerShell violation must be red).
+- **Stage 5a, step B1 closed** (2026-12-16, merged to master): C# analyzers (Meziantou, Roslynator, CA2100/CA5394,
+  `TName` fix) with a closed list of switched-off rules (`AnalyzerConfig.Tests.ps1`), PSScriptAnalyzer
+  (`tools/script-analysis.ps1`, job `script-analysis`). [Spec](superpowers/specs/2026-12-15-stage-5a-b1-analyzers-design.md),
+  [plan](superpowers/plans/2026-12-15-stage-5a-b1-analyzers.md). The user skipped the acceptance (adding `script-analysis` to
+  the ruleset `protect-master`, throwaway PRs with violations): the job runs, but is not required until it is added.
+- **Next: stage 5a step B2**: AI review by the Claude action and CodeRabbit side by side, the review checklist moved into
+  the repo; security: same-repo branches only, minimal permissions, a budget limit, a separate API key. Needs brainstorming first.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -61,7 +62,7 @@ A PoC, but as close to a real project as reasonable.
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
-| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a step A **done**; step B and 5b next |
+| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a steps A and B1 **done**; B2 and 5b next |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
