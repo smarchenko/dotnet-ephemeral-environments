@@ -11,6 +11,7 @@
     EE_REGISTRY, EE_BASIC_AUTH_*) from the environment.
 #>
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '', Justification = 'a case-sensitive hashtable on purpose: branch names differ by case in git')]
 param(
     [ValidateRange(0, 365)] [int] $StaleDays = 7,
     # Change nothing; the summary says what would happen.

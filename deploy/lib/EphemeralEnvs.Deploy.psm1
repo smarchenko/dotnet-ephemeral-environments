@@ -548,6 +548,7 @@ function Set-EnvComposeVariables {
         EE_DOMAIN (localhost) and EE_PROXY_PORT (8080) keep a value the caller already set.
         -FlagsLabel (ee.flags) also (re)writes the env's flag files, so the label and the apps always agree.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password', Justification = 'a generated per-env secret that comes from the environment or the saved state, never typed; a SecureString would only be turned back into text for docker and psql')]
     param(
         [Parameter(Mandatory)] [string] $EnvName,
         [Parameter(Mandatory)] [string] $Tag,
@@ -677,7 +678,10 @@ function Test-DbRole([string] $Db) {
 
 # Role + database ee_<env>, idempotent. -Password: create the role with it or change it; empty: keep the password.
 # CONNECT is revoked from PUBLIC, so another env's role cannot open this database (owner and superuser still can).
-function Set-EnvDatabase([string] $Db, [string] $Password) {
+function Set-EnvDatabase {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password', Justification = 'a generated per-env secret that comes from the environment or the saved state, never typed; a SecureString would only be turned back into text for docker and psql')]
+    param([string] $Db, [string] $Password)
+
     Write-Host "==> Database $Db (role, database, connect only for its own role)" -ForegroundColor Cyan
     $lines = @()
     if ($Password) {
@@ -809,7 +813,10 @@ function Wait-OldVersionOnNewSchema([string] $EnvName, [bool] $OldVersionRunning
 
 # A re-deploy keeps the password the running api uses: changing it while the previous containers still serve takes
 # their valid password away (28P01) until they are replaced. A new one only when nothing is running.
-function Get-DeployDbPassword([AllowEmptyString()] [AllowNull()] [string] $RunningPassword) {
+function Get-DeployDbPassword {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'RunningPassword', Justification = 'a generated per-env secret that comes from the environment or the saved state, never typed; a SecureString would only be turned back into text for docker and psql')]
+    param([AllowEmptyString()] [AllowNull()] [string] $RunningPassword)
+
     if ($RunningPassword) { $RunningPassword } else { New-DbPassword }
 }
 
@@ -1061,7 +1068,10 @@ function Assert-EnvImages([object] $State) {
 
 # Sets the compose variables so that compose sees the env exactly as deployed (same tag, labels, keys mode, flags:
 # the flag files are regenerated from ee.flags, so recreated containers keep the deployed flags).
-function Set-EnvComposeVariablesFromState([object] $State, [string] $Password) {
+function Set-EnvComposeVariablesFromState {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password', Justification = 'a generated per-env secret that comes from the environment or the saved state, never typed; a SecureString would only be turned back into text for docker and psql')]
+    param([object] $State, [string] $Password)
+
     $variables = @{
         EnvName = $State.EnvName; Tag = $State.Tag; Branch = $State.Branch; Commit = $State.Commit
         Source = $State.Source; KeysPath = $State.KeysPath; DeployedAt = $State.DeployedAt; Password = $Password

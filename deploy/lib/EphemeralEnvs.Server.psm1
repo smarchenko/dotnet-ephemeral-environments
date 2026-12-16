@@ -103,6 +103,8 @@ function New-BasicAuthUsers {
         password reaches the container as an environment variable, never as an argument, and is not stored anywhere.
     #>
     [OutputType([string])]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password', Justification = 'a generated per-env secret that comes from the environment or the saved state, never typed; a SecureString would only be turned back into text for docker and psql')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingUsernameAndPasswordParams', '', Justification = 'a generated per-env secret that comes from the environment or the saved state, never typed; a SecureString would only be turned back into text for docker and psql')]
     param(
         [Parameter(Mandatory)] [string] $User,
         [Parameter(Mandatory)] [string] $Password

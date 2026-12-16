@@ -74,7 +74,7 @@ foreach ($name in 'EE_DB', 'ConnectionStrings__Default', 'App__EnvironmentName',
 try {
     $client = [Net.Sockets.TcpClient]::new()
     try { $client.Connect('localhost', $Port); throw "Port $Port is in use (an API running from the IDE?). Stop it or pass -Port." }
-    catch [Net.Sockets.SocketException] { }
+    catch [Net.Sockets.SocketException] { Write-Verbose "Nothing listens on port $Port, as it should." }
     finally { $client.Dispose() }
 
     Invoke-Step "Check out the previous version ($($base.Substring(0, 12)))" { git worktree add --detach $baseDir $base | Out-Null }
