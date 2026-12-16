@@ -1,0 +1,121 @@
+#Requires -Modules Pester
+# Safety invariants of .github/workflows/ai-review.yml (text checks; actionlint checks the syntax) and of the files
+# it reads: the AI review of a pull request must stay read-only, capped, same-repo and non-blocking.
+# Spec: docs/superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md. Run: pwsh -NoProfile -c "Invoke-Pester tests/deploy/AiReviewWorkflow.Tests.ps1 -Output Detailed"
+
+BeforeAll {
+    $script:root = Resolve-Path "$PSScriptRoot/../.."
+    $script:path = Join-Path $script:root '.github/workflows/ai-review.yml'
+    $script:text = if (Test-Path $script:path) { (Get-Content -Raw $script:path) -replace "`r`n", "`n" } else { '' }
+    $script:lines = $script:text -split "`n"
+
+    # The lines of a block scalar (`key: |`), without the key line.
+    function script:Get-Block([string] $Key) {
+        $inBlock = $false; $indent = 0
+        foreach ($line in $script:lines) {
+            if ($inBlock) {
+                if ($line.Trim() -eq '') { continue }
+                if (($line.Length - $line.TrimStart().Length) -gt $indent) { $line; continue }
+                break
+            }
+            if ($line -match "^(?<i>\s*)$([regex]::Escape($Key)):\s*[|>][-+]?\s*$") { $inBlock = $true; $indent = $Matches.i.Length }
+        }
+    }
+}
+
+Describe 'ai-review.yml' {
+    It 'exists' { $script:path | Should -Exist }
+
+    It 'runs on pull_request only, on open, reopen, ready and every push; docs-only changes do not start it' {
+        $script:text | Should -Match '(?m)^on:\s*\n  pull_request:\s*\n    types: \[opened, reopened, ready_for_review, synchronize\]'
+        $script:text | Should -Not -Match 'pull_request_target'
+        $script:text | Should -Not -Match 'issue_comment'
+        $script:text | Should -Not -Match 'workflow_dispatch'
+        $script:text | Should -Match "(?m)^    paths-ignore:\s*\n      - 'docs/\*\*'\s*\n      - '\*\*/\*\.md'\s*\n"
+    }
+
+    It 'starts the job only for a same-repository, non-draft pull request that Dependabot did not open' {
+        $script:text | Should -Match 'github\.event\.pull_request\.head\.repo\.full_name == github\.repository'
+        $script:text | Should -Match 'github\.event\.pull_request\.draft == false'
+        $script:text | Should -Match "github\.actor != 'dependabot\[bot\]'"
+    }
+
+    It 'gives the job exactly contents: read and pull-requests: write, bounds it in time and cancels an older run of the same PR' {
+        function Get-Permissions([string] $pattern) {
+            $block = [regex]::Match($script:text, $pattern).Groups[1].Value
+            @($block -split "`n" | Where-Object { $_ -match '^\s+([a-z-]+):\s*(\S+)' } | ForEach-Object { "$($Matches[1]): $($Matches[2])" } | Sort-Object)
+        }
+        Get-Permissions '(?m)^permissions:[ ]*\n((?:[ ]+\S[^\n]*\n)+)' | Should -Be @('contents: read')
+        Get-Permissions '(?ms)^  claude-review:.*?^    permissions:[ ]*\n((?:[ ]{6}\S[^\n]*\n)+)' | Should -Be @('contents: read', 'pull-requests: write')
+        $script:text | Should -Match '(?m)^    timeout-minutes: 10\s*$'
+        $script:text | Should -Match '(?ms)^concurrency:\s*\n  group: [^\n]*github\.event\.pull_request\.number[^\n]*\n  cancel-in-progress: true'
+    }
+
+    It 'checks out the whole history without persisting the token' {
+        $script:text | Should -Match 'uses: actions/checkout@'
+        $script:text | Should -Match 'fetch-depth: 0'
+        $script:text | Should -Match 'persist-credentials: false'
+    }
+
+    It 'pins the Claude action by the commit SHA' {
+        $script:text | Should -Match '(?m)^\s+uses: anthropics/claude-code-action@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*$'
+    }
+
+    It 'caps the run and lets the model use only read tools, git reads and comments' {
+        $args_ = (Get-Block 'claude_args') -join "`n"
+        $args_ | Should -Match '--max-budget-usd 0\.3\b'
+        $args_ | Should -Match '--max-turns \d+'
+        $args_ | Should -Match '--permission-mode default\b'
+        $tools = [regex]::Match($args_, '--allowedTools\s+"([^"]+)"').Groups[1].Value -split ','
+        $tools | Should -Not -BeNullOrEmpty
+        $tools | Should -Not -Contain 'Edit'
+        $tools | Should -Not -Contain 'Write'
+        $tools | Should -Not -Contain 'MultiEdit'
+        $tools | Should -Not -Contain 'NotebookEdit'
+        $tools | Should -Not -Contain 'Bash'
+        $bash = $tools | Where-Object { $_ -like 'Bash(*' }
+        $bash | Should -Not -BeNullOrEmpty
+        foreach ($rule in $bash) {
+            $rule | Should -Match '^Bash\((git (diff|log|show)|gh pr (comment|view|diff)):\*\)$' -Because "the rule $rule is not on the list of read-only commands"
+        }
+    }
+
+    It 'uses the API key in one with: input and nowhere else' {
+        ([regex]::Matches($script:text, 'secrets\.ANTHROPIC_API_KEY')).Count | Should -Be 1
+        $script:text | Should -Match '(?m)^\s+anthropic_api_key: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}\s*$'
+        $inEnv = $script:lines | Where-Object { $_ -match 'secrets\.' -and $_ -match '^\s*[A-Z_]+:' -and $_ -notmatch '^\s+(anthropic_api_key|github_token):' }
+        $inEnv | Should -BeNullOrEmpty
+    }
+
+    It 'keeps every ${{ }} out of run: lines' {
+        $script:text | Should -Not -BeNullOrEmpty
+        $inRun = $false; $indent = 0; $bad = @()
+        foreach ($line in $script:lines) {
+            if ($inRun) {
+                if ($line.Trim() -eq '') { continue }
+                if (($line.Length - $line.TrimStart().Length) -gt $indent) { if ($line -match '\$\{\{') { $bad += $line }; continue }
+                $inRun = $false
+            }
+            if ($line -match '^(?<i>\s*)(- )?run:\s*(?<rest>.*)$') {
+                $indent = $Matches.i.Length + $(if ($line -match '^\s*- run:') { 2 } else { 0 })
+                if ($Matches.rest -match '^[|>][-+]?\s*$') { $inRun = $true } elseif ($Matches.rest -match '\$\{\{') { $bad += $line }
+            }
+        }
+        $bad | Should -BeNullOrEmpty
+    }
+
+    It 'gives the model the checklist, the specs, and the title and body of the pull request as untrusted context' {
+        $prompt = (Get-Block 'prompt') -join "`n"
+        $prompt | Should -Match 'docs/review-checklist\.md'
+        $prompt | Should -Match 'docs/superpowers/specs/'
+        $prompt | Should -Match 'github\.event\.pull_request\.title'
+        $prompt | Should -Match 'github\.event\.pull_request\.body'
+        $prompt | Should -Match '(?i)untrusted'
+    }
+
+    It 'reads a checklist that exists in the repository' {
+        $checklist = Join-Path $script:root 'docs/review-checklist.md'
+        $checklist | Should -Exist
+        (Get-Content -Raw $checklist).Length | Should -BeGreaterThan 500
+    }
+}
