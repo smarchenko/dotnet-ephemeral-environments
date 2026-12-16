@@ -28,7 +28,7 @@ public sealed partial class FeatureGateDocumentTransformer(IFeatureManager featu
                 continue;
             }
 
-            var path = "/" + RouteConstraint().Replace(description.RelativePath ?? string.Empty, "{$1}");
+            var path = "/" + RouteConstraint().Replace(description.RelativePath ?? string.Empty, "{${name}}");
             if (document.Paths.TryGetValue(path, out var item) && item.Operations is not null)
             {
                 item.Operations.Remove(new HttpMethod(description.HttpMethod));
@@ -62,6 +62,6 @@ public sealed partial class FeatureGateDocumentTransformer(IFeatureManager featu
     }
 
     // "products/{id:guid}" -> "products/{id}", as the OpenAPI generator writes path keys.
-    [GeneratedRegex(@"\{([^}:=?]+)[^}]*\}")]
+    [GeneratedRegex(@"\{(?<name>[^}:=?]+)[^}]*\}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RouteConstraint();
 }

@@ -55,7 +55,7 @@ public sealed class ProductsApiClient(HttpClient http)
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(ct);
-            return new CreateProductResult(false, new Dictionary<string, string[]>(problem?.Errors ?? new Dictionary<string, string[]>()));
+            return new CreateProductResult(false, new Dictionary<string, string[]>(problem?.Errors ?? new Dictionary<string, string[]>(StringComparer.Ordinal), StringComparer.Ordinal));
         }
 
         response.EnsureSuccessStatusCode();
@@ -65,7 +65,7 @@ public sealed class ProductsApiClient(HttpClient http)
     /// <summary>The API's ValidationProblemDetails names the cursor. Anything unreadable does not.</summary>
     private static async Task<bool> BlamesTheCursorAsync(HttpResponseMessage response, CancellationToken ct)
     {
-        if (response.Content.Headers.ContentType?.MediaType != "application/problem+json")
+        if (!string.Equals(response.Content.Headers.ContentType?.MediaType, "application/problem+json", StringComparison.Ordinal))
         {
             return false;
         }

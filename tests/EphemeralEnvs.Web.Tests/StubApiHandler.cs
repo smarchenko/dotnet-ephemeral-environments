@@ -3,10 +3,10 @@ namespace EphemeralEnvs.Web.Tests;
 /// <summary>Stands in for the API: answers every request with <paramref name="respond"/> and records what it saw.</summary>
 public sealed class StubApiHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
 {
-    public List<(HttpMethod Method, string Path, string Body)> Requests { get; } = [];
+    public IList<(HttpMethod Method, string Path, string Body)> Requests { get; } = [];
 
     /// <summary>Path and query of every request, in order.</summary>
-    public List<string> Urls { get; } = [];
+    public IList<string> Urls { get; } = [];
 
     /// <summary>Behaves like an API that cannot be reached.</summary>
     public static StubApiHandler Unreachable() => new(_ => throw new HttpRequestException("Connection refused"));

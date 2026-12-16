@@ -128,13 +128,13 @@ internal static partial class OperationClassifier
 
     private static bool SameExceptTypeAndNullability(ColumnOperation old, ColumnOperation changed) =>
         Equals(old.DefaultValue, changed.DefaultValue)
-        && old.DefaultValueSql == changed.DefaultValueSql
-        && old.ComputedColumnSql == changed.ComputedColumnSql
+        && string.Equals(old.DefaultValueSql, changed.DefaultValueSql, StringComparison.Ordinal)
+        && string.Equals(old.ComputedColumnSql, changed.ComputedColumnSql, StringComparison.Ordinal)
         && old.IsStored == changed.IsStored
         && old.IsRowVersion == changed.IsRowVersion
         && old.IsUnicode == changed.IsUnicode
         && old.IsFixedLength == changed.IsFixedLength
-        && old.Collation == changed.Collation
+        && string.Equals(old.Collation, changed.Collation, StringComparison.Ordinal)
         && old.Precision == changed.Precision
         && old.Scale == changed.Scale
         // Provider settings, e.g. Npgsql's identity strategy.
@@ -148,7 +148,7 @@ internal static partial class OperationClassifier
     {
         if (old.ColumnType is { } from && changed.ColumnType is { } to)
         {
-            if (from == to)
+            if (string.Equals(from, to, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -162,7 +162,7 @@ internal static partial class OperationClassifier
 
     private static int? VarcharLength(string type) =>
         VarcharType().Match(type) is { Success: true } match
-            ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
+            ? int.Parse(match.Groups["length"].Value, CultureInfo.InvariantCulture)
             : null;
 
     private static string Describe(ColumnOperation column) => column.ColumnType ?? column.ClrType?.Name ?? "?";
@@ -175,6 +175,6 @@ internal static partial class OperationClassifier
         return line.Length <= 80 ? line : line[..77] + "...";
     }
 
-    [GeneratedRegex(@"^character varying\((\d+)\)$")]
+    [GeneratedRegex(@"^character varying\((?<length>\d+)\)$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex VarcharType();
 }

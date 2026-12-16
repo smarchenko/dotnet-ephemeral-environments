@@ -75,7 +75,7 @@ public static class ServiceDefaultsExtensions
             .WithTracing(t => t
                 .AddAspNetCoreInstrumentation(o =>
                 {
-                    o.Filter = context => !context.Request.Path.StartsWithSegments(HealthPath);
+                    o.Filter = context => !context.Request.Path.StartsWithSegments(HealthPath, StringComparison.OrdinalIgnoreCase);
                     o.RecordException = true;
                 })
                 .AddHttpClientInstrumentation(o => o.RecordException = true)

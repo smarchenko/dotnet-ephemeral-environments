@@ -32,7 +32,7 @@ internal sealed record ProductCursor(bool Newer, DateTimeOffset CreatedAt, Guid 
             && Guid.TryParseExact(id, "N", out var guid)
             && int.TryParse(limit, NumberStyles.None, CultureInfo.InvariantCulture, out var size)
             && size is >= 1 and <= ProductPaging.MaxLimit
-                ? new ProductCursor(direction == "n", new DateTimeOffset(utcTicks, TimeSpan.Zero), guid, size)
+                ? new ProductCursor(string.Equals(direction, "n", StringComparison.Ordinal), new DateTimeOffset(utcTicks, TimeSpan.Zero), guid, size)
                 : null;
     }
 }

@@ -23,7 +23,7 @@ internal sealed class DomainValidationExceptionHandler(IProblemDetailsService pr
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>
+            ProblemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
                 [validation.Field] = [validation.Message],
             })

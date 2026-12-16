@@ -180,7 +180,7 @@ public static partial class DbToolCli
         // Those of this assembly, and any registered in the host (the tests'): deleted once the column they read is gone,
         // there may be none, and then there is nothing to do.
         var all = BackfillCatalog.Order(BackfillCatalog.Discover(typeof(DbToolCli).Assembly).Concat(services.GetServices<IBackfill>()));
-        var selected = command.BackfillName is null ? all : all.Where(b => b.Name == command.BackfillName).ToList();
+        var selected = command.BackfillName is null ? all : all.Where(b => string.Equals(b.Name, command.BackfillName, StringComparison.Ordinal)).ToList();
         if (command.BackfillName is not null && selected.Count == 0)
         {
             await Console.Error.WriteLineAsync(

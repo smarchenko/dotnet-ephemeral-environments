@@ -34,7 +34,7 @@ internal static partial class GitChanges
             repositoryRoot, emptyExitCode: 1, "grep", "-h", "-E", @"Migration(Attribute)?\(", commit, "--", PullRequestRules.DataProject));
 
     public static IReadOnlySet<string> MigrationIds(string grepOutput) =>
-        MigrationAttributeText().Matches(grepOutput).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        MigrationAttributeText().Matches(grepOutput).Select(m => m.Groups["id"].Value).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Compiled migrations the base does not have, in the order they are applied. By id, not by file: a migration may
@@ -55,6 +55,7 @@ internal static partial class GitChanges
             WorkingDirectory = directory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            UseShellExecute = false,
         };
         foreach (var argument in arguments)
         {
@@ -71,6 +72,6 @@ internal static partial class GitChanges
             : throw new InvalidOperationException($"git {string.Join(' ', arguments)}: {error.Result.Trim()}");
     }
 
-    [GeneratedRegex(@"Migration(?:Attribute)?\(""(\d{14}_\w+)""")]
+    [GeneratedRegex(@"Migration(?:Attribute)?\(""(?<id>\d{14}_\w+)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex MigrationAttributeText();
 }
