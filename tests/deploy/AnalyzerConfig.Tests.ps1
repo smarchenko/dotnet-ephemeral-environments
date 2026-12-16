@@ -9,6 +9,13 @@ BeforeAll {
         '*.cs::MA0048'         = 'a command and its handler share a file on purpose (CreateProduct.cs)'
         'tests/**.cs::MA0002'  = 'string literals in test data'
         'tests/**.cs::MA0006'  = 'string literals in test data'
+        '*.cs::RCS1139' = 'XML documentation is optional here (CS1591 is off)'
+        '*.cs::RCS1140' = 'XML documentation is optional here (CS1591 is off)'
+        '*.cs::RCS1141' = 'XML documentation is optional here (CS1591 is off)'
+        '*.cs::RCS1142' = 'XML documentation is optional here (CS1591 is off)'
+        '*.cs::RCS1181' = 'XML documentation is optional here (CS1591 is off)'
+        '*.cs::RCS1247' = 'XML documentation is optional here (CS1591 is off)'
+        'tests/**.cs::CA2100' = 'the test fixture builds SQL for its own throwaway database'
         'tests/**.cs::CA1707'  = 'test names follow Method_Scenario_ExpectedResult, so underscores are allowed (since stage 0)'
     }
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace EphemeralEnvs.Api.Chaos;
 
@@ -14,6 +15,7 @@ public sealed partial class ChaosMiddleware(RequestDelegate next, ChaosState sta
 
     private static readonly PathString[] Exempt = [new("/chaos"), new("/health")];
 
+    [SuppressMessage("Security", "CA5394", Justification = "Chaos fault injection needs a cheap random number, not a cryptographic one.")]
     public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -37,7 +39,7 @@ public sealed partial class ChaosMiddleware(RequestDelegate next, ChaosState sta
         {
             Activity.Current?.SetTag(SpanTag, "failure");
             LogFailure(path, settings.StatusCode);
-            await Results.Problem(title: "Chaos: injected failure", statusCode: settings.StatusCode).ExecuteAsync(context);
+            await Results.Problem(statusCode: settings.StatusCode, title: "Chaos: injected failure").ExecuteAsync(context);
             return;
         }
 

@@ -41,7 +41,7 @@ A PoC, but as close to a real project as reasonable.
   a budget limit, a separate API key). User chose Roslynator too (2026-12-15). [Spec](superpowers/specs/2026-12-15-stage-5a-b1-analyzers-design.md)
   written (Meziantou + Roslynator + CA2100/CA5394 + PSScriptAnalyzer, `TName` fix), and test plan approved (2026-12-15); [plan](superpowers/plans/2026-12-15-stage-5a-b1-analyzers.md) (4 tasks),
   Native, ledger `.superpowers/sdd/2026-12-15-stage-5a-b1-analyzers/`.
-  Task 1 (Meziantou, allow-list test, 27 fixes) done, **awaiting the user's review/commit**.
+  Task 1 committed; Task 2 (Roslynator, CA2100/CA5394, `TName`, 27 fixes) done, **awaiting the user's review/commit**.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec

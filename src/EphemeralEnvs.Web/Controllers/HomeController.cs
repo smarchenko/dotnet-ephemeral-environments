@@ -61,7 +61,7 @@ public sealed partial class HomeController(ProductsApiClient api, IFeatureManage
             var stats = await api.GetStatsAsync(aborted);
             return stats is null ? (null, StatsNotAvailableMessage) : (stats, null);
         }
-        catch (Exception ex) when (ApiFailures.IsApiFailure(ex, aborted) || ex is JsonException && !aborted.IsCancellationRequested)
+        catch (Exception ex) when (ApiFailures.IsApiFailure(ex, aborted) || (ex is JsonException && !aborted.IsCancellationRequested))
         {
             LogStatsUnavailable(ex);
             return (null, TraceText.WithTraceId(StatsUnavailableMessage, Activity.Current));

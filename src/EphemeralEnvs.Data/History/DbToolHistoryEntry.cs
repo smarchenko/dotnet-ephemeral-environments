@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace EphemeralEnvs.Data.History;
 
 /// <summary>
@@ -6,6 +8,7 @@ namespace EphemeralEnvs.Data.History;
 /// <c>__EFMigrationsHistory</c>, not a domain entity. Internal: only DbTool (and its tests) may touch the journal
 /// (InternalsVisibleTo in the csproj), so other code cannot mark a seed/backfill as applied.
 /// </summary>
+[SuppressMessage("Roslynator", "RCS1170", Justification = "EF Core sets these properties; the private setters say so and keep the mapping as it was.")]
 internal sealed class DbToolHistoryEntry
 {
     /// <summary>Longest allowed <see cref="Name"/>.</summary>

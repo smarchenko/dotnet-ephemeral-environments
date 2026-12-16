@@ -47,7 +47,7 @@ public sealed record ChaosSettings
             errors["statusCode"] = ["Must be an error status, 400 to 599."];
         }
 
-        if (Paths is not { Length: > 0 } || Paths.Any(p => p is null || !p.StartsWith('/')))
+        if (Paths is not { Length: > 0 } || Paths.Any(p => p?.StartsWith('/') != true))
         {
             errors["paths"] = ["Must be a non-empty list of path prefixes, each starting with '/'."];
         }

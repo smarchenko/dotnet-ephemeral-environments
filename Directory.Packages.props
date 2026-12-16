@@ -38,5 +38,7 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
     <!-- Analyzers for every project (stage 5a B1): Meziantou = correctness and best practices; severities in .editorconfig. -->
     <GlobalPackageReference Include="Meziantou.Analyzer" Version="3.0.357" />
+    <!-- Roslynator: readability and simplification rules; all of its rules are on, except the XML documentation ones (.editorconfig). -->
+    <GlobalPackageReference Include="Roslynator.Analyzers" Version="5.1.0" />
   </ItemGroup>
 </Project>

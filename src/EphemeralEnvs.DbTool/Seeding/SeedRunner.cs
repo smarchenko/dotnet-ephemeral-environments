@@ -85,7 +85,7 @@ internal sealed partial class SeedRunner(AppDbContext db, TimeProvider time, ILo
         foreach (var entity in set.Build())
         {
             var entityType = db.Model.FindEntityType(entity.GetType());
-            if (entityType is null || entityType.IsOwned())
+            if (entityType?.IsOwned() != false)
             {
                 throw new InvalidDataException(
                     $"Seed set '{set.Name}' contains a {entity.GetType().Name}, which is not an entity of {nameof(AppDbContext)}.");

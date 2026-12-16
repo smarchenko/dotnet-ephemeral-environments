@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 
 using EphemeralEnvs.Application.Abstractions;
 using EphemeralEnvs.Application.Products;
@@ -43,6 +44,7 @@ public sealed class ProductsController : ControllerBase
         getStats.HandleAsync(new GetProductStatsQuery(), cancellationToken);
 
     [HttpGet("{id:guid}")]
+    [SuppressMessage("Roslynator", "RCS1084", Justification = "NotFound() and ProductDto have no common type, so `??` does not compile without a cast that reads worse.")]
     public async Task<ActionResult<ProductDto>> GetById(
         Guid id,
         [FromServices] IQueryHandler<GetProductByIdQuery, ProductDto?> getProductById,

@@ -87,7 +87,7 @@ public sealed class ProductsTests : IClassFixture<PostgresFixture>, IDisposable
         await using var command = new NpgsqlCommand(
             "INSERT INTO products (id, title, price, created_at) VALUES (@id, @title, 1.00, @at::timestamptz)", connection);
         command.Parameters.AddWithValue("id", id);
-        command.Parameters.AddWithValue("title", title);
+        command.Parameters.AddWithValue(nameof(title), title);
         command.Parameters.AddWithValue("at", createdAt);
         await command.ExecuteNonQueryAsync();
         return id;

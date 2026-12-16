@@ -24,9 +24,9 @@ public sealed partial class WebFactory(
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
-        builder.UseSetting("Api:InternalBaseUrl", ApiBaseUrl);
-        builder.UseSetting("Api:PublicBaseUrl", ApiBaseUrl);
-        builder.UseSetting("App:EnvironmentName", "test");
+        builder.UseSetting("Api:InternalBaseUrl", ApiBaseUrl)
+            .UseSetting("Api:PublicBaseUrl", ApiBaseUrl)
+            .UseSetting("App:EnvironmentName", "test");
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {

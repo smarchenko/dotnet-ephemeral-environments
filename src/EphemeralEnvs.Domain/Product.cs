@@ -1,5 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace EphemeralEnvs.Domain;
 
+[SuppressMessage("Roslynator", "RCS1170", Justification = "EF Core sets these properties; the private setters say so and keep the mapping as it was.")]
 public sealed class Product
 {
     /// <summary>Maximum length of <see cref="Title"/> (column <c>varchar(200)</c>).</summary>

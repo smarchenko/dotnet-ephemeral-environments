@@ -20,10 +20,10 @@ internal interface ISeedSet
 internal enum SeedMode
 {
     /// <summary>Apply only sets that are not in the journal yet.</summary>
-    Normal,
+    Normal = 0,
 
     /// <summary>Ignore the journal: insert seed entities that are missing (e.g. deleted by QA); never update existing rows.</summary>
-    Restore,
+    Restore = 1,
 }
 
 /// <summary>What happened to one set.</summary>

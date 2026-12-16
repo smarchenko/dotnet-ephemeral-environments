@@ -223,8 +223,8 @@ public static partial class DbToolCli
 
     private enum CommandKind
     {
-        Seed,
-        Backfill,
+        Seed = 0,
+        Backfill = 1,
     }
 
     private sealed record Command(CommandKind Kind, SeedMode Mode, string? BackfillName)
