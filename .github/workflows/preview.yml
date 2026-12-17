@@ -62,11 +62,11 @@ jobs:
       EE_DOMAIN: ${{ vars.EE_DOMAIN }}
       EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # First, so no install-time code of a dependency runs while the key or the password exist.
@@ -186,7 +186,7 @@ jobs:
     steps:
       # The scripts that destroy come from the base BRANCH of a closed pull request (its tip now, after a merge too), not
       # from the branch being closed. Not base.sha: that is the tip from before this PR's own files existed.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref || github.sha }}
           persist-credentials: false
@@ -260,7 +260,7 @@ jobs:
       EE_DOMAIN: ${{ vars.EE_DOMAIN }}
       EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Name the registry

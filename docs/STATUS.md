@@ -47,7 +47,7 @@ A PoC, but as close to a real project as reasonable.
   after 8-10 decide to keep both, one or none.
 - **Now: stage 5b-1** (2026-12-17), branch `feature/security-scans`: SHA-pinned actions, zizmor in `workflow-checks`, CodeQL
   default setup (informational), Dependabot version updates. 5b-2 later: Trivy, hadolint.
-  [Spec](superpowers/specs/2026-12-17-stage-5b-1-security-scans-design.md) and test plan approved (2026-12-17); [plan](superpowers/plans/2026-12-17-stage-5b-1-security-scans.md) written (3 tasks), **awaiting the user's go-ahead for execution**.
+  [Spec](superpowers/specs/2026-12-17-stage-5b-1-security-scans-design.md) and test plan approved (2026-12-17); [plan](superpowers/plans/2026-12-17-stage-5b-1-security-scans.md) written (3 tasks), Native. Task 1 (pinned actions) done, **awaiting the user's review/commit**.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec

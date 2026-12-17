@@ -116,4 +116,6 @@ the existing gates and the user's acceptance. New tests are written first and se
 
 ## Decisions during implementation
 
-(filled in as the work goes)
+- Task 1, pins (2026-12-17, the commits the major tags point to): `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1`,
+  `actions/setup-dotnet` v6.1.0 `0f4a354dd5547a28c70b7853dbd95d5b67886e73`, `actions/setup-node` v7.2.0
+  `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`. After the edit zizmor reports no findings.
