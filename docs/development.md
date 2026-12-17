@@ -640,9 +640,21 @@ How to use it: [environments.md](environments.md#preview-from-github).
 
 ### Workflow checks
 
-`./tools/workflow-check.ps1` lints `.github/workflows` with [actionlint](https://github.com/rhysd/actionlint) (syntax,
-expressions, shell steps; a Docker image pinned by digest). Job `workflow-checks` runs it on every pull request, not
-required. Security rules of the preview workflow (no `${{ }}` inside `run:`, no `pull_request_target`, fork guard,
+`./tools/workflow-check.ps1` checks `.github/workflows` with two tools, each a Docker image pinned by digest:
+
+- [actionlint](https://github.com/rhysd/actionlint): syntax, expressions, shell steps.
+- [zizmor](https://docs.zizmor.sh): security (actions not pinned by SHA, template injection, excessive permissions, a token
+  left after checkout). Offline. Every finding has a link to its explanation.
+
+Both always run, and either one fails the script. Job `workflow-checks` runs it on every pull request.
+
+- **A zizmor finding that is wrong for one place:** `# zizmor: ignore[rule-name]` at the end of that line, with the reason.
+- **An action is pinned as** `owner/repo@<commit SHA> # vX.Y.Z` (checked by `tests/deploy/WorkflowPins.Tests.ps1` too). Dependabot
+  updates both parts. By hand: `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
+- **A new version of actionlint or zizmor** is by hand (Dependabot does not read scripts): see the comment above the images
+  in the script.
+
+Security rules of the preview workflow (no `${{ }}` inside `run:`, no `pull_request_target`, fork guard,
 minimal permissions, no token persisted, Bruno installed without lifecycle scripts) are pinned by
 `tests/deploy/PreviewWorkflow.Tests.ps1`; change the workflow, not these tests, when one fails.
 
