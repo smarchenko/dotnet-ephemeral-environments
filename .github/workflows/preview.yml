@@ -8,7 +8,8 @@
 # Rules this file keeps (tests/deploy/PreviewWorkflow.Tests.ps1 checks them):
 #   - no `${{ }}` inside `run:`: every outside value (branch, inputs, secrets) goes through `env:`;
 #   - the secrets are the Environment `preview`'s, and only the steps that need them get them;
-#   - pull_request jobs run only for branches of this repository (a fork gets no secrets and no job);
+#   - pull_request jobs run only for branches of this repository (a fork gets no secrets and no job), and not for
+#     Dependabot's pull requests (they get no secrets either);
 #   - the logic is in PowerShell (deploy/ci/*, deploy/*.ps1), not here.
 name: preview
 
@@ -44,6 +45,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy') ||
       (github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -167,6 +169,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.action == 'destroy') ||
       (github.event_name == 'pull_request' && github.event.action == 'closed' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15

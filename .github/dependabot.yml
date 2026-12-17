@@ -1,0 +1,47 @@
+# Version updates, weekly. Per ecosystem: minor and patch in one pull request, a major in its own. A release younger than
+# 7 days is not proposed (a pulled or compromised one is usually noticed by then). Nothing is merged automatically.
+# How to treat the pull requests: docs/development.md#dependabot
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: npm
+    directory: /tests/bruno
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker
+    directories:
+      - /src/EphemeralEnvs.Api
+      - /src/EphemeralEnvs.DbTool
+      - /src/EphemeralEnvs.Web
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7

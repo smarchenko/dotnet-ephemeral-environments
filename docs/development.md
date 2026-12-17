@@ -619,6 +619,29 @@ request before merging** (0 approvals: you are alone) and **Require status check
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 
+### Dependabot
+
+`.github/dependabot.yml` proposes updates of actions, NuGet packages, the Bruno CLI (npm) and the base images of the
+Dockerfiles: weekly, minor and patch in one PR per ecosystem, a major in its own, nothing younger than 7 days. State and
+logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for updates" to not wait for the week).
+
+On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
+
+- **Minor and patch, checks green:** read the list of changes in the description, merge.
+- **Major:** read the release notes first. Close it if you don't want that major now.
+- **Red:** the update breaks something. Fix it in that branch or close the PR; nothing depends on merging it.
+- To see it running before the merge: **Actions -> preview -> Run workflow** on its branch. Mind that this runs the new
+  versions of the packages next to the preview secrets, so read the diff first.
+
+Not covered: Docker images pinned by digest inside `tools/*.ps1`.
+
+### CodeQL
+
+GitHub's code scanning (C#, JavaScript, the workflows), by **default setup**: no file in the repo. Switched on in
+**Settings -> Advanced Security -> Code scanning -> CodeQL analysis -> Set up -> Default**. It scans pull requests and
+`master`; findings are in **Security -> Code scanning**, each with the path of the data through the code. Informational:
+it is not a required check.
+
 ### Infrastructure checks
 
 `./tools/infra-check.ps1` checks `infra/hetzner/` ([server.md](server.md)) without any Hetzner account: `terraform fmt
