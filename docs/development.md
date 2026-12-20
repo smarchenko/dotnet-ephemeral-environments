@@ -623,7 +623,8 @@ Leave the bypass list empty, otherwise you can still push straight to `master`.
 
 `.github/dependabot.yml` proposes updates of actions, NuGet packages, the Bruno CLI (npm) and the base images of the
 Dockerfiles: weekly, minor and patch in one PR per ecosystem, a major in its own, nothing younger than 7 days. A new major of
-the base images and of the NuGet packages is not proposed: moving to a new .NET is a change of the images, the target framework, `global.json` and the Microsoft.* packages together (their 11.x builds only with .NET 11). State and
+the base images and of the NuGet packages is not proposed: moving to a new .NET is a change of the images, the target framework, `global.json` and the Microsoft.* packages together (their 11.x builds only with .NET 11). The ignore covers every NuGet package, not only Microsoft.*: majors of `xunit`, `coverlet` and the rest
+are taken by hand, and nothing reminds you, so now and then look at what they are pinned to. State and
 logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for updates" to not wait for the week).
 
 On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
