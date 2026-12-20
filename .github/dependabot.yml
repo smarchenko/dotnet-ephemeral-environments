@@ -38,6 +38,11 @@ updates:
       - /src/EphemeralEnvs.Api
       - /src/EphemeralEnvs.DbTool
       - /src/EphemeralEnvs.Web
+    # A new major is a new .NET: images, TargetFramework and global.json move together, by hand. No check builds the
+    # Dockerfiles, so such a pull request would be green and break the preview deploys.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     groups:

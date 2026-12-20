@@ -622,16 +622,19 @@ Leave the bypass list empty, otherwise you can still push straight to `master`.
 ### Dependabot
 
 `.github/dependabot.yml` proposes updates of actions, NuGet packages, the Bruno CLI (npm) and the base images of the
-Dockerfiles: weekly, minor and patch in one PR per ecosystem, a major in its own, nothing younger than 7 days. State and
+Dockerfiles: weekly, minor and patch in one PR per ecosystem, a major in its own, nothing younger than 7 days. A new major of
+the base images is not proposed: moving to a new .NET is a change of the images, the target framework and `global.json` together. State and
 logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for updates" to not wait for the week).
 
 On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
 
-- **Minor and patch, checks green:** read the list of changes in the description, merge.
+- **Minor and patch of actions or NuGet, checks green:** read the list of changes in the description, merge.
+- **Docker images or the Bruno CLI: green proves nothing**, no check builds the Dockerfiles or runs the new Bruno. Read the diff,
+  then **Actions -> preview -> Run workflow** on its branch, and merge when the deploy and its smoke test pass.
 - **Major:** read the release notes first. Close it if you don't want that major now.
 - **Red:** the update breaks something. Fix it in that branch or close the PR; nothing depends on merging it.
-- To see it running before the merge: **Actions -> preview -> Run workflow** on its branch. Mind that this runs the new
-  versions of the packages next to the preview secrets, so read the diff first.
+- Run workflow on such a branch runs the new versions of the packages next to the preview secrets, hence the diff first. The env
+  is not removed when the PR is closed (the preview jobs skip these PRs): destroy it with the button, or the nightly cleanup does.
 
 Not covered: Docker images pinned by digest inside `tools/*.ps1`.
 

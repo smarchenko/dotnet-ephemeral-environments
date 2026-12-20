@@ -39,6 +39,10 @@ Describe '.github/dependabot.yml' {
         $entry | Should -Match '(?m)^        update-types: \[minor, patch\]$'
         $entry | Should -Match '(?m)^    cooldown:\n      default-days: 7$'
     }
+    # No check builds the Dockerfiles: a new .NET major would pass the CI and break every preview deploy after the merge.
+    It 'does not propose a new major of the base images' {
+        Get-Entry 'docker' | Should -Match ('(?m)^    ignore:\n      - dependency-name: "\*"\n        update-types: \["version-update:semver-major"\]$')
+    }
 }
 
 Describe 'preview.yml on a pull request of Dependabot' {

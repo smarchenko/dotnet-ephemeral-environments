@@ -121,3 +121,7 @@ the existing gates and the user's acceptance. New tests are written first and se
   `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`. After the edit zizmor reports no findings.
 - Task 2: zizmor 1.33.1. The container also gets `--network none`: `--offline` is zizmor's promise, this is Docker's. Checked for
   real: clean workflows pass, one pin put back to `@v7` in a copy fails with `unpinned-uses`.
+- Task 3: as designed. The preview guard checks the author, so it also holds after a push by the owner to such a branch.
+- Final review: **an exception to "a major is its own PR"**: majors of the Docker base images are ignored. No CI job builds the
+  Dockerfiles and the preview is skipped on Dependabot's PRs, so `aspnet:11.0` would merge green and break every preview deploy.
+  For the same reason the docs ask for a preview run before merging a Docker or Bruno update.
