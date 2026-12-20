@@ -8,7 +8,8 @@
 # Rules this file keeps (tests/deploy/PreviewWorkflow.Tests.ps1 checks them):
 #   - no `${{ }}` inside `run:`: every outside value (branch, inputs, secrets) goes through `env:`;
 #   - the secrets are the Environment `preview`'s, and only the steps that need them get them;
-#   - pull_request jobs run only for branches of this repository (a fork gets no secrets and no job);
+#   - pull_request jobs run only for branches of this repository (a fork gets no secrets and no job), and not for
+#     Dependabot's pull requests (they get no secrets either);
 #   - the logic is in PowerShell (deploy/ci/*, deploy/*.ps1), not here.
 name: preview
 
@@ -44,6 +45,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy') ||
       (github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -62,11 +64,11 @@ jobs:
       EE_DOMAIN: ${{ vars.EE_DOMAIN }}
       EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # First, so no install-time code of a dependency runs while the key or the password exist.
@@ -167,6 +169,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.action == 'destroy') ||
       (github.event_name == 'pull_request' && github.event.action == 'closed' &&
+       github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -186,7 +189,7 @@ jobs:
     steps:
       # The scripts that destroy come from the base BRANCH of a closed pull request (its tip now, after a merge too), not
       # from the branch being closed. Not base.sha: that is the tip from before this PR's own files existed.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref || github.sha }}
           persist-credentials: false
@@ -260,7 +263,7 @@ jobs:
       EE_DOMAIN: ${{ vars.EE_DOMAIN }}
       EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Name the registry

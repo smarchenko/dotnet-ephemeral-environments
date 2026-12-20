@@ -46,7 +46,7 @@ jobs:
       EE_DOMAIN: ${{ vars.EE_DOMAIN }}
       EE_BASIC_AUTH_USER: ${{ vars.EE_BASIC_AUTH_USER }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Name the registry

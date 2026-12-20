@@ -619,6 +619,35 @@ request before merging** (0 approvals: you are alone) and **Require status check
 before merging** (why: [migrations.md](migrations.md#what-is-the-base)).
 Leave the bypass list empty, otherwise you can still push straight to `master`.
 
+### Dependabot
+
+`.github/dependabot.yml` proposes updates of actions, NuGet packages, the Bruno CLI (npm) and the base images of the
+Dockerfiles: weekly, minor and patch in one PR per ecosystem, a major in its own, nothing younger than 7 days. A new major of
+the base images is not proposed: moving to a new .NET is a change of the images, the target framework and `global.json` together. State and
+logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for updates" to not wait for the week).
+
+On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
+
+- **Minor and patch of actions (except the Claude action) or NuGet, checks green:** read the list of changes in the description, merge.
+- **Docker images or the Bruno CLI: green proves nothing**, no check builds the Dockerfiles or runs the new Bruno. Read the diff,
+  then **Actions -> preview -> Run workflow** on its branch, and merge when the deploy and its smoke test pass.
+- **The Claude action (`anthropics/claude-code-action`): green proves nothing**, the review skips Dependabot PRs, so the new revision
+  does not run before the merge. Read the diff and the release notes; its first run is the next PR with code, with the API key and a
+  PR-write token. If that review breaks, revert the pin.
+- **Major:** read the release notes first. Close it if you don't want that major now.
+- **Red:** the update breaks something. Fix it in that branch or close the PR; nothing depends on merging it.
+- Run workflow on such a branch runs the new versions of the packages next to the preview secrets, hence the diff first. The env
+  is not removed when the PR is closed (the preview jobs skip these PRs): destroy it with the button, or the nightly cleanup does.
+
+Not covered: Docker images pinned by digest inside `tools/*.ps1`.
+
+### CodeQL
+
+GitHub's code scanning (C#, JavaScript, the workflows), by **default setup**: no file in the repo. Switched on in
+**Settings -> Advanced Security -> Code scanning -> CodeQL analysis -> Set up -> Default**. It scans pull requests and
+`master`; findings are in **Security -> Code scanning**, each with the path of the data through the code. Informational:
+it is not a required check.
+
 ### Infrastructure checks
 
 `./tools/infra-check.ps1` checks `infra/hetzner/` ([server.md](server.md)) without any Hetzner account: `terraform fmt
@@ -640,9 +669,21 @@ How to use it: [environments.md](environments.md#preview-from-github).
 
 ### Workflow checks
 
-`./tools/workflow-check.ps1` lints `.github/workflows` with [actionlint](https://github.com/rhysd/actionlint) (syntax,
-expressions, shell steps; a Docker image pinned by digest). Job `workflow-checks` runs it on every pull request, not
-required. Security rules of the preview workflow (no `${{ }}` inside `run:`, no `pull_request_target`, fork guard,
+`./tools/workflow-check.ps1` checks `.github/workflows` with two tools, each a Docker image pinned by digest:
+
+- [actionlint](https://github.com/rhysd/actionlint): syntax, expressions, shell steps.
+- [zizmor](https://docs.zizmor.sh): security (actions not pinned by SHA, template injection, excessive permissions, a token
+  left after checkout). Offline. Every finding has a link to its explanation.
+
+Both always run, and either one fails the script. Job `workflow-checks` runs it on every pull request.
+
+- **A zizmor finding that is wrong for one place:** `# zizmor: ignore[rule-name]` at the end of that line, with the reason.
+- **An action is pinned as** `owner/repo@<commit SHA> # vX.Y.Z` (checked by `tests/deploy/WorkflowPins.Tests.ps1` too). Dependabot
+  updates both parts. By hand: `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
+- **A new version of actionlint or zizmor** is by hand (Dependabot does not read scripts): see the comment above the images
+  in the script.
+
+Security rules of the preview workflow (no `${{ }}` inside `run:`, no `pull_request_target`, fork guard,
 minimal permissions, no token persisted, Bruno installed without lifecycle scripts) are pinned by
 `tests/deploy/PreviewWorkflow.Tests.ps1`; change the workflow, not these tests, when one fails.
 
