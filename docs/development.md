@@ -628,9 +628,12 @@ logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for u
 
 On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
 
-- **Minor and patch of actions or NuGet, checks green:** read the list of changes in the description, merge.
+- **Minor and patch of actions (except the Claude action) or NuGet, checks green:** read the list of changes in the description, merge.
 - **Docker images or the Bruno CLI: green proves nothing**, no check builds the Dockerfiles or runs the new Bruno. Read the diff,
   then **Actions -> preview -> Run workflow** on its branch, and merge when the deploy and its smoke test pass.
+- **The Claude action (`anthropics/claude-code-action`): green proves nothing**, the review skips Dependabot PRs, so the new revision
+  does not run before the merge. Read the diff and the release notes; its first run is the next PR with code, with the API key and a
+  PR-write token. If that review breaks, revert the pin.
 - **Major:** read the release notes first. Close it if you don't want that major now.
 - **Red:** the update breaks something. Fix it in that branch or close the PR; nothing depends on merging it.
 - Run workflow on such a branch runs the new versions of the packages next to the preview secrets, hence the diff first. The env
