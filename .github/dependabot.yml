@@ -15,6 +15,10 @@ updates:
 
   - package-ecosystem: nuget
     directory: /
+    # No major of any NuGet package is proposed: a major is taken on purpose, by hand.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     groups:
