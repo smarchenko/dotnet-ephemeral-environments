@@ -43,6 +43,10 @@ Describe '.github/dependabot.yml' {
     It 'does not propose a new major of the base images' {
         Get-Entry 'docker' | Should -Match ('(?m)^    ignore:\n      - dependency-name: "\*"\n        update-types: \["version-update:semver-major"\]$')
     }
+    # Microsoft.* 11 builds only with .NET 11 (OpenAPI tool, logging generator): a major pull request is red until the whole move to a new .NET.
+    It 'does not propose a new major of the NuGet packages' {
+        Get-Entry 'nuget' | Should -Match ('(?m)^    ignore:\n      - dependency-name: "\*"\n        update-types: \["version-update:semver-major"\]$')
+    }
 }
 
 Describe 'preview.yml on a pull request of Dependabot' {

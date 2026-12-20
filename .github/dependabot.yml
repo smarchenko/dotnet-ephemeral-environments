@@ -15,6 +15,11 @@ updates:
 
   - package-ecosystem: nuget
     directory: /
+    # Microsoft.* 11 builds only with .NET 11 (the OpenAPI tool, the logging generator): a major pull request is red until the
+    # whole move to a new .NET, which is done by hand.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     groups:
