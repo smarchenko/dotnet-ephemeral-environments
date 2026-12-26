@@ -1,0 +1,3 @@
+# hadolint (tools/image-check.ps1): a finding of warning level or above fails the check; info is printed and does not.
+# A finding that is wrong for one place is silenced in that Dockerfile with `# hadolint ignore=DLxxxx` and the reason.
+failure-threshold: warning

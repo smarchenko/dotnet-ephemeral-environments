@@ -45,11 +45,15 @@ A PoC, but as close to a real project as reasonable.
   reads only the checkout, ~$0.16 a run) + CodeRabbit, comments only. [How to use](ai-review.md),
   [spec](superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md). Open: fill the experiment table on the next PRs with code;
   after 8-10 decide to keep both, one or none.
-- **Now: stage 5b-1** (2026-12-17), branch `feature/security-scans`: all 3 tasks and the final review done
-  ([spec](superpowers/specs/2026-12-17-stage-5b-1-security-scans-design.md), [plan](superpowers/plans/2026-12-17-stage-5b-1-security-scans.md),
-  ledger `.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`). The review's fix is **awaiting the user's review/commit**.
-  Next: the user opens the PR, then acceptance (`workflow-checks` required, CodeQL default setup on, first Dependabot PRs).
-  Open: 5 deferred minors in the ledger, the user may pick some for this PR. 5b-2 later: Trivy, hadolint.
+- **Stage 5b-1 closed** (2026-12-20, PRs #47, #53): actions pinned by SHA, zizmor in `workflow-checks` (now required), Dependabot
+  on 4 ecosystems, CodeQL default setup. [Spec](superpowers/specs/2026-12-17-stage-5b-1-security-scans-design.md), [plan](superpowers/plans/2026-12-17-stage-5b-1-security-scans.md).
+  Acceptance: the first Dependabot run opened 5 NuGet PRs (limit of 5 reached); Microsoft.* 11 majors were red on .NET 10, so majors of NuGet
+  are ignored (#53, on purpose, by hand). 4 CodeQL alerts on vendored jQuery in `wwwroot/lib` dismissed as won't fix.
+  Open: 5 deferred minors in the ledger (`.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`); `wwwroot/lib` is outside Dependabot;
+  `ai-review` also runs on a push that touches only docs (the path filter looks at the whole PR).
+- **Now: stage 5b-2** (2026-12-21), hadolint + build + Trivy of the three images in one job `image-checks`: the
+  [spec](superpowers/specs/2026-12-21-stage-5b-2-image-scans-design.md) and test plan approved, [plan](superpowers/plans/2026-12-21-stage-5b-2-image-scans.md)
+  written (3 tasks), **awaits the user's review and the choice of how to run it**. The branch is for the user to create.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -69,7 +73,7 @@ A PoC, but as close to a real project as reasonable.
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
-| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a **done** (A, B1, B2); 5b next |
+| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a **done** (A, B1, B2); 5b-1 **done**, 5b-2 next |
 | Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
@@ -104,7 +108,7 @@ A PoC, but as close to a real project as reasonable.
 - Flaky on CI once (2026-12-04, PR of the revert): the in-memory span exporter got no span at all; root cause not found
   (not reproduced in 25 local runs on 2 cores). The chaos test no longer needs it; `TracingTests` (and DbTool's) use the
   same pattern and may flake the same way.
-- Stage 4a checks (review): `HasData`/comments/extensions count as unsafe; actions pinned by tag, not SHA (stage 5b);
+- Stage 4a checks (review): `HasData`/comments/extensions count as unsafe; actions pinned by tag, not SHA (done in 5b-1);
   Pester tests are not in CI; the compat log excerpt is noisy.
 - Stage 4b: `{"name":null}` on `POST /products` answers the same "required" message twice (was so before); `POST` is
   documented as `200` (it answers `201`), `400`/`404` are not described.
