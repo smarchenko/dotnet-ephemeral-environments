@@ -105,6 +105,20 @@ jobs:
         shell: pwsh
         run: ./tools/infra-check.ps1
 
+  # The Dockerfiles and the images they build (hadolint, a build of the three images, Trivy: docs/development.md#image-checks).
+  # Not required yet; it needs no secrets, so it also runs on Dependabot's pull requests: for a base image update this is
+  # the first check that really builds and scans it.
+  image-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dockerfiles and images
+        shell: pwsh
+        run: ./tools/image-check.ps1
+
   # The workflows themselves (actionlint and zizmor, docs/development.md#workflow-checks).
   workflow-checks:
     runs-on: ubuntu-latest
