@@ -593,7 +593,7 @@ gh pr create --base master            # or the "Compare & pull request" button o
 branch's new migrations ([migrations.md](migrations.md#migration-safety-static)); a step of it runs Squawk on their SQL (warnings only); job `old-version-compat` runs the
 previous API on the new schema ([how](migrations.md#old-version-compat-the-previous-version-for-real)); job
 `api-contract` fails on a change that breaks clients of the API ([how](api-contract.md)); job `infra-checks` checks the
-Terraform of the server ([how](#infrastructure-checks)); job `script-analysis` runs PSScriptAnalyzer on the scripts ([how](#code-quality)); job `script-tests` runs the Pester tests of the deploy scripts
+Terraform of the server ([how](#infrastructure-checks)); job `image-checks` lints the Dockerfiles, builds the images and scans them ([how](#image-checks)); job `script-analysis` runs PSScriptAnalyzer on the scripts ([how](#code-quality)); job `script-tests` runs the Pester tests of the deploy scripts
 (`./tools/script-tests.ps1`, fails also when no test ran; becomes required once you add it to the ruleset). Job `build-test` on
 `ubuntu-latest`: `dotnet build -c Release` (warnings are errors), the [API contract snapshot](#api-contract-snapshot)
 matches the code, `dotnet test` with coverage (Testcontainers starts PostgreSQL on
@@ -630,8 +630,10 @@ logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for u
 On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
 
 - **Minor and patch of actions (except the Claude action) or NuGet, checks green:** read the list of changes in the description, merge.
-- **Docker images or the Bruno CLI: green proves nothing**, no check builds the Dockerfiles or runs the new Bruno. Read the diff,
-  then **Actions -> preview -> Run workflow** on its branch, and merge when the deploy and its smoke test pass.
+- **Docker images:** `image-checks` builds and scans them, so green proves the image builds and has no fixable HIGH or CRITICAL
+  vulnerability; it does not prove how it behaves when it runs. Read the diff, then **Actions -> preview -> Run workflow** on its
+  branch, and merge when the deploy and its smoke test pass.
+- **The Bruno CLI: green proves nothing**, no check runs the new Bruno. The same: read the diff, run the preview, merge when it passes.
 - **The Claude action (`anthropics/claude-code-action`): green proves nothing**, the review skips Dependabot PRs, so the new revision
   does not run before the merge. Read the diff and the release notes; its first run is the next PR with code, with the API key and a
   PR-write token. If that review breaks, revert the pin.
@@ -683,6 +685,38 @@ Both always run, and either one fails the script. Job `workflow-checks` runs it 
   updates both parts. By hand: `gh api repos/<owner>/<repo>/commits/<tag> -q .sha`.
 - **A new version of actionlint or zizmor** is by hand (Dependabot does not read scripts): see the comment above the images
   in the script.
+
+### Image checks
+
+`./tools/image-check.ps1` checks the three Dockerfiles of `src/` and the images they build (needs Docker and network; the
+first run downloads Trivy's vulnerability database). Each tool is a Docker image pinned by digest, and all steps always run:
+
+- [hadolint](https://github.com/hadolint/hadolint) on the Dockerfiles. A finding of warning level or above fails
+  (`.hadolint.yaml`); info is printed only (today: `DL3066`, `DL3059`, `SC2086`).
+- A **build** of `api`, `web` and `migrator` (`ee-scan/<name>:ci`), as deploy builds them, with `--pull`: the newest base
+  image, as on a CI runner, not an old copy on your machine (an old copy shows vulnerabilities that are already fixed).
+- [Trivy](https://trivy.dev) on each image, read from a `docker save` tar (no Docker socket in its container). It fails on
+  a HIGH or CRITICAL vulnerability **that has a fix**; one without a fix is not reported.
+
+Job `image-checks` runs the same script on every pull request, Dependabot's too (no secrets). It is **not a required check**
+until you add it to the ruleset `protect-master`.
+
+- **hadolint, one place is wrong:** `# hadolint ignore=DLxxxx` in that Dockerfile, with the reason on the line above.
+- **Trivy, a vulnerability that does not matter here:** an entry in `.trivyignore.yaml` at the repo root, each with a
+  `statement` and an `expired_at` date (a test checks both). After the date the entry stops working and the check is red
+  again, so the reasoning is looked at once more. The statement must say what in our code would have to call the
+  vulnerable part, not "not relevant"; it is a judgement, not a proof.
+
+  ```yaml
+  vulnerabilities:
+    - id: CVE-2026-00000
+      statement: The vulnerable function is in the HTTP/2 server; our Kestrel does not enable HTTP/2.
+      expired_at: 2027-03-01
+  ```
+- **A PR is red because of a new CVE in a base image**, with no change of its own: rebuild once the newer base image is out
+  (usually a few days), or add an exception as above.
+- **A new version of hadolint or Trivy:** by hand, see the comment above the images in the script (keep the Trivy image the
+  same as in `tools/infra-check.ps1`).
 
 Security rules of the preview workflow (no `${{ }}` inside `run:`, no `pull_request_target`, fork guard,
 minimal permissions, no token persisted, Bruno installed without lifecycle scripts) are pinned by

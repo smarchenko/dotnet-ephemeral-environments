@@ -51,9 +51,10 @@ A PoC, but as close to a real project as reasonable.
   are ignored (#53, on purpose, by hand). 4 CodeQL alerts on vendored jQuery in `wwwroot/lib` dismissed as won't fix.
   Open: 5 deferred minors in the ledger (`.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`); `wwwroot/lib` is outside Dependabot;
   `ai-review` also runs on a push that touches only docs (the path filter looks at the whole PR).
-- **Now: stage 5b-2** (2026-12-21), hadolint + build + Trivy of the three images in one job `image-checks`: the
-  [spec](superpowers/specs/2026-12-21-stage-5b-2-image-scans-design.md) and test plan approved, [plan](superpowers/plans/2026-12-21-stage-5b-2-image-scans.md)
-  written (3 tasks), **awaits the user's review and the choice of how to run it**. The branch is for the user to create.
+- **Now: stage 5b-2** (2026-12-21), hadolint + build + Trivy of the three images in one job `image-checks`: all 3 tasks done, awaiting the
+  user's review/commit of task 3, then the final review, the PR and acceptance ([spec](superpowers/specs/2026-12-21-stage-5b-2-image-scans-design.md),
+  [plan](superpowers/plans/2026-12-21-stage-5b-2-image-scans.md)). Acceptance: green job and its duration; throwaway PRs with `apt-get install curl`
+  (red `DL3008`) and an old base image (red Trivy); `image-checks` into `protect-master`. The first real run was clean only with `--pull`.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
