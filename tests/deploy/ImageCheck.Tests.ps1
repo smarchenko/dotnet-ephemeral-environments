@@ -8,7 +8,7 @@ BeforeAll {
 
     # The fake docker records what it was asked ("hadolint", "build api", "save api", "trivy api", "rmi ee-scan/api:ci")
     # and the raw arguments, and answers with the exit code of that tool from $Hadolint, $Build, $Trivy (name -> code).
-    function script:Invoke-Check([int] $Hadolint = 0, [hashtable] $Build = @{}, [hashtable] $Trivy = @{}) {
+    function script:Invoke-Check([int] $Hadolint = 0, [hashtable] $Build = @{}, [hashtable] $Trivy = @{}, [switch] $IgnoreFile) {
         $id = [Guid]::NewGuid().ToString('N')
         $calls = Join-Path $TestDrive "calls-$id.txt"
         $raw = Join-Path $TestDrive "raw-$id.txt"
@@ -16,8 +16,14 @@ BeforeAll {
         $temp = Join-Path $TestDrive "temp-$id"
         New-Item -ItemType Directory -Path $temp | Out-Null
         @{ hadolint = $Hadolint; build = $Build; trivy = $Trivy } | ConvertTo-Json | Set-Content -LiteralPath $config
+        # The script works in the git repository it is run from: a throwaway one, with or without an exceptions file.
+        $repo = Join-Path $TestDrive "repo-$id"
+        New-Item -ItemType Directory -Path $repo | Out-Null
+        git -C $repo init -q
+        if ($IgnoreFile) { Set-Content -LiteralPath (Join-Path $repo '.trivyignore.yaml') -Value "vulnerabilities:`n  - id: CVE-1`n" }
         $wrapper = @'
 $env:TEMP = '__TEMP__'; $env:TMP = '__TEMP__'; $env:TMPDIR = '__TEMP__'
+Set-Location -LiteralPath '__REPO__'
 function docker {
     $line = $args -join ' '
     Add-Content -LiteralPath '__RAW__' -Value $line
@@ -43,6 +49,9 @@ function docker {
     elseif ($line -match 'aquasec/trivy') {
         $name = if ($line -match '/scan/(\w+)\.tar') { $Matches[1] }
         Add-Content -LiteralPath '__CALLS__' -Value "trivy $name"
+        if ($line -match '--ignorefile /scan/\.trivyignore\.yaml' -and $line -match 'source=(?<s>[^,]+),target=/scan' -and (Test-Path -LiteralPath (Join-Path $Matches.s '.trivyignore.yaml'))) {
+            Add-Content -LiteralPath '__CALLS__' -Value "ignorefile present $name"
+        }
         $global:LASTEXITCODE = [int]$config.trivy[$name]
     }
 }
@@ -50,7 +59,7 @@ function docker {
 exit $LASTEXITCODE
 '@
         $wrapper = $wrapper.Replace('__TEMP__', $temp).Replace('__RAW__', $raw).Replace('__CONFIG__', $config).
-            Replace('__CALLS__', $calls).Replace('__SCRIPT__', $script:file)
+            Replace('__REPO__', $repo).Replace('__CALLS__', $calls).Replace('__SCRIPT__', $script:file)
         $path = Join-Path $TestDrive "wrapper-$id.ps1"
         Set-Content -LiteralPath $path -Value $wrapper
         $output = & pwsh -NoProfile -File $path 2>&1
@@ -136,6 +145,14 @@ Describe 'tools/image-check.ps1' {
             $run.Leftovers | Should -BeNullOrEmpty
             $run.Calls | Should -Contain 'rmi ee-scan/api:ci'
             $run.Calls | Should -Contain 'rmi ee-scan/web:ci'
+        }
+        It 'hands the exceptions file to Trivy when the repository has one, and only then' {
+            $with = Invoke-Check -IgnoreFile
+            $with.ExitCode | Should -Be 0
+            @($with.Raw | Where-Object { $_ -match 'aquasec/trivy' -and $_ -match '--ignorefile /scan/\.trivyignore\.yaml' }).Count | Should -Be 3
+            (Get-Calls $with 'ignorefile').Count | Should -Be 3
+            $without = Invoke-Check
+            ($without.Raw -join "`n") | Should -Not -Match '--ignorefile'
         }
         It 'builds on the newest base images, not on a stale local copy' {
             $run = Invoke-Check

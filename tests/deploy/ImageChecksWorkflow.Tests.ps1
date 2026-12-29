@@ -13,6 +13,13 @@ BeforeAll {
 
     # The ids of the entries of a Trivy ignore file that have no statement or no expiry date that is a date.
     function script:Get-BadExceptions([string] $Text) {
+        # A list item at the top level of the file that does not start with `id:` is not looked at by the split below, so it is reported.
+        $items = @(($Text -replace "`r", '') -split "`n" | Where-Object { $_ -match '^\s*-\s' })
+        if ($items) {
+            $top = ($items | ForEach-Object { $_.Length - $_.TrimStart().Length } | Measure-Object -Minimum).Minimum
+            $items | Where-Object { ($_.Length - $_.TrimStart().Length) -eq $top -and $_ -notmatch '^\s*-\s+id:\s*\S' } |
+                ForEach-Object { "entry without id first: $($_.Trim())" }
+        }
         $entries = [regex]::Split(($Text -replace "`r", ''), '(?m)^\s*- id:\s*') | Select-Object -Skip 1
         foreach ($entry in $entries) {
             $id = ($entry -split "`n")[0].Trim()
@@ -54,6 +61,23 @@ vulnerabilities:
     expired_at: soon
 '@
         Get-BadExceptions $sample | Should -Be @('CVE-2', 'CVE-3', 'CVE-4')
+    }
+    It 'finds an entry that does not start with id, and leaves the lists inside an entry alone' {
+        $sample = @'
+vulnerabilities:
+  - statement: written first, so the id is not where the check looks
+    id: CVE-5
+    expired_at: 2027-03-01
+  - {id: CVE-6, statement: flow style, expired_at: 2027-03-01}
+  - id: CVE-7
+    paths:
+      - "usr/lib/x"
+    statement: a list inside a good entry
+    expired_at: 2027-03-01
+'@
+        $bad = @(Get-BadExceptions $sample)
+        $bad.Count | Should -Be 2
+        $bad -join ';' | Should -Not -Match 'CVE-7'
     }
     It 'has a statement and an expiry date on every exception (the file may not exist)' {
         $path = Join-Path $script:root '.trivyignore.yaml'

@@ -158,3 +158,7 @@ Level: Pester in `tests/deploy/` (text checks on the files, and the script run w
 - Task 1, the first real run (2026-12-21, Windows, `--pull`): hadolint prints only the five info findings of the Measurements, the three images
   build, Trivy finds nothing fixable at HIGH or CRITICAL: **exit 0**. Trivy's `--severity HIGH,CRITICAL` must be quoted in PowerShell (an unquoted
   comma makes an array and two arguments): found by the flags test.
+- Final review: Trivy 0.77.0 checked for real on `alpine:3.10` with a dummy `.trivyignore.yaml`: an entry with `statement` and a future `expired_at`
+  removes the vulnerability from the report, the same entry with a past date brings it back. The format and `--ignorefile` work as designed.
+- Final review: the check of the exceptions file also reports a list item that does not start with `id:` (it would escape the date check);
+  the way the script hands the file to Trivy has a test.
