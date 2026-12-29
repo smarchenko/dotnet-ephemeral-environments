@@ -216,6 +216,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
   one rule without exceptions is cheaper). zizmor inside the existing workflow check, not as an action. CodeQL by default
   setup, informational, until there is a need for an own workflow. Dependabot weekly and grouped, **no auto-merge**; its PRs
   get no preview.
+- Image checks (2026-12-21, stage 5b-2): one script and one CI job, `tools/image-check.ps1` and `image-checks`: hadolint, a build
+  of the three images **with `--pull`** (an old local base image gives vulnerabilities a runner never sees) and Trivy on each. Trivy reads a
+  `docker save` tar, never a mounted Docker socket. Fails on fixable HIGH and CRITICAL; hadolint from warning. Exceptions only in
+  `.trivyignore.yaml`, each with a statement and an expiry date. Runs on every PR (no path filter: the preview of a PR without a Dockerfile change
+  uses the same base images). No nightly scan: no image of `master` runs for long, and every PR scans afresh.
 
 ## Open topics
 
