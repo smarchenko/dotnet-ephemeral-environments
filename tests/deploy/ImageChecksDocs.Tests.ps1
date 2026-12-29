@@ -12,6 +12,9 @@ Describe 'docs/development.md' {
     It 'has a section Image checks' {
         $script:dev | Should -Match '(?m)^### Image checks\s*$'
     }
+    It 'says that green means no unexcepted fixable findings' {
+        $script:dev | Should -Match 'unexcepted fixable HIGH or CRITICAL'
+    }
     It 'no longer says that no check builds the Dockerfiles' {
         $script:dev | Should -Not -Match 'no check builds the Dockerfiles'
     }

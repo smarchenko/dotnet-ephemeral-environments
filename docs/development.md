@@ -630,7 +630,7 @@ logs: **Insights -> Dependency graph -> Dependabot** (there is also "Check for u
 On its PRs the CI runs as usual; the preview jobs and the Claude review are skipped (no secrets, on purpose). How to treat one:
 
 - **Minor and patch of actions (except the Claude action) or NuGet, checks green:** read the list of changes in the description, merge.
-- **Docker images:** `image-checks` builds and scans them, so green proves the image builds and has no fixable HIGH or CRITICAL
+- **Docker images:** `image-checks` builds and scans them, so green proves the image builds and that Trivy found no unexcepted fixable HIGH or CRITICAL
   vulnerability; it does not prove how it behaves when it runs. Read the diff, then **Actions -> preview -> Run workflow** on its
   branch, and merge when the deploy and its smoke test pass.
 - **The Bruno CLI: green proves nothing**, no check runs the new Bruno. The same: read the diff, run the preview, merge when it passes.
@@ -696,7 +696,7 @@ first run downloads Trivy's vulnerability database). Each tool is a Docker image
 - A **build** of `api`, `web` and `migrator` (`ee-scan/<name>:ci`), as deploy builds them, with `--pull`: the newest base
   image, as on a CI runner, not an old copy on your machine (an old copy shows vulnerabilities that are already fixed).
 - [Trivy](https://trivy.dev) on each image, read from a `docker save` tar (no Docker socket in its container). It fails on
-  a HIGH or CRITICAL vulnerability **that has a fix**; one without a fix is not reported.
+  a HIGH or CRITICAL vulnerability **that has a fix** and is not an exception of `.trivyignore.yaml`; one without a fix is not reported.
 
 Job `image-checks` runs the same script on every pull request, Dependabot's too (no secrets). It is **not a required check**
 until you add it to the ruleset `protect-master`.

@@ -20,11 +20,12 @@ BeforeAll {
             $items | Where-Object { ($_.Length - $_.TrimStart().Length) -eq $top -and $_ -notmatch '^\s*-\s+id:\s*\S' } |
                 ForEach-Object { "entry without id first: $($_.Trim())" }
         }
-        $entries = [regex]::Split(($Text -replace "`r", ''), '(?m)^\s*- id:\s*') | Select-Object -Skip 1
+        $entries = [regex]::Split(($Text -replace "`r", ''), '(?m)^\s*-\s+id:[ \t]*') | Select-Object -Skip 1
         foreach ($entry in $entries) {
             $id = ($entry -split "`n")[0].Trim()
-            $statement = if ($entry -match '(?m)^\s*statement:\s*(?<v>\S.*)$') { $Matches.v }
-            $date = if ($entry -match '(?m)^\s*expired_at:\s*(?<v>\S+)\s*$') { $Matches.v }
+            # Spaces and tabs only after the colon: `\s*` would run over the line break and read the next field as the value.
+            $statement = if ($entry -match '(?m)^[ \t]*statement:[ \t]*(?<v>\S.*)$') { $Matches.v.Trim().Trim('"', "'") }
+            $date = if ($entry -match '(?m)^[ \t]*expired_at:[ \t]*(?<v>\S+)[ \t]*$') { $Matches.v }
             $parsed = [datetime]::MinValue
             if (-not $statement -or -not $date -or -not [datetime]::TryParse($date, [ref] $parsed)) { $id }
         }
@@ -78,6 +79,23 @@ vulnerabilities:
         $bad = @(Get-BadExceptions $sample)
         $bad.Count | Should -Be 2
         $bad -join ';' | Should -Not -Match 'CVE-7'
+    }
+    It 'finds entries with more than one space after the dash, and an empty statement' {
+        $sample = @'
+vulnerabilities:
+  -  id: CVE-8
+     expired_at: 2027-03-01
+  - id: CVE-9
+    statement:
+    expired_at: 2027-03-01
+  - id: CVE-10
+    statement: ""
+    expired_at: 2027-03-01
+  -  id: CVE-11
+     statement: fine
+     expired_at: 2027-03-01
+'@
+        @(Get-BadExceptions $sample) | Should -Be @('CVE-8', 'CVE-9', 'CVE-10')
     }
     It 'has a statement and an expiry date on every exception (the file may not exist)' {
         $path = Join-Path $script:root '.trivyignore.yaml'
