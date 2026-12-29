@@ -23,6 +23,8 @@ BeforeAll {
         if ($IgnoreFile) { Set-Content -LiteralPath (Join-Path $repo '.trivyignore.yaml') -Value "vulnerabilities:`n  - id: CVE-1`n" }
         $wrapper = @'
 $env:TEMP = '__TEMP__'; $env:TMP = '__TEMP__'; $env:TMPDIR = '__TEMP__'
+# As on a CI runner: no --context argument for docker (on Windows it is left out when DOCKER_HOST is set).
+$env:DOCKER_HOST = 'tcp://127.0.0.1:1'
 Set-Location -LiteralPath '__REPO__'
 function docker {
     $line = $args -join ' '

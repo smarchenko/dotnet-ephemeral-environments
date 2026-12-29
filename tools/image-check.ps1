@@ -34,8 +34,9 @@ $images = [ordered]@{
 }
 
 $root = (git rev-parse --show-toplevel)
-$context = if ($IsWindows -and -not $env:DOCKER_HOST) { @('--context', 'desktop-linux') } else { @() }
-$user = if ($IsWindows) { @() } else { @('--user', "$(id -u):$(id -g)", '--env', 'HOME=/tmp') }
+# @(...) so that an empty list is an empty array, not $null: splatting $null hands docker an empty argument.
+$context = @(if ($IsWindows -and -not $env:DOCKER_HOST) { '--context', 'desktop-linux' })
+$user = @(if (-not $IsWindows) { '--user', "$(id -u):$(id -g)", '--env', 'HOME=/tmp' })
 $failed = @()
 
 $work = Join-Path ([IO.Path]::GetTempPath()) "image-check-$([Guid]::NewGuid().ToString('N'))"

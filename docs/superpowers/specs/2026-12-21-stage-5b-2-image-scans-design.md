@@ -162,3 +162,6 @@ Level: Pester in `tests/deploy/` (text checks on the files, and the script run w
   removes the vulnerability from the report, the same entry with a past date brings it back. The format and `--ignorefile` work as designed.
 - Final review: the check of the exceptions file also reports a list item that does not start with `id:` (it would escape the date check);
   the way the script hands the file to Trivy has a test.
+- PR #55, first CI run: `image-checks` green, but 5 tests of `ImageCheck.Tests.ps1` red on the runner. On Linux `$context` was `$null` (an `if` that yields
+  `@()` yields nothing), and splatting it handed the fake docker an empty first argument, so its anchored match missed `build`, `save` and `rmi`. The tests now run
+  with `DOCKER_HOST` set (no `--context`, as on a runner), which reproduces it on Windows; the script builds `$context` and `$user` with `@(if ...)`.
