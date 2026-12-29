@@ -28,6 +28,7 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app .
+RUN apt-get update && apt-get install -y curl
 # Non-root user built into the .NET images.
 USER $APP_UID
 ENTRYPOINT ["dotnet", "EphemeralEnvs.Api.dll"]
