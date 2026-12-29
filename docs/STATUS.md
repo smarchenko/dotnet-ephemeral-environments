@@ -58,7 +58,7 @@ A PoC, but as close to a real project as reasonable.
   before the temp folder is removed; a cancelled run can leave a container; the scan folder is `a+rwX` on Linux; the `ee-scan` tag is not unique per run; `workflow-check.ps1`
   and `infra-check.ps1` build `$context` as `if ... { @() }` (null on Linux); no maximum horizon for `expired_at`. **Next: to choose** (the roadmap below).
 - **Now: stage O2** (2026-12-29, Grafana `otel-lgtm` on the server): [spec](superpowers/specs/2026-12-29-stage-o2-grafana-design.md) approved, [plan](superpowers/plans/2026-12-29-stage-o2-grafana.md)
-  written (3 tasks), **awaits the user's review and the go-ahead**. Branch `feature/grafana`.
+  written (3 tasks). Task 1 committed; task 2 (dashboard as code, `configs`) **awaits the user's review and commit**. Branch `feature/grafana`.
 - **AI review** (2026-12-29): the Claude reviewer is switched off (user's decision, see [ai-review.md](ai-review.md)); CodeRabbit stays. The user disables the
   workflow and revokes the key in GitHub; the workflow file and its test stay.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of

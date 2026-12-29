@@ -140,4 +140,13 @@ acceptance on the server; what only live data can show (do the queries work) is 
 
 ## Decisions during implementation
 
-(filled before the PR)
+Task 2, the rehearsal on the local platform (the real server override, only the `otel` service, then Aspire put back):
+
+- An extra provider file in `/otel-lgtm/grafana/conf/provisioning/dashboards/` **is read next to the image's own** one: the dashboard "Environments"
+  is listed with the image's RED and JVM dashboards.
+- The names on real data: metrics `http_server_request_duration_seconds_{count,bucket,sum}` with the labels `deployment_environment_name`,
+  `service_name`, `http_response_status_code`, `http_route`; Loki stream labels `deployment_environment_name`, `service_name` (the trace id is a field
+  of the line); Tempo `resource.deployment.environment.name`. The data sources have the uids `prometheus`, `loki`, `tempo`.
+- `configs` of compose put the files into the container (the local engine is a VM, so a repository path is not there either: the same reason as on
+  the server). The `mode` of a config is ignored by compose outside swarm (a warning on every run), so it is not set and not tested.
+- Memory of the container, 1-2 envs for a few minutes: about 745 MiB (limit 1.5 GiB). The real figure comes from the server.

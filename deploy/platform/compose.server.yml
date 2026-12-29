@@ -73,8 +73,21 @@ services:
       - "127.0.0.1:${EE_OTLP_PORT:-4317}:4317"
     volumes:
       - lgtm:/data
+    # The dashboard as code. `configs` are files that compose COPIES into the container, so they reach the server's engine
+    # over SSH; a bind mount of a path of this repository would mount nothing there (the path does not exist on the server).
+    configs:
+      - source: grafana-ee-provider
+        target: /otel-lgtm/grafana/conf/provisioning/dashboards/ee-dashboards.yaml
+      - source: grafana-ee-overview
+        target: /var/lib/ee-dashboards/ee-overview.json
     # A guard for the 4 GB server: about 670 MiB idle (measured), more with traffic.
     mem_limit: 1536m
+
+configs:
+  grafana-ee-provider:
+    file: ./grafana/ee-dashboards.yaml
+  grafana-ee-overview:
+    file: ./grafana/dashboards/ee-overview.json
 
 volumes:
   acme:
