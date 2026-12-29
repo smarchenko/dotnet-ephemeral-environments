@@ -1,5 +1,9 @@
 # AI review of pull requests
 
+> **2026-12-29: the Claude reviewer is switched off** (Actions -> `ai-review` -> Disable workflow, the key revoked). In three PRs with code
+> it found 2 real things, all in the first one (#45), and nothing in #47 and #55, where CodeRabbit found 2 and 6. CodeRabbit goes on.
+> The workflow file stays, to be switched on again if needed; the table below keeps the Claude column for the record.
+
 An experiment (stage 5a, step B2): two AI reviewers on the same pull requests, to see whether they find anything the build
 and the tests do not, and whether both are needed. Design and reasons:
 [spec](superpowers/specs/2026-12-16-stage-5a-b2-ai-review-design.md).

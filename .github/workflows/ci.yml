@@ -106,7 +106,7 @@ jobs:
         run: ./tools/infra-check.ps1
 
   # The Dockerfiles and the images they build (hadolint, a build of the three images, Trivy: docs/development.md#image-checks).
-  # Not required yet; it needs no secrets, so it also runs on Dependabot's pull requests: for a base image update this is
+  # A required check in the ruleset protect-master; it needs no secrets, so it also runs on Dependabot's pull requests: for a base image update this is
   # the first check that really builds and scans it.
   image-checks:
     runs-on: ubuntu-latest

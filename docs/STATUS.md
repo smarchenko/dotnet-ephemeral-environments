@@ -49,12 +49,16 @@ A PoC, but as close to a real project as reasonable.
   on 4 ecosystems, CodeQL default setup. [Spec](superpowers/specs/2026-12-17-stage-5b-1-security-scans-design.md), [plan](superpowers/plans/2026-12-17-stage-5b-1-security-scans.md).
   Acceptance: the first Dependabot run opened 5 NuGet PRs (limit of 5 reached); Microsoft.* 11 majors were red on .NET 10, so majors of NuGet
   are ignored (#53, on purpose, by hand). 4 CodeQL alerts on vendored jQuery in `wwwroot/lib` dismissed as won't fix.
-  Open: 5 deferred minors in the ledger (`.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`); `wwwroot/lib` is outside Dependabot;
+  Open: 5 deferred minors in the ledger (`.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`, local, not in git); `wwwroot/lib` is outside Dependabot;
   `ai-review` also runs on a push that touches only docs (the path filter looks at the whole PR).
-- **Now: stage 5b-2** (2026-12-21), hadolint + build + Trivy of the three images in one job `image-checks`: all 3 tasks done, awaiting the
-  user's review/commit of task 3, then the final review, the PR and acceptance ([spec](superpowers/specs/2026-12-21-stage-5b-2-image-scans-design.md),
-  [plan](superpowers/plans/2026-12-21-stage-5b-2-image-scans.md)). Acceptance: green job and its duration; throwaway PRs with `apt-get install curl`
-  (red `DL3008`) and an old base image (red Trivy); `image-checks` into `protect-master`. The first real run was clean only with `--pull`.
+- **Stage 5b-2 closed** (2026-12-29, PRs #55; throwaway #56 and #57 closed unmerged): `image-checks` (hadolint, build with `--pull`, Trivy) is a required check,
+  about 2 minutes on a runner. Acceptance seen: `RUN apt-get install curl` is red on hadolint (`DL3008`), a `aspnet:9.0.0` base is red on Trivy (16 + 17 + 61
+  fixable HIGH/CRITICAL). [Spec](superpowers/specs/2026-12-21-stage-5b-2-image-scans-design.md), [plan](superpowers/plans/2026-12-21-stage-5b-2-image-scans.md),
+  how to use: [development.md](development.md#image-checks). Deferred minors (ledger `.superpowers/sdd/2026-12-21-stage-5b-2-image-scans/`, local, not in git): a missing `docker` makes `finally` throw
+  before the temp folder is removed; a cancelled run can leave a container; the scan folder is `a+rwX` on Linux; the `ee-scan` tag is not unique per run; `workflow-check.ps1`
+  and `infra-check.ps1` build `$context` as `if ... { @() }` (null on Linux); no maximum horizon for `expired_at`. **Next: to choose** (the roadmap below).
+- **AI review** (2026-12-29): the Claude reviewer is switched off (user's decision, see [ai-review.md](ai-review.md)); CodeRabbit stays. The user disables the
+  workflow and revokes the key in GitHub; the workflow file and its test stay.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
@@ -74,8 +78,8 @@ A PoC, but as close to a real project as reasonable.
 | R1 | HTTP resilience (timeouts, retries, circuit breaker) + EF retry after `db-reset` (moved out of O1) | **Done** ([spec](superpowers/specs/2026-12-01-stage-r1-resilience-design.md), [how to use](resilience.md)) |
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
-| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a **done** (A, B1, B2); 5b-1 **done**, 5b-2 next |
-| Q, AI, X | Review comments -> analyzers; (opt.) AI review; (opt.) E2E, SBOM, PR title, licenses | |
+| 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a **done** (A, B1, B2); 5b **done** (5b-1, 5b-2) |
+| Q, AI, X | Q: review comments -> analyzers, **skipped** (2026-12-29: the new project has no reviews yet); AI review is done (5a B2); (opt.) E2E, SBOM, PR title, licenses | |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
 | 7 | Nightly cleanup | **Done** ([spec](superpowers/specs/2026-12-11-stage-7-nightly-cleanup-design.md), [how to use](environments.md#nightly-cleanup)) |

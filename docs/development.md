@@ -634,7 +634,7 @@ On its PRs the CI runs as usual; the preview jobs and the Claude review are skip
   vulnerability; it does not prove how it behaves when it runs. Read the diff, then **Actions -> preview -> Run workflow** on its
   branch, and merge when the deploy and its smoke test pass.
 - **The Bruno CLI: green proves nothing**, no check runs the new Bruno. The same: read the diff, run the preview, merge when it passes.
-- **The Claude action (`anthropics/claude-code-action`): green proves nothing**, the review skips Dependabot PRs, so the new revision
+- **The Claude action (`anthropics/claude-code-action`), while its review is switched on: green proves nothing**, the review skips Dependabot PRs, so the new revision
   does not run before the merge. Read the diff and the release notes; its first run is the next PR with code, with the API key and a
   PR-write token. If that review breaks, revert the pin.
 - **Major:** read the release notes first. Close it if you don't want that major now.
@@ -698,8 +698,8 @@ first run downloads Trivy's vulnerability database). Each tool is a Docker image
 - [Trivy](https://trivy.dev) on each image, read from a `docker save` tar (no Docker socket in its container). It fails on
   a HIGH or CRITICAL vulnerability **that has a fix** and is not an exception of `.trivyignore.yaml`; one without a fix is not reported.
 
-Job `image-checks` runs the same script on every pull request, Dependabot's too (no secrets). It is **not a required check**
-until you add it to the ruleset `protect-master`.
+Job `image-checks` runs the same script on every pull request, Dependabot's too (no secrets). It is a **required check** in the
+ruleset `protect-master` (added on 2026-12-29).
 
 - **hadolint, one place is wrong:** `# hadolint ignore=DLxxxx` in that Dockerfile, with the reason on the line above.
 - **Trivy, a vulnerability that does not matter here:** an entry in `.trivyignore.yaml` at the repo root, each with a
