@@ -212,6 +212,9 @@ Decisions that still hold, one line each, with the date they were made. Details 
   personal subscription (that would spend personal limits and put an account token into a public repo's secrets). It runs on
   every push of an eligible PR (few pushes per PR, and a manual re-run would be forgotten), capped at about $0.30 a run. **The model gets no shell,
   not even `git` or `gh`**: the key and the token are in the job's environment, the PR text is untrusted and comments are public. One checklist for both: `docs/review-checklist.md`.
+- The Claude reviewer is switched off (2026-12-29), after 3 PRs with code: it found 2 real things in the first and nothing in the next two,
+  while CodeRabbit found something every time; about $0.15 a run. Switched off in GitHub (Actions -> Disable workflow, key revoked), the file stays so it can
+  be turned on again. CodeRabbit stays as the only AI reviewer; the table in [ai-review.md](ai-review.md) goes on for it. A decision on a small sample, reversible.
 - Security scans (2026-12-17, stage 5b-1): every action pinned by commit SHA (GitHub's own too: Dependabot updates them, so
   one rule without exceptions is cheaper). zizmor inside the existing workflow check, not as an action. CodeQL by default
   setup, informational, until there is a need for an own workflow. Dependabot weekly and grouped, **no auto-merge**; its PRs

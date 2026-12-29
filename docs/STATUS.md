@@ -49,14 +49,16 @@ A PoC, but as close to a real project as reasonable.
   on 4 ecosystems, CodeQL default setup. [Spec](superpowers/specs/2026-12-17-stage-5b-1-security-scans-design.md), [plan](superpowers/plans/2026-12-17-stage-5b-1-security-scans.md).
   Acceptance: the first Dependabot run opened 5 NuGet PRs (limit of 5 reached); Microsoft.* 11 majors were red on .NET 10, so majors of NuGet
   are ignored (#53, on purpose, by hand). 4 CodeQL alerts on vendored jQuery in `wwwroot/lib` dismissed as won't fix.
-  Open: 5 deferred minors in the ledger (`.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`); `wwwroot/lib` is outside Dependabot;
+  Open: 5 deferred minors in the ledger (`.superpowers/sdd/2026-12-17-stage-5b-1-security-scans/`, local, not in git); `wwwroot/lib` is outside Dependabot;
   `ai-review` also runs on a push that touches only docs (the path filter looks at the whole PR).
 - **Stage 5b-2 closed** (2026-12-29, PRs #55; throwaway #56 and #57 closed unmerged): `image-checks` (hadolint, build with `--pull`, Trivy) is a required check,
   about 2 minutes on a runner. Acceptance seen: `RUN apt-get install curl` is red on hadolint (`DL3008`), a `aspnet:9.0.0` base is red on Trivy (16 + 17 + 61
   fixable HIGH/CRITICAL). [Spec](superpowers/specs/2026-12-21-stage-5b-2-image-scans-design.md), [plan](superpowers/plans/2026-12-21-stage-5b-2-image-scans.md),
-  how to use: [development.md](development.md#image-checks). Deferred minors (ledger `.superpowers/sdd/2026-12-21-stage-5b-2-image-scans/`): a missing `docker` makes `finally` throw
+  how to use: [development.md](development.md#image-checks). Deferred minors (ledger `.superpowers/sdd/2026-12-21-stage-5b-2-image-scans/`, local, not in git): a missing `docker` makes `finally` throw
   before the temp folder is removed; a cancelled run can leave a container; the scan folder is `a+rwX` on Linux; the `ee-scan` tag is not unique per run; `workflow-check.ps1`
   and `infra-check.ps1` build `$context` as `if ... { @() }` (null on Linux); no maximum horizon for `expired_at`. **Next: to choose** (the roadmap below).
+- **AI review** (2026-12-29): the Claude reviewer is switched off (user's decision, see [ai-review.md](ai-review.md)); CodeRabbit stays. The user disables the
+  workflow and revokes the key in GitHub; the workflow file and its test stay.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
