@@ -23,7 +23,7 @@ COPY src/EphemeralEnvs.ServiceDefaults/ src/EphemeralEnvs.ServiceDefaults/
 # The API contract (docs/api/openapi.json) is written by developer and CI builds, not into an image.
 RUN dotnet publish src/EphemeralEnvs.Api/EphemeralEnvs.Api.csproj -c Release --no-restore -o /app -p:OpenApiGenerateDocuments=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:9.0.0 AS final
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
