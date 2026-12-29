@@ -225,4 +225,4 @@ Decisions that still hold, one line each, with the date they were made. Details 
 ## Open topics
 
 - QA access to previews (auth), cost and limits, a shared staging env: decide at the stage that needs them.
-- Stage Q: the user brings 2-3 recurring review comments from their real project.
+- Stage Q (review comments into analyzer rules) is skipped (2026-12-29): the new project has no reviews, so there are no recurring comments to turn into rules. It returns if such comments appear.
