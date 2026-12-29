@@ -181,19 +181,19 @@ curl.exe -s -o NUL -w "%{http_code}`n" https://ping.preview.<domain>       # pro
 and that the inside of the server is closed:
 
 ```powershell
-Test-NetConnection 162.55.181.126 -Port 8090     # TcpTestSucceeded : False  (the same for 18888, 5442, 4317)
+Test-NetConnection 162.55.181.126 -Port 8090     # TcpTestSucceeded : False  (the same for 13000, 5442, 4317)
 ```
 The dashboards, Postgres and the Traefik API are reached through an SSH tunnel; `up -Server` prints the command.
 
 **Open the dashboards** (they listen on the server's `127.0.0.1` only, so there is no access without the tunnel and no
 password page: the SSH key is the login). In a separate PowerShell window, which stays open while you use them:
 ```powershell
-ssh -N -L 28090:127.0.0.1:8090 -L 28888:127.0.0.1:18888 ee-server        # Ctrl+C closes the tunnel
+ssh -N -L 28090:127.0.0.1:8090 -L 23000:127.0.0.1:13000 ee-server        # Ctrl+C closes the tunnel
 ```
 | What | Address while the tunnel is open |
 |---|---|
 | Traefik (routers, services, middlewares) | <http://localhost:28090/dashboard/> (the trailing `/` matters) |
-| Aspire (traces, logs, metrics of every env) | <http://localhost:28888> |
+| Grafana (traces, logs, metrics of every env; see [grafana.md](grafana.md)) | <http://localhost:23000> |
 
 `ee-server` is the `Host` block of your `~/.ssh/config` (section 6), not a certificate. Add `-L 25442:127.0.0.1:5442` for
 Postgres, or use `db-connect.ps1 -Server`. The Traefik dashboard shows the QA password's hash: do not share screenshots of it.

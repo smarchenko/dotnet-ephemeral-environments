@@ -79,3 +79,23 @@ Describe 'deploy/platform/compose.yml: locally nothing changes' {
         $otel.environment.PSObject.Properties.Name | Should -Contain 'ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS'
     }
 }
+
+Describe 'deploy/platform.ps1 prints the way to Grafana' {
+    BeforeAll {
+        $script:platformScript = Get-Content -Raw (Join-Path $script:root 'deploy/platform.ps1')
+        # The part that runs for `up -Server`: from `if ($Server) {` to its `return`.
+        $script:serverPart = [regex]::Match($script:platformScript, '(?s)if \(\$Server\) \{.*?\breturn\b').Value
+    }
+    It 'for -Server the SSH tunnel has the Grafana forward and its address, and not the Aspire one' {
+        $script:serverPart | Should -Not -BeNullOrEmpty
+        $script:serverPart | Should -Match '-L 23000:127\.0\.0\.1:13000'
+        $script:serverPart | Should -Match 'http://localhost:23000'
+        $script:serverPart | Should -Not -Match '28888|18888'
+    }
+    It 'locally it still prints the Aspire address' {
+        $script:platformScript | Should -Match 'Telemetry\s+http://localhost:\$telemetry'
+    }
+    It 'the help names the Grafana port setting' {
+        $script:platformScript | Should -Match 'EE_GRAFANA_PORT'
+    }
+}

@@ -149,4 +149,6 @@ Task 2, the rehearsal on the local platform (the real server override, only the 
   of the line); Tempo `resource.deployment.environment.name`. The data sources have the uids `prometheus`, `loki`, `tempo`.
 - `configs` of compose put the files into the container (the local engine is a VM, so a repository path is not there either: the same reason as on
   the server). The `mode` of a config is ignored by compose outside swarm (a warning on every run), so it is not set and not tested.
+- Task 3: `docs/grafana.md` says the image links trace → logs (`tracesToLogsV2`) and log → trace (a derived field on `trace_id`); read in the
+  image's data source file, not clicked through.
 - Memory of the container, 1-2 envs for a few minutes: about 745 MiB (limit 1.5 GiB). The real figure comes from the server.

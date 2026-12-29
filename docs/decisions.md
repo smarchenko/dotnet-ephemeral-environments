@@ -37,6 +37,11 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Telemetry (O1, 2026-11-30): Aspire Dashboard in the platform, OTLP at the stable name `otel:4317` (a Collector
   may take it over in O2); traces are the goal; the widget sends a `traceparent` per call; the trace id is shown
   next to error messages. Local only, no auth: securing it is part of 6a.
+- Grafana on the server (O2, 2026-12-29): the platform's `otel` there is `grafana/otel-lgtm` (pinned by digest, data volume,
+  1.5 GiB limit) under the same name `otel:4317`, so the apps do not change; Aspire stays local. No Collector in front of
+  both: one UI per place. Grafana is on the server's `127.0.0.1` behind the SSH tunnel with anonymous Admin (the key is the
+  login; a second user would end that). One provisioned dashboard with an `env` variable, not one per env; dashboards come in with
+  compose `configs`, not a bind mount (the engine is remote). The aim is to experiment; see [grafana.md](grafana.md).
 - Trace id in error messages in every env, production included (2026-12-01): a "reference id" for support, like
   GitHub/Azure request ids; random hex, reveals nothing. Not a setting.
 
