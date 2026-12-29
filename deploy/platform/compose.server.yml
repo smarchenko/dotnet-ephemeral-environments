@@ -59,6 +59,25 @@ services:
     environment:
       POSTGRES_PASSWORD: ${EE_PG_ADMIN_PASSWORD:?}
 
+  # Stage O2: on the server the telemetry is Grafana's otel-lgtm (Grafana, Tempo, Loki, Prometheus and a collector in one
+  # container), stored in a volume, instead of the Aspire Dashboard of the base file. The name `otel` and OTLP on :4317 stay, so
+  # the envs need no change. Docs: docs/grafana.md.
+  # An override is MERGED into the base file: `environment` and `ports` are reset here, or Aspire's variables and its UI port
+  # (18888) would stay in the service. Everything is published to 127.0.0.1 only (SSH tunnel): the image starts Grafana with
+  # anonymous access as Admin, which is acceptable only because the tunnel is the one way in.
+  otel:
+    image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
+    environment: !reset {}
+    ports: !override
+      - "127.0.0.1:${EE_GRAFANA_PORT:-13000}:3000"
+      - "127.0.0.1:${EE_OTLP_PORT:-4317}:4317"
+    volumes:
+      - lgtm:/data
+    # A guard for the 4 GB server: about 670 MiB idle (measured), more with traffic.
+    mem_limit: 1536m
+
 volumes:
   acme:
     name: ee-platform-acme
+  lgtm:
+    name: ee-platform-lgtm
