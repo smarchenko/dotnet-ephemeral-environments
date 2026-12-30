@@ -41,7 +41,8 @@ Decisions that still hold, one line each, with the date they were made. Details 
   1.5 GiB limit) under the same name `otel:4317`, so the apps do not change; Aspire stays local. No Collector in front of
   both: one UI per place. Grafana is on the server's `127.0.0.1` behind the SSH tunnel with anonymous Admin (the key is the
   login; a second user would end that). One provisioned dashboard with an `env` variable, not one per env; dashboards come in with
-  compose `configs`, not a bind mount (the engine is remote). The aim is to experiment; see [grafana.md](grafana.md).
+  compose `configs` whose source is a variable (`environment:`) that `Invoke-PlatformCompose` fills from the file, never a bind mount or a `file:`
+  config (that is a bind mount too, and the engine is remote); the final review found this, the first version used `file:`. The aim is to experiment; see [grafana.md](grafana.md).
 - Trace id in error messages in every env, production included (2026-12-01): a "reference id" for support, like
   GitHub/Azure request ids; random hex, reveals nothing. Not a setting.
 

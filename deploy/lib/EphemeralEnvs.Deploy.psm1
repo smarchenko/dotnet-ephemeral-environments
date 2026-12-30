@@ -363,10 +363,33 @@ function Use-DockerEnv {
 }
 
 function Invoke-PlatformCompose {
-    <# .SYNOPSIS docker compose of the platform (project ee-platform, deploy/platform/compose.yml). #>
-    $files = @('-f', (Join-Path (Get-RepoRoot) 'deploy/platform/compose.yml'))
-    if (Test-ServerTarget) { $files += '-f', (Join-Path (Get-RepoRoot) 'deploy/platform/compose.server.yml') }
-    docker compose -p $script:PlatformProject @files @args
+    <#
+    .SYNOPSIS
+        docker compose of the platform (project ee-platform, deploy/platform/compose.yml).
+    .DESCRIPTION
+        On a server the dashboard files of Grafana reach the container as compose `configs` whose source is a variable
+        (`environment:`), and this gives compose their content for the call only. A `file:` source would be a bind mount of a path
+        of this machine, which does not exist on the server's engine (DOCKER_HOST over SSH).
+    #>
+    $root = Get-RepoRoot
+    $files = @('-f', (Join-Path $root 'deploy/platform/compose.yml'))
+    $variables = [ordered]@{}
+    if (Test-ServerTarget) {
+        $files += '-f', (Join-Path $root 'deploy/platform/compose.server.yml')
+        $variables['EE_GRAFANA_PROVIDER'] = Join-Path $root 'deploy/platform/grafana/ee-dashboards.yaml'
+        $variables['EE_GRAFANA_OVERVIEW'] = Join-Path $root 'deploy/platform/grafana/dashboards/ee-overview.json'
+    }
+    $saved = @{}
+    try {
+        foreach ($name in $variables.Keys) {
+            $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, (Get-Content -Raw -Encoding utf8 -LiteralPath $variables[$name]))
+        }
+        docker compose -p $script:PlatformProject @files @args
+    }
+    finally {
+        foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+    }
 }
 
 function Start-Platform {

@@ -1,7 +1,7 @@
 #Requires -Modules Pester
 # The dashboard of stage O2 is a file of the repository: it must parse, filter by the variable `env`, and reach the
 # container of the server's otel-lgtm. It is delivered with compose `configs` (compose copies the file into the container),
-# not with a bind mount: the platform runs on the server's engine, where a path of this repository does not exist.
+# not with a bind mount (a `file:` config IS one): the platform runs on the server's engine, where a path of this repository does not exist.
 # Spec: docs/superpowers/specs/2026-12-29-stage-o2-grafana-design.md
 
 BeforeAll {
@@ -19,6 +19,7 @@ BeforeAll {
         $settings = @{
             EE_DOMAIN = 'x.test'; EE_ACME_EMAIL = 'a@x.test'; EE_ACME_CA = 'https://x.test'; EE_ACME_FILE = 'a.json'
             EE_DNS_TOKEN = 't'; EE_PG_ADMIN_PASSWORD = 'p'; EE_BASIC_AUTH_USERS = 'qa:hash'
+            EE_GRAFANA_PROVIDER = 'providers: []'; EE_GRAFANA_OVERVIEW = '{}'
         }
         $saved = @{}
         foreach ($name in $settings.Keys) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $settings[$name]) }
@@ -59,6 +60,15 @@ Describe 'deploy/platform/grafana dashboards' {
         @($uids | Select-Object -Unique).Count | Should -Be $uids.Count
     }
 
+    It 'the Loki selector of ee-overview stays valid while the variable env is empty (Loki rejects a selector whose every matcher can match nothing)' {
+        $dashboard = Get-Content -Raw (Join-Path $script:dashboards 'ee-overview.json') | ConvertFrom-Json
+        $loki = @(Get-QueryPanels $dashboard.panels | Where-Object { $_.datasource.type -eq 'loki' })
+        $loki.Count | Should -BeGreaterThan 0
+        foreach ($panel in $loki) {
+            foreach ($target in $panel.targets) { $target.expr | Should -Match 'service_name=~"\.\+"' -Because "panel '$($panel.title)'" }
+        }
+    }
+
     It 'every query of ee-overview uses the variable env' {
         $path = Join-Path $script:dashboards 'ee-overview.json'
         Test-Path $path | Should -BeTrue
@@ -67,7 +77,7 @@ Describe 'deploy/platform/grafana dashboards' {
         $panels.Count | Should -BeGreaterThan 0
         foreach ($panel in $panels) {
             foreach ($target in $panel.targets) {
-                ($target | ConvertTo-Json -Depth 10) | Should -Match '\$\{?env\}?' -Because "panel '$($panel.title)'"
+                ($target | ConvertTo-Json -Depth 10) | Should -Match '\$(env\b|\{env\})' -Because "panel '$($panel.title)'"
             }
         }
     }
@@ -89,14 +99,14 @@ Describe 'the dashboard reaches the container of the server' {
             Should -Contain '/otel-lgtm/grafana/conf/provisioning/dashboards/ee-dashboards.yaml'
     }
 
-    It 'both files are configs of the service, whose sources are files of the repository' {
+    It 'both files are configs of the service whose content comes from variables (copied into the container), not from a file path (a bind mount)' {
         if (-not $script:hasCompose) { Set-ItResult -Skipped -Because 'no docker compose'; return }
         $config = Get-ServerConfig
         $entries = @($config.services.otel.configs)
         $entries.Count | Should -Be 2
         foreach ($entry in $entries) {
-            $config.configs.($entry.source).file | Should -Not -BeNullOrEmpty
-            $config.configs.($entry.source).file | Should -Match 'deploy[\\/]platform[\\/]grafana'
+            $config.configs.($entry.source).environment | Should -Match '^EE_GRAFANA_'
+            $config.configs.($entry.source).file | Should -BeNullOrEmpty
         }
     }
 }

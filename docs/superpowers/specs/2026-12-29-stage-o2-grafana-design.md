@@ -81,8 +81,9 @@ This is a decision for a one-person PoC; a second user would be a reason to turn
 ### 3. One dashboard as code
 
 `deploy/platform/grafana/` holds a provider file and `dashboards/ee-overview.json`, delivered into the container next to the
-image's own provisioning with compose `configs` (read-only files that compose copies into the container). **Not a bind mount:** the platform runs
-on the server's engine over SSH (`DOCKER_HOST`), where a path of this repository does not exist; a bind mount would mount nothing there. The dashboard has a variable `env` (the values of `deployment.environment.name` seen in the metrics) and rows:
+image's own provisioning with compose `configs` whose source is a **variable** (`environment:`), filled with the content of the file by `Invoke-PlatformCompose`; compose copies it into
+the container. **Not a bind mount, and not a `file:` config (that is a bind mount too):** the platform runs on the server's engine over SSH
+(`DOCKER_HOST`), where a path of this repository does not exist. The dashboard has a variable `env` (the values of `deployment.environment.name` seen in the metrics) and rows:
 request rate, error rate and p95 latency per service of that env (Prometheus, from the apps' HTTP metrics), the logs of that env (Loki),
 and a table of its latest traces (Tempo) that opens a trace. Dashboards edited in the UI are stored in the volume; the guide shows how to
 export one into the folder to keep it as code.
@@ -118,8 +119,8 @@ what is not set up. `docs/server.md` (the dashboards table and the tunnel comman
 - The extra components of the image that we do not use (Pyroscope, the eBPF instrumentation) cost little when idle; if one needs privileges that the server
   does not give, the container is started without it, and the guide says so.
 - An extra provider file in `/otel-lgtm/grafana/conf/provisioning/dashboards/` is read next to the image's own one (checked locally on real data in the
-  second task), and compose `configs` reach a remote engine (compose copies them into the container; confirmed for real only by the acceptance on the
-  server). If they do not, the fallback is `docker cp` after start: Grafana re-reads provisioned dashboards every few seconds.
+  second task), and a config with an `environment:` source is copied into the container, not mounted (checked with Compose 2.30.3: the container's mounts hold only
+  the data volume); that it reaches the real remote engine is confirmed by the acceptance on the server.
 
 ## Test plan
 
@@ -147,8 +148,13 @@ Task 2, the rehearsal on the local platform (the real server override, only the 
 - The names on real data: metrics `http_server_request_duration_seconds_{count,bucket,sum}` with the labels `deployment_environment_name`,
   `service_name`, `http_response_status_code`, `http_route`; Loki stream labels `deployment_environment_name`, `service_name` (the trace id is a field
   of the line); Tempo `resource.deployment.environment.name`. The data sources have the uids `prometheus`, `loki`, `tempo`.
-- `configs` of compose put the files into the container (the local engine is a VM, so a repository path is not there either: the same reason as on
-  the server). The `mode` of a config is ignored by compose outside swarm (a warning on every run), so it is not set and not tested.
+- **The first version was wrong** (found by the final review, then verified with a probe project): compose `configs` with a `file:` source are **bind
+  mounts**, not copies. The local run looked fine only because Docker Desktop shares the Windows drives; on the server's engine the path does not exist.
+  Now the source of each config is a variable (`environment:`) that `Invoke-PlatformCompose` fills from the file for the call; verified locally: the
+  container's mounts hold only `/data`, the files are copied in, the `$env` of the dashboard is intact. The `mode` of a config is ignored by compose
+  outside swarm (a warning on every run), so it is not set and not tested.
+- The Logs panel used `{deployment_environment_name="$env"}`, which Loki rejects while `env` is empty (a selector with only empty-compatible matchers);
+  it has `service_name=~".+"` as well (verified live: the old selector gives the parse error, the new one an empty result).
 - Task 3: `docs/grafana.md` says the image links trace → logs (`tracesToLogsV2`) and log → trace (a derived field on `trace_id`); read in the
   image's data source file, not clicked through.
 - Memory of the container, 1-2 envs for a few minutes: about 745 MiB (limit 1.5 GiB). The real figure comes from the server.

@@ -18,6 +18,7 @@ BeforeAll {
         $settings = @{
             EE_DOMAIN = 'x.test'; EE_ACME_EMAIL = 'a@x.test'; EE_ACME_CA = 'https://x.test'; EE_ACME_FILE = 'a.json'
             EE_DNS_TOKEN = 't'; EE_PG_ADMIN_PASSWORD = 'p'; EE_BASIC_AUTH_USERS = 'qa:hash'
+            EE_GRAFANA_PROVIDER = 'providers: []'; EE_GRAFANA_OVERVIEW = '{}'
         }
         $saved = @{}
         foreach ($name in $settings.Keys) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $settings[$name]) }
@@ -66,6 +67,57 @@ Describe 'deploy/platform/compose.server.yml: otel is Grafana otel-lgtm' {
         if (-not $script:hasCompose) { Set-ItResult -Skipped -Because 'no docker compose'; return }
         $volumes = @((Get-PlatformConfig -Server).services.otel.volumes)
         foreach ($volume in $volumes) { $volume.type | Should -Be 'volume' }
+    }
+}
+
+Describe 'deploy/platform/compose.server.yml: nothing of this machine is mounted into otel' {
+    # A compose config with a `file:` source is a BIND mount of that path (verified with Compose 2.30.3), and on the server's engine
+    # (DOCKER_HOST over SSH) the path of this repository does not exist. A config with an `environment:` source is copied into the
+    # container, so it arrives. Docker Desktop shares the Windows drives, so a local run would not show the difference.
+    It 'no config of otel has a file source; each takes its content from a variable' {
+        if (-not $script:hasCompose) { Set-ItResult -Skipped -Because 'no docker compose'; return }
+        $config = Get-PlatformConfig -Server
+        $entries = @($config.services.otel.configs)
+        $entries.Count | Should -BeGreaterThan 0
+        foreach ($entry in $entries) {
+            $source = $config.configs.($entry.source)
+            $source.file | Should -BeNullOrEmpty -Because "config $($entry.source) would be a bind mount"
+            $source.environment | Should -Match '^EE_GRAFANA_' -Because "config $($entry.source)"
+        }
+    }
+}
+
+Describe 'Invoke-PlatformCompose gives the dashboard files to compose' {
+    BeforeAll {
+        Import-Module (Join-Path $script:root 'deploy/lib/EphemeralEnvs.Deploy.psm1') -Force
+        $script:seen = @()
+    }
+    BeforeEach {
+        $script:seen = @()
+        Remove-Item env:EE_GRAFANA_PROVIDER, env:EE_GRAFANA_OVERVIEW -ErrorAction SilentlyContinue
+        Mock -ModuleName EphemeralEnvs.Deploy docker {
+            $script:seen += [pscustomobject]@{ Provider = $env:EE_GRAFANA_PROVIDER; Overview = $env:EE_GRAFANA_OVERVIEW }
+        }
+    }
+    It 'on a server the variables hold the content of the two files while compose runs' {
+        Mock -ModuleName EphemeralEnvs.Deploy Test-ServerTarget { $true }
+        Invoke-PlatformCompose up
+        $script:seen.Count | Should -Be 1
+        $script:seen[0].Provider | Should -Be (Get-Content -Raw -Encoding utf8 (Join-Path $script:root 'deploy/platform/grafana/ee-dashboards.yaml'))
+        $script:seen[0].Overview | Should -Be (Get-Content -Raw -Encoding utf8 (Join-Path $script:root 'deploy/platform/grafana/dashboards/ee-overview.json'))
+        $script:seen[0].Overview | Should -Match '\$env' -Because 'the dashboard variable must reach compose as it is'
+    }
+    It 'afterwards the variables are gone again, so they do not leak into the shell' {
+        Mock -ModuleName EphemeralEnvs.Deploy Test-ServerTarget { $true }
+        Invoke-PlatformCompose up
+        $env:EE_GRAFANA_PROVIDER | Should -BeNullOrEmpty
+        $env:EE_GRAFANA_OVERVIEW | Should -BeNullOrEmpty
+    }
+    It 'locally it sets nothing' {
+        Mock -ModuleName EphemeralEnvs.Deploy Test-ServerTarget { $false }
+        Invoke-PlatformCompose up
+        $script:seen[0].Provider | Should -BeNullOrEmpty
+        $script:seen[0].Overview | Should -BeNullOrEmpty
     }
 }
 

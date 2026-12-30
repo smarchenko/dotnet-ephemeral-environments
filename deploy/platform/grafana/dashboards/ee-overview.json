@@ -227,7 +227,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{deployment_environment_name=\"$env\"}",
+          "expr": "{deployment_environment_name=\"$env\", service_name=~\".+\"}",
           "queryType": "range"
         }
       ]

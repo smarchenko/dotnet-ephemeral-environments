@@ -19,7 +19,7 @@ One container, `grafana/otel-lgtm` (pinned by tag and digest in `deploy/platform
 | an OpenTelemetry collector | nothing: receives OTLP on `otel:4317` and hands it to the three | |
 
 The apps are not changed: they send to `otel:4317` as before. The data is in the volume `ee-platform-lgtm`, so it **survives a
-restart** of the container (Aspire kept it in memory only). The container is limited to 1.5 GiB (about 750 MiB seen with 1-2 envs).
+restart** of the container (Aspire kept it in memory only). The container is limited to 1.5 GiB (about 750 MiB seen on the laptop with 1-2 envs; the server's figure is noted at the acceptance).
 
 ## Open it
 
@@ -39,8 +39,8 @@ with anonymous access as Admin, and the SSH key is the only way in. If a second 
      tells the env, `service_name` the service;
    - Loki: `{deployment_environment_name="dev"}`; add `|= "error"` to filter lines;
    - Tempo: the query type TraceQL, `{ resource.deployment.environment.name = "dev" }`.
-2. **From a trace to its logs and back.** The image links the data sources: open a trace in Tempo and use its logs link (a Loki query on the
-   trace id); in Loki a line's `trace_id` field links to the trace.
+2. **From a trace to its logs and back.** The image configures the links between the data sources (read from its data source file, not
+   clicked through yet): open a trace in Tempo and use its logs link (a Loki query on the trace id); in Loki a line's `trace_id` field links to the trace.
 3. **The dashboard "Environments"** (provisioned from `deploy/platform/grafana/dashboards/ee-overview.json`): pick the env in the
    variable at the top. Requests, 5xx and p95 latency per service, the latest traces, the logs. Click a trace id to open it.
 4. **The image's own dashboards:** "RED Metrics" (rate, errors, duration per service). The JVM one is for Java and shows nothing for .NET.
@@ -52,11 +52,13 @@ with anonymous access as Admin, and the SSH key is the only way in. If a second 
 
 A dashboard is one JSON file. To keep a dashboard made in the UI as code: open it → **Export → Export as JSON** (turn "Export for sharing
 externally" off, so the data source uids `prometheus`, `loki`, `tempo` stay), save the file into `deploy/platform/grafana/dashboards/`, and
-add it to `configs` of the service `otel` in `deploy/platform/compose.server.yml` (the way `ee-overview.json` is, with a target in
-`/var/lib/ee-dashboards/`). Then `./deploy/platform.ps1 up -Server -Recreate`.
+and give it the same three things as `ee-overview.json` has: a `configs` entry with a target in `/var/lib/ee-dashboards/` and a top-level
+`configs` entry in `deploy/platform/compose.server.yml`, whose source is a **variable** (`environment: EE_GRAFANA_<NAME>`), and the line that
+fills that variable from the file in `Invoke-PlatformCompose` (`deploy/lib/EphemeralEnvs.Deploy.psm1`). Then `./deploy/platform.ps1 up -Server -Recreate`.
 
-The files come in with compose `configs` (compose copies them into the container), not a bind mount: the platform runs on the server's engine
-over SSH, where a path of this repository does not exist. The provider file has `allowUiUpdates: true`, so a provisioned dashboard can be edited and
+Why a variable and not a file path: a `file:` source of a compose config is a **bind mount** of a path of the machine that runs compose, and the
+platform runs on the server's engine over SSH, where a path of this repository does not exist. A config from a variable is copied into the container,
+so it arrives. (Docker Desktop shares the Windows drives, so a file source would work on this laptop and fail on the server.) The provider file has `allowUiUpdates: true`, so a provisioned dashboard can be edited and
 saved in the UI, but that copy lives in Grafana's database and the file stays as it was: export it back to keep the change.
 
 ## Not set up (on purpose)
@@ -65,5 +67,7 @@ saved in the UI, but that copy lives in Grafana's database and the file stays as
 - A retention policy of our own: the components run on their defaults. **Not measured:** look at the size of the volume
   (`ssh ee-server docker system df -v`) after a week and decide.
 - Profiles (Pyroscope) and the eBPF auto-instrumentation that the image also runs: nothing here uses them.
+- Updates of the image: by hand. The pin (tag and digest) is in `compose.server.yml`, and Dependabot's `docker` entries cover only the three Dockerfiles.
+  `up -Server` needs Docker Compose 2.24 or newer on this machine (the `!reset` and `!override` tags of the override).
 - `otel-lgtm` locally, and Aspire next to it on the server. To try the image locally by hand, run it on other ports than the platform's.
 - One dashboard per env: one dashboard with the variable `env` does the same.
