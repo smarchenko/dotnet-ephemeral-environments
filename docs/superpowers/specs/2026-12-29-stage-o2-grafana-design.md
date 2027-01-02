@@ -75,7 +75,9 @@ also runs, a retention policy of our own.
 
 Grafana listens on the server's `127.0.0.1` only. `platform.ps1 up -Server` prints the SSH tunnel command with one more forward
 (`-L 23000:127.0.0.1:13000`) and the address `http://localhost:23000`; the Aspire address (`28888`) is dropped from that output. The image's
-anonymous Admin access is kept: the only way in is the tunnel, which needs the user's SSH key, the same trust as the Traefik dashboard and Postgres.
+anonymous Admin access is kept. From outside the tunnel (the user's SSH key) is the only way in, but **containers of the envs share the network `ee-platform`** and can
+reach `otel:3000` as Admin (found by the review of PR #60): a branch's code could change the dashboards or read the other envs' telemetry. Accepted: only the
+user's own code runs on the server, and Postgres and Traefik's API have the same exposure today; the fix is the separate network of the deferred hardening.
 This is a decision for a one-person PoC; a second user would be a reason to turn anonymous access off and set a password in the settings.
 
 ### 3. One dashboard as code

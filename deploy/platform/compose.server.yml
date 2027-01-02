@@ -64,7 +64,8 @@ services:
   # the envs need no change. Docs: docs/grafana.md.
   # An override is MERGED into the base file: `environment` and `ports` are reset here, or Aspire's variables and its UI port
   # (18888) would stay in the service. Everything is published to 127.0.0.1 only (SSH tunnel): the image starts Grafana with
-  # anonymous access as Admin, which is acceptable only because the tunnel is the one way in.
+  # anonymous access as Admin. From outside the tunnel is the one way in, but the containers of the envs share this network and can reach
+  # otel:3000: accepted for a one-person PoC, see docs/grafana.md (fix: a separate network, the deferred hardening).
   otel:
     image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
     environment: !reset {}

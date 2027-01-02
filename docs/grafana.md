@@ -30,7 +30,10 @@ ssh -N -L 23000:127.0.0.1:13000 ee-server        # Ctrl+C closes the tunnel
 ```
 
 then open <http://localhost:23000> (`./deploy/platform.ps1 up -Server` prints the whole command). There is **no login**: Grafana runs
-with anonymous access as Admin, and the SSH key is the only way in. If a second person ever needs it, turn that off and set a password.
+with anonymous access as Admin. From outside the server the SSH key is the only way in, **but not from inside**: `otel` is on the
+`ee-platform` network that the `api` and `web` of every env join, so code running in an env (a branch's code) can reach `http://otel:3000` as Admin,
+change or delete the dashboards and read the telemetry of the other envs. That is accepted on purpose (a one-person PoC, only your own code runs
+there); the fix is in the deferred hardening (a separate network for the platform). If a second person ever needs Grafana, turn anonymous access off and set a password.
 
 ## Things to try
 

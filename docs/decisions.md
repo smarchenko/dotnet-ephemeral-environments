@@ -233,6 +233,7 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Dashboard files recreate `otel` (2027-01-02, O2 review, PR #60): compose hashes the service definition, not the content behind an `environment:` config
   source (verified on a probe service), so an edited dashboard would not reach a running container. `Invoke-PlatformCompose` puts a SHA-256 of the files in
   `EE_GRAFANA_CONFIG_HASH`, a label of `otel` only. Minimum Compose for `!override` is 2.24.4.
+- Grafana stays anonymous Admin (2027-01-02, O2 review, PR #60): env containers share the network `ee-platform` and reach `otel:3000`. Accepted for a one-person PoC; the fix is the separate platform network of the deferred hardening. With a second user: turn anonymous off and set a password.
 
 ## Open topics
 
