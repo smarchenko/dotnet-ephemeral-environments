@@ -80,14 +80,14 @@ A PoC, but as close to a real project as reasonable.
 | 3 | Bruno collection | **Done** ([spec](superpowers/specs/2026-12-02-stage-3-bruno-design.md)) |
 | 4a / 4b / 4c | Migration safety, API contract safety (oasdiff), backfill job | 4a and 4c **done** ([spec](superpowers/specs/2026-12-03-stage-4a-migration-safety-design.md), [how to use](migrations.md)); 4b **done** ([how to use](api-contract.md)) |
 | 5a / 5b | GitHub Actions PR checks; security & supply chain | 5a **done** (A, B1, B2); 5b **done** (5b-1, 5b-2) |
-| Q, AI, X | Q: review comments -> analyzers, **skipped** (2026-12-29: the new project has no reviews yet); AI review is done (5a B2); (opt.) E2E, SBOM, PR title, licenses | |
+| Q, AI, X | Q: review comments -> analyzers, **skipped** (2026-12-29: the new project has no reviews yet); AI review is done (5a B2); (opt.) E2E, SBOM, PR title, licenses | X **skipped** (2027-01-02, the user's decision) |
 | 6a / 6b | Hetzner VPS (Terraform) incl. securing the platform's local-only parts (dashboards, Postgres/OTLP ports, the API's `/chaos`); preview deploy from GitHub; after the first week, check `Resilience:Http` values against p99 and Polly events in the dashboard | 6a, 6b-1, 6b-2 **done** |
-| FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
+| FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | **Skipped** (2027-01-02, the user's decision) |
 | 7 | Nightly cleanup | **Done** ([spec](superpowers/specs/2026-12-11-stage-7-nightly-cleanup-design.md), [how to use](environments.md#nightly-cleanup)) |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
 | O2 | Grafana (`otel-lgtm`) on the server | **Done** ([spec](superpowers/specs/2026-12-29-stage-o2-grafana-design.md), [how to use](grafana.md)) |
-| 8, 9, 10 | Azure DevOps; (opt.) Azure hosting; (opt.) Umbraco | |
-| C3 | (opt., last) CQRS with a separate read store | |
+| 8, 9, 10 | Azure DevOps; (opt.) Azure hosting; (opt.) Umbraco | **Skipped** (2027-01-02, the user's decision) |
+| C3 | (opt., last) CQRS with a separate read store | **Skipped** (2027-01-02, the user's decision) |
 
 ## Deferred minors (from final reviews; the user decides)
 
