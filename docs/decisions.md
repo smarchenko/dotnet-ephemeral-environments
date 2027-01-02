@@ -37,6 +37,12 @@ Decisions that still hold, one line each, with the date they were made. Details 
 - Telemetry (O1, 2026-11-30): Aspire Dashboard in the platform, OTLP at the stable name `otel:4317` (a Collector
   may take it over in O2); traces are the goal; the widget sends a `traceparent` per call; the trace id is shown
   next to error messages. Local only, no auth: securing it is part of 6a.
+- Grafana on the server (O2, 2026-12-29): the platform's `otel` there is `grafana/otel-lgtm` (pinned by digest, data volume,
+  1.5 GiB limit) under the same name `otel:4317`, so the apps do not change; Aspire stays local. No Collector in front of
+  both: one UI per place. Grafana is on the server's `127.0.0.1` behind the SSH tunnel with anonymous Admin (the key is the
+  login; a second user would end that). One provisioned dashboard with an `env` variable, not one per env; dashboards come in with
+  compose `configs` whose source is a variable (`environment:`) that `Invoke-PlatformCompose` fills from the file, never a bind mount or a `file:`
+  config (that is a bind mount too, and the engine is remote); the final review found this, the first version used `file:`. The aim is to experiment; see [grafana.md](grafana.md).
 - Trace id in error messages in every env, production included (2026-12-01): a "reference id" for support, like
   GitHub/Azure request ids; random hex, reveals nothing. Not a setting.
 
@@ -224,6 +230,10 @@ Decisions that still hold, one line each, with the date they were made. Details 
   `docker save` tar, never a mounted Docker socket. Fails on fixable HIGH and CRITICAL; hadolint from warning. Exceptions only in
   `.trivyignore.yaml`, each with a statement and an expiry date. Runs on every PR (no path filter: the preview of a PR without a Dockerfile change
   uses the same base images). No nightly scan: no image of `master` runs for long, and every PR scans afresh.
+- Dashboard files recreate `otel` (2027-01-02, O2 review, PR #60): compose hashes the service definition, not the content behind an `environment:` config
+  source (verified on a probe service), so an edited dashboard would not reach a running container. `Invoke-PlatformCompose` puts a SHA-256 of the files in
+  `EE_GRAFANA_CONFIG_HASH`, a label of `otel` only. Minimum Compose for `!override` is 2.24.4.
+- Grafana stays anonymous Admin (2027-01-02, O2 review, PR #60): env containers share the network `ee-platform` and reach `otel:3000`. Accepted for a one-person PoC; the fix is the separate platform network of the deferred hardening. With a second user: turn anonymous off and set a password.
 
 ## Open topics
 

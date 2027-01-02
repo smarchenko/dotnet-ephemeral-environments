@@ -1,0 +1,11 @@
+# Grafana provider file: tells Grafana to load every dashboard file in the folder below (stage O2). The dashboards come
+# into the container with the compose `configs` of deploy/platform/compose.server.yml (their content comes from this file, see
+# Invoke-PlatformCompose), next to the image's own ones.
+apiVersion: 1
+
+providers:
+  - name: "Ephemeral environments"
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /var/lib/ee-dashboards

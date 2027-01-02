@@ -423,7 +423,8 @@ tests and later sets can refer to them:
 
 Every service (Api, Web, DbTool's `seed`) sends OpenTelemetry data to the platform's **Aspire Dashboard**,
 <http://localhost:18888>: from the envs' containers and from the IDE (F5), see
-[development.md](development.md#telemetry).
+[development.md](development.md#telemetry). **On the server** the same name `otel` is Grafana's `otel-lgtm` (stored in a
+volume, with dashboards): see [grafana.md](grafana.md); this section describes the local Aspire.
 
 - **Traces** (the main thing): one trace per request, with every step: the Web's request, its HTTP call to the API,
   the API's request, the Postgres commands with their SQL. A failed step is red and keeps its exception
@@ -437,7 +438,7 @@ Every service (Api, Web, DbTool's `seed`) sends OpenTelemetry data to the platfo
   env, `local` for the IDE). The same service from two places (container and IDE) gets a suffix, e.g.
   `EphemeralEnvs.Api-75aceaad`.
 - Data lives **in memory** only: restarting the dashboard (`platform.ps1 down`/`up`, Docker restart) clears it.
-  Stored telemetry comes with Grafana in O2. The banner "Endpoint is unsecured" is expected: local only, no auth.
+  Stored telemetry is on the server, in Grafana (see above). The banner "Endpoint is unsecured" is expected: local only, no auth.
 
 ### Find a failed request
 
@@ -532,7 +533,7 @@ older branches keep deploying with the file they were written for. That makes th
 contract with the env file is:
 
 - network `ee-platform`, Postgres reachable on it as `postgres:5432` with a superuser `postgres`;
-- OTLP gRPC reachable on it as `otel:4317` (today the Aspire Dashboard; a Collector may take over the name later);
+- OTLP gRPC reachable on it as `otel:4317` (the Aspire Dashboard locally, Grafana's `otel-lgtm` on the server; the name is the contract);
 - Traefik entrypoint `web`, docker provider with `traefik.enable=true` labels;
 - variables `EE_ENV`, `EE_DB`, `EE_TAG`, `EE_DOMAIN`, `EE_PROXY_PORT`, `EE_DB_PASSWORD`, `EE_DP_KEYS_PATH`,
   `EE_FLAGS`, `EE_API_FLAGS_FILE`, `EE_WEB_FLAGS_FILE` and the `ee.*` labels the scripts read (`ee.env`,

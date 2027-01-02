@@ -57,12 +57,13 @@ A PoC, but as close to a real project as reasonable.
   how to use: [development.md](development.md#image-checks). Deferred minors (ledger `.superpowers/sdd/2026-12-21-stage-5b-2-image-scans/`, local, not in git): a missing `docker` makes `finally` throw
   before the temp folder is removed; a cancelled run can leave a container; the scan folder is `a+rwX` on Linux; the `ee-scan` tag is not unique per run; `workflow-check.ps1`
   and `infra-check.ps1` build `$context` as `if ... { @() }` (null on Linux); no maximum horizon for `expired_at`. **Next: to choose** (the roadmap below).
+- **Stage O2 done, PR #60 ready to merge** (2027-01-02, Grafana `otel-lgtm` on the server): [spec](superpowers/specs/2026-12-29-stage-o2-grafana-design.md), [plan](superpowers/plans/2026-12-29-stage-o2-grafana.md), how to use: [grafana.md](grafana.md). Acceptance on the server by the user (preview env `grafana`: data in Explore and on the dashboard, restart keeps the data, not reachable from outside). `otel` 530 MiB of 1.5 GiB with 1 env. CodeRabbit's review fixed (dashboard-files hash recreates `otel`, tunnel follows `EE_GRAFANA_PORT`, Compose 2.24.4); its last finding accepted on purpose (envs' containers reach `otel:3000` as Admin, see [grafana.md](grafana.md), joins the deferred hardening). Not confirmed by the user: the check that an edited dashboard file recreates `otel` on the server (tested on a probe service and by Pester).
 - **AI review** (2026-12-29): the Claude reviewer is switched off (user's decision, see [ai-review.md](ai-review.md)); CodeRabbit stays. The user disables the
   workflow and revokes the key in GitHub; the workflow file and its test stay.
   Not yet measured: how many envs fit on the 4 GB server (no cap, no memory limits). GitHub settings done: approval of
   workflows from outside contributors for all, actions limited to GitHub-owned and verified; 2FA is on.
   Security review of the spec done (agent, 2026-12-09): small fixes are in the spec; **deferred hardening** (spec
-  section "Known risks"): separate edge network + entrypoint-level auth + `pg_hba` (platform vs env code), image
+  section "Known risks"): separate edge network + entrypoint-level auth + `pg_hba` (platform vs env code; Grafana's anonymous Admin on `otel:3000` is reachable from env containers too), image
   tags by digest, memory limits and a cap on envs, restricted CI key, required reviewer when a 2nd collaborator appears.
 
 ## Roadmap
@@ -84,7 +85,7 @@ A PoC, but as close to a real project as reasonable.
 | FF2 / FF2-AB | (opt.) Runtime flags (OpenFeature); then an A/B test on the products page (sticky variant by cookie/user id, variant in the trace, conversion counter per group in the Aspire Dashboard, traffic from a script), once everything else is ready | |
 | 7 | Nightly cleanup | **Done** ([spec](superpowers/specs/2026-12-11-stage-7-nightly-cleanup-design.md), [how to use](environments.md#nightly-cleanup)) |
 | K1 / K2 | Kubernetes locally (k3d, Helm); k3s on Hetzner | |
-| O2 | Grafana (`otel-lgtm`) on the server | |
+| O2 | Grafana (`otel-lgtm`) on the server | **Done** ([spec](superpowers/specs/2026-12-29-stage-o2-grafana-design.md), [how to use](grafana.md)) |
 | 8, 9, 10 | Azure DevOps; (opt.) Azure hosting; (opt.) Umbraco | |
 | C3 | (opt., last) CQRS with a separate read store | |
 

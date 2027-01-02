@@ -50,7 +50,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # Telemetry: envs send OTLP gRPC to otel:4317 (env contract; a Collector may take over the name later, O2).
+  # Telemetry: envs send OTLP gRPC to otel:4317 (env contract; on the server the name is Grafana's otel-lgtm, see compose.server.yml).
   # In memory only: a restart clears it. No login: local only, like the Traefik dashboard.
   otel:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
