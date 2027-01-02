@@ -52,9 +52,9 @@ with anonymous access as Admin, and the SSH key is the only way in. If a second 
 
 A dashboard is one JSON file. To keep a dashboard made in the UI as code: open it → **Export → Export as JSON** (turn "Export for sharing
 externally" off, so the data source uids `prometheus`, `loki`, `tempo` stay), save the file into `deploy/platform/grafana/dashboards/`, and
-and give it the same three things as `ee-overview.json` has: a `configs` entry with a target in `/var/lib/ee-dashboards/` and a top-level
+give it the same three things as `ee-overview.json` has: a `configs` entry with a target in `/var/lib/ee-dashboards/` and a top-level
 `configs` entry in `deploy/platform/compose.server.yml`, whose source is a **variable** (`environment: EE_GRAFANA_<NAME>`), and the line that
-fills that variable from the file in `Invoke-PlatformCompose` (`deploy/lib/EphemeralEnvs.Deploy.psm1`). Then `./deploy/platform.ps1 up -Server -Recreate`.
+fills that variable from the file in `Invoke-PlatformCompose` (`deploy/lib/EphemeralEnvs.Deploy.psm1`). Then `./deploy/platform.ps1 up -Server -Recreate`: a hash of the files is a label of `otel`, so an edited file recreates that container (and only it; the data stays in the volume).
 
 Why a variable and not a file path: a `file:` source of a compose config is a **bind mount** of a path of the machine that runs compose, and the
 platform runs on the server's engine over SSH, where a path of this repository does not exist. A config from a variable is copied into the container,
@@ -68,6 +68,6 @@ saved in the UI, but that copy lives in Grafana's database and the file stays as
   (`ssh ee-server docker system df -v`) after a week and decide.
 - Profiles (Pyroscope) and the eBPF auto-instrumentation that the image also runs: nothing here uses them.
 - Updates of the image: by hand. The pin (tag and digest) is in `compose.server.yml`, and Dependabot's `docker` entries cover only the three Dockerfiles.
-  `up -Server` needs Docker Compose 2.24 or newer on this machine (the `!reset` and `!override` tags of the override).
+  `up -Server` needs Docker Compose 2.24.4 or newer on this machine (the `!reset` and `!override` tags of the override).
 - `otel-lgtm` locally, and Aspire next to it on the server. To try the image locally by hand, run it on other ports than the platform's.
 - One dashboard per env: one dashboard with the variable `env` does the same.

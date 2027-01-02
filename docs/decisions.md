@@ -230,6 +230,9 @@ Decisions that still hold, one line each, with the date they were made. Details 
   `docker save` tar, never a mounted Docker socket. Fails on fixable HIGH and CRITICAL; hadolint from warning. Exceptions only in
   `.trivyignore.yaml`, each with a statement and an expiry date. Runs on every PR (no path filter: the preview of a PR without a Dockerfile change
   uses the same base images). No nightly scan: no image of `master` runs for long, and every PR scans afresh.
+- Dashboard files recreate `otel` (2027-01-02, O2 review, PR #60): compose hashes the service definition, not the content behind an `environment:` config
+  source (verified on a probe service), so an edited dashboard would not reach a running container. `Invoke-PlatformCompose` puts a SHA-256 of the files in
+  `EE_GRAFANA_CONFIG_HASH`, a label of `otel` only. Minimum Compose for `!override` is 2.24.4.
 
 ## Open topics
 

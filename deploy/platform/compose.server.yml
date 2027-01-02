@@ -73,6 +73,10 @@ services:
       - "127.0.0.1:${EE_OTLP_PORT:-4317}:4317"
     volumes:
       - lgtm:/data
+    # Compose does not see the content behind an `environment:` config source, so an edited dashboard would not recreate this
+    # service. A hash of the files (made by Invoke-PlatformCompose) in a label changes the definition when they change.
+    labels:
+      ee.grafana.config-hash: ${EE_GRAFANA_CONFIG_HASH:-}
     # The dashboard as code. The source of each config is a VARIABLE (`environment:`), which Invoke-PlatformCompose fills with the
     # content of the file of deploy/platform/grafana/; compose then COPIES it into the container, so it reaches the server's engine
     # over SSH. A `file:` source would be a bind mount of a path of this machine, which does not exist on the server.

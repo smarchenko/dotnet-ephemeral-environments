@@ -370,20 +370,30 @@ function Invoke-PlatformCompose {
         On a server the dashboard files of Grafana reach the container as compose `configs` whose source is a variable
         (`environment:`), and this gives compose their content for the call only. A `file:` source would be a bind mount of a path
         of this machine, which does not exist on the server's engine (DOCKER_HOST over SSH).
+        Compose does not see the content behind such a source, so a changed file would not recreate `otel`: a hash of the files
+        goes in as EE_GRAFANA_CONFIG_HASH, a label of `otel` (compose.server.yml), and a change of it recreates that service.
     #>
     $root = Get-RepoRoot
     $files = @('-f', (Join-Path $root 'deploy/platform/compose.yml'))
-    $variables = [ordered]@{}
+    $sources = [ordered]@{}
     if (Test-ServerTarget) {
         $files += '-f', (Join-Path $root 'deploy/platform/compose.server.yml')
-        $variables['EE_GRAFANA_PROVIDER'] = Join-Path $root 'deploy/platform/grafana/ee-dashboards.yaml'
-        $variables['EE_GRAFANA_OVERVIEW'] = Join-Path $root 'deploy/platform/grafana/dashboards/ee-overview.json'
+        $sources['EE_GRAFANA_PROVIDER'] = Join-Path $root 'deploy/platform/grafana/ee-dashboards.yaml'
+        $sources['EE_GRAFANA_OVERVIEW'] = Join-Path $root 'deploy/platform/grafana/dashboards/ee-overview.json'
+    }
+    $variables = [ordered]@{}
+    foreach ($name in $sources.Keys) { $variables[$name] = Get-Content -Raw -Encoding utf8 -LiteralPath $sources[$name] }
+    if ($variables.Count -gt 0) {
+        # The variable name goes in too, so moving a text from one file to the other changes the hash.
+        $joined = ($variables.Keys | ForEach-Object { "$_`n$($variables[$_])" }) -join "`n--`n"
+        $variables['EE_GRAFANA_CONFIG_HASH'] = [Convert]::ToHexString(
+            [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($joined))).ToLowerInvariant()
     }
     $saved = @{}
     try {
         foreach ($name in $variables.Keys) {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
-            [Environment]::SetEnvironmentVariable($name, (Get-Content -Raw -Encoding utf8 -LiteralPath $variables[$name]))
+            [Environment]::SetEnvironmentVariable($name, $variables[$name])
         }
         docker compose -p $script:PlatformProject @files @args
     }

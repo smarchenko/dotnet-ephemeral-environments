@@ -49,8 +49,9 @@ Use-DockerEnv -Server:$Server -Platform {
             Write-Host "Platform is up on ${sshHost}:" -ForegroundColor Green
             Write-Host "  Envs       https://<env>.$domain   https://<env>-api.$domain   (user $env:EE_BASIC_AUTH_USER, the password from the settings)"
             Write-Host "  Certificate  the first one takes 1-3 minutes: ssh $sshHost docker logs ee-platform-traefik-1"
+            $grafana = if ($env:EE_GRAFANA_PORT) { $env:EE_GRAFANA_PORT } else { '13000' }
             Write-Host '  Dashboards, only through an SSH tunnel (run it, leave it open, open the addresses on this machine):'
-            Write-Host "    ssh -N -L 28090:127.0.0.1:8090 -L 23000:127.0.0.1:13000 -L 25442:127.0.0.1:5442 $sshHost"
+            Write-Host "    ssh -N -L 28090:127.0.0.1:8090 -L 23000:127.0.0.1:$grafana -L 25442:127.0.0.1:5442 $sshHost"
             Write-Host '    Traefik http://localhost:28090/dashboard/   Grafana http://localhost:23000   Postgres localhost:25442'
             return
         }

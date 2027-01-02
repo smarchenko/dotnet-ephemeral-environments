@@ -6,7 +6,7 @@
 
 **Architecture:** An edit of the server-only override `deploy/platform/compose.server.yml` (the base `compose.yml` stays), a dashboard and its provider file delivered with compose `configs` (not bind mounts: the platform runs on a **remote** Docker engine over SSH, where a repo path does not exist), a changed tunnel text in `deploy/platform.ps1`, and docs. Tests render the merged compose file with `docker compose config` and read the files as text.
 
-**Tech Stack:** Docker Compose v2 (2.24+ for `!reset`/`!override`), `grafana/otel-lgtm` v0.44.0, Grafana dashboard JSON, PowerShell 7, Pester 6.2.0.
+**Tech Stack:** Docker Compose v2 (2.24.4+ for `!reset`/`!override`), `grafana/otel-lgtm` v0.44.0, Grafana dashboard JSON, PowerShell 7, Pester 6.2.0.
 
 **Spec:** `docs/superpowers/specs/2026-12-29-stage-o2-grafana-design.md`
 

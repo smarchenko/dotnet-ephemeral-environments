@@ -103,7 +103,10 @@ Describe 'the dashboard reaches the container of the server' {
         if (-not $script:hasCompose) { Set-ItResult -Skipped -Because 'no docker compose'; return }
         $config = Get-ServerConfig
         $entries = @($config.services.otel.configs)
-        $entries.Count | Should -Be 2
+        # At least the provider and the overview: the way to add a dashboard (docs/grafana.md) adds more.
+        $entries.Count | Should -BeGreaterOrEqual 2
+        $entries.target | Should -Contain '/otel-lgtm/grafana/conf/provisioning/dashboards/ee-dashboards.yaml'
+        $entries.target | Should -Contain '/var/lib/ee-dashboards/ee-overview.json'
         foreach ($entry in $entries) {
             $config.configs.($entry.source).environment | Should -Match '^EE_GRAFANA_'
             $config.configs.($entry.source).file | Should -BeNullOrEmpty
